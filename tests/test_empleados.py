@@ -16,6 +16,7 @@ from tests.utilidades import (
     LUIS,
     MARTA,
     NO_CODIFICABLE,
+    NO_ENCONTRADO,
     alta_con_literal,
     comprobar_422,
     comprobar_422_de_un_campo,
@@ -23,11 +24,15 @@ from tests.utilidades import (
     comprobar_422_del_cuerpo,
     comprobar_422_reducido,
     comprobar_422_reducido_del_cuerpo,
+    comprobar_empleado,
     comprobar_fichero_danado,
     comprobar_no_encontrado,
     comprobar_no_guarda_nada,
+    comprobar_queda_como_estaba,
     dar_de_alta,
+    datos_actualizacion,
     datos_alta,
+    enviar_actualizacion,
     enviar_alta_con_escapes,
     enviar_cuerpo,
     escribir_empleados,
@@ -556,6 +561,349 @@ def test_ca70_72_74_75_consulta_no_valida_da_422(cliente, consulta, parametro):
     respuesta = cliente.get("/empleados", params=consulta)
 
     comprobar_422_de_un_parametro(respuesta, parametro)
+
+
+def test_ca76_filtro_repetido_usa_el_ultimo_valor(cliente_con_guardados):
+    respuesta = cliente_con_guardados.get(
+        "/empleados", params={"cargo": ["analista", "soporte"]}
+    )
+
+    assert respuesta.request.url.query == b"cargo=analista&cargo=soporte"
+    assert respuesta.status_code == 200
+    assert respuesta.json() == [MARTA]
+
+
+@pytest.mark.parametrize(
+    ("activo", "esperados"),
+    [
+        pytest.param("1", [ANA, LUIS], id="1-activos"),
+        pytest.param("0", [MARTA], id="0-de-baja"),
+    ],
+)
+def test_ca77_filtro_por_activo_admite_1_y_0(cliente_con_guardados, activo, esperados):
+    respuesta = cliente_con_guardados.get("/empleados", params={"activo": activo})
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == esperados
+
+
+# --- actualización ---
+
+
+def test_ca78_actualizacion_devuelve_y_conserva_los_datos_nuevos(cliente_con_guardados):
+    datos = datos_actualizacion(ANA, cargo="manager")
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
+
+    comprobar_empleado(respuesta, ANA | {"cargo": "manager"})
+    comprobar_empleado(
+        cliente_con_guardados.get("/empleados/1"), ANA | {"cargo": "manager"}
+    )
+
+
+def test_ca79_actualizacion_se_guarda_en_el_fichero_sin_parar_la_api(
+    cliente_con_guardados,
+):
+    datos = datos_actualizacion(ANA, cargo="manager")
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
+
+    assert respuesta.status_code == 200
+    assert leer_fichero() == {
+        "empleados": [ANA | {"cargo": "manager"}, LUIS, MARTA],
+        "contratos": [],
+    }
+
+
+def test_ca80_actualizacion_se_conserva_al_volver_a_arrancar():
+    escribir_empleados(ANA, LUIS, MARTA)
+    with TestClient(app) as cliente:
+        datos = datos_actualizacion(ANA, cargo="manager")
+        assert enviar_actualizacion(cliente, 1, datos).status_code == 200
+    storage.reset()
+
+    with TestClient(app) as cliente:
+        comprobar_empleado(cliente.get("/empleados/1"), ANA | {"cargo": "manager"})
+
+
+@pytest.mark.parametrize(
+    ("campo", "datos"),
+    [
+        pytest.param(
+            "email", datos_actualizacion(ANA, email="ana-empresa"), id="ca81-email-invalido"
+        ),
+        pytest.param(
+            "cargo", datos_actualizacion(ANA, cargo="director"), id="ca81-cargo-invalido"
+        ),
+        pytest.param("nombre", datos_actualizacion(ANA, nombre=""), id="ca82-nombre-vacio"),
+        pytest.param(
+            "nombre", datos_actualizacion(ANA, nombre="   "), id="ca82-nombre-con-espacios"
+        ),
+        *(
+            pytest.param(
+                campo, sin_campo(datos_actualizacion(ANA), campo), id=f"ca83-sin-{campo}"
+            )
+            for campo in ("nombre", "email", "cargo", "activo")
+        ),
+    ],
+)
+def test_ca81_82_83_actualizacion_no_valida_da_422_y_no_cambia_nada(
+    cliente_con_guardados, campo, datos
+):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
+
+    comprobar_422_de_un_campo(respuesta, campo)
+    comprobar_queda_como_estaba(cliente_con_guardados, ANA, contenido_antes)
+
+
+@pytest.mark.parametrize(
+    ("empleado", "activo"),
+    [
+        pytest.param(ANA, "false", id="ana-texto-false"),
+        pytest.param(ANA, 0, id="ana-0"),
+        pytest.param(ANA, None, id="ana-null"),
+        pytest.param(MARTA, "true", id="marta-texto-true"),
+        pytest.param(MARTA, 1, id="marta-1"),
+    ],
+)
+def test_ca84_activo_que_no_es_booleano_da_422_y_no_cambia_nada(
+    cliente_con_guardados, empleado, activo
+):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+    datos = datos_actualizacion(empleado, activo=activo)
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, empleado["id"], datos)
+
+    comprobar_422_de_un_campo(respuesta, "activo")
+    comprobar_queda_como_estaba(cliente_con_guardados, empleado, contenido_antes)
+
+
+def test_ca85_actualizar_un_id_inexistente_da_404_y_no_crea_nada():
+    escribir_empleados(ANA)
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    with TestClient(app) as cliente:
+        respuesta = enviar_actualizacion(cliente, 2, ALTA_EVA | {"activo": True})
+        listado = cliente.get("/empleados")
+
+    assert respuesta.status_code == 404
+    assert respuesta.json() == NO_ENCONTRADO
+    assert listado.status_code == 200
+    assert listado.json() == [ANA]
+    assert storage.RUTA_DB.read_bytes() == contenido_antes
+
+
+def test_ca86_id_inexistente_prevalece_sobre_email_repetido(cliente_con_guardados):
+    datos = ALTA_EVA | {"activo": True, "email": "ana@empresa.com"}
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, 4, datos)
+
+    assert respuesta.status_code == 404
+    assert respuesta.json() == NO_ENCONTRADO
+
+
+def test_ca87_datos_no_validos_prevalecen_sobre_id_inexistente(cliente_con_guardados):
+    respuesta = enviar_actualizacion(cliente_con_guardados, 4, ALTA_EVA)
+
+    comprobar_422_de_un_campo(respuesta, "activo")
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        pytest.param("LUIS@empresa.com", id="de-un-activo"),
+        pytest.param("MARTA@empresa.com", id="de-uno-de-baja"),
+    ],
+)
+def test_ca88_email_de_otro_empleado_da_409_y_no_cambia_nada(cliente_con_guardados, email):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = enviar_actualizacion(
+        cliente_con_guardados, 1, datos_actualizacion(ANA, email=email)
+    )
+
+    assert respuesta.status_code == 409
+    assert respuesta.json() == EMAIL_REPETIDO
+    comprobar_queda_como_estaba(cliente_con_guardados, ANA, contenido_antes)
+
+
+@pytest.mark.parametrize(
+    ("enviado", "guardado"),
+    [
+        pytest.param(
+            {"email": "ANA@empresa.com", "cargo": "manager"},
+            {"cargo": "manager"},
+            id="ca89-su-propio-email-en-mayusculas",
+        ),
+        pytest.param(
+            {"nombre": " Ana Ruiz ", "email": "Ana.Ruiz@EMPRESA.com"},
+            {"nombre": "Ana Ruiz", "email": "ana.ruiz@empresa.com"},
+            id="ca90-nombre-y-email-nuevos",
+        ),
+    ],
+)
+def test_ca89_90_actualizacion_normaliza_nombre_y_email(
+    cliente_con_guardados, enviado, guardado
+):
+    respuesta = enviar_actualizacion(
+        cliente_con_guardados, 1, datos_actualizacion(ANA, **enviado)
+    )
+
+    comprobar_empleado(respuesta, ANA | guardado)
+
+
+@pytest.mark.parametrize(
+    ("empleado", "activo"),
+    [
+        pytest.param(MARTA, True, id="marta-vuelve-a-estar-activa"),
+        pytest.param(ANA, False, id="ana-queda-de-baja"),
+    ],
+)
+def test_ca91_actualizacion_cambia_activo(cliente_con_guardados, empleado, activo):
+    id_empleado = empleado["id"]
+
+    respuesta = enviar_actualizacion(
+        cliente_con_guardados, id_empleado, datos_actualizacion(empleado, activo=activo)
+    )
+
+    comprobar_empleado(respuesta, empleado | {"activo": activo})
+    comprobar_empleado(
+        cliente_con_guardados.get(f"/empleados/{id_empleado}"),
+        empleado | {"activo": activo},
+    )
+
+
+def test_ca92_actualizacion_ignora_el_id_del_cuerpo(cliente_con_guardados):
+    datos = datos_actualizacion(ANA, cargo="manager", id=7)
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
+
+    comprobar_empleado(respuesta, ANA | {"cargo": "manager"})
+    comprobar_no_encontrado(cliente_con_guardados, 7)
+
+
+def test_ca93_actualizacion_ignora_campos_desconocidos(cliente_con_guardados):
+    datos = datos_actualizacion(ANA, cargo="manager", apodo="Anita")
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
+
+    comprobar_empleado(respuesta, ANA | {"cargo": "manager"})
+    comprobar_empleado(
+        cliente_con_guardados.get("/empleados/1"), ANA | {"cargo": "manager"}
+    )
+    assert "apodo" not in storage.RUTA_DB.read_text(encoding="utf-8")
+
+
+def test_ca94_texto_no_codificable_al_actualizar_da_422_reducido(cliente_con_guardados):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+    datos = datos_actualizacion(ANA, nombre=f"Ana {NO_CODIFICABLE}")
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
+
+    comprobar_422_reducido(respuesta, "nombre")
+    comprobar_queda_como_estaba(cliente_con_guardados, ANA, contenido_antes)
+
+
+def test_ca95_actualizacion_con_guardado_fallido_da_500_y_no_cambia_nada(
+    cliente_con_guardados,
+):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+    datos = datos_actualizacion(ANA, cargo="manager")
+
+    with guardado_que_falla():
+        respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
+
+    assert respuesta.status_code == 500
+    comprobar_queda_como_estaba(cliente_con_guardados, ANA, contenido_antes)
+
+
+def test_ca104_email_ya_repetido_en_el_fichero_da_409_al_actualizar():
+    escribir_empleados(ANA, LUIS | {"email": "ana@empresa.com"})
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    with TestClient(app) as cliente:
+        respuesta = enviar_actualizacion(
+            cliente, 1, datos_actualizacion(ANA, cargo="manager")
+        )
+
+        assert respuesta.status_code == 409
+        assert respuesta.json() == EMAIL_REPETIDO
+        comprobar_queda_como_estaba(cliente, ANA, contenido_antes)
+
+
+# --- baja ---
+
+
+def test_ca96_baja_deja_al_empleado_inactivo_y_consultable(cliente_con_guardados):
+    respuesta = cliente_con_guardados.delete("/empleados/1")
+
+    comprobar_empleado(respuesta, ANA | {"activo": False})
+    comprobar_empleado(
+        cliente_con_guardados.get("/empleados/1"), ANA | {"activo": False}
+    )
+
+
+def test_ca97_baja_no_normaliza_los_datos_del_fichero():
+    ana = ANA | {"nombre": " Ana López ", "email": "Ana@EMPRESA.com"}
+    escribir_empleados(ana)
+
+    with TestClient(app) as cliente:
+        respuesta = cliente.delete("/empleados/1")
+
+    assert respuesta.status_code == 200
+    assert leer_fichero()["empleados"] == [ana | {"activo": False}]
+
+
+def test_ca98_baja_se_guarda_en_el_fichero_sin_parar_la_api(cliente_con_guardados):
+    respuesta = cliente_con_guardados.delete("/empleados/1")
+
+    assert respuesta.status_code == 200
+    assert leer_fichero() == {
+        "empleados": [ANA | {"activo": False}, LUIS, MARTA],
+        "contratos": [],
+    }
+
+
+def test_ca99_baja_se_conserva_al_volver_a_arrancar():
+    escribir_empleados(ANA, LUIS, MARTA)
+    with TestClient(app) as cliente:
+        assert cliente.delete("/empleados/1").status_code == 200
+    storage.reset()
+
+    with TestClient(app) as cliente:
+        comprobar_empleado(cliente.get("/empleados/1"), ANA | {"activo": False})
+
+
+def test_ca100_baja_de_un_id_inexistente_da_404_y_no_cambia_nada(cliente_con_guardados):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = cliente_con_guardados.delete("/empleados/4")
+
+    assert respuesta.status_code == 404
+    assert respuesta.json() == NO_ENCONTRADO
+    assert storage.RUTA_DB.read_bytes() == contenido_antes
+
+
+def test_ca101_baja_de_quien_ya_esta_de_baja_se_acepta(cliente_con_guardados):
+    respuesta = cliente_con_guardados.delete("/empleados/3")
+
+    comprobar_empleado(respuesta, MARTA)
+
+
+def test_ca102_baja_con_guardado_fallido_da_500_y_no_cambia_nada(cliente_con_guardados):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    with guardado_que_falla():
+        respuesta = cliente_con_guardados.delete("/empleados/1")
+
+    assert respuesta.status_code == 500
+    comprobar_queda_como_estaba(cliente_con_guardados, ANA, contenido_antes)
+
+
+def test_ca103_baja_con_id_no_entero_da_422(cliente_con_guardados):
+    comprobar_422(cliente_con_guardados.delete("/empleados/abc"))
 
 
 # --- arranque ---
