@@ -90,6 +90,9 @@ def guardar(
     Raises:
         OSError: Si no se puede escribir el fichero. El de datos no cambia
             y el temporal se borra.
+        ValueError: Si el id de un empleado o de un contrato tiene
+            demasiadas cifras para escribirlo. El fichero de datos no
+            cambia.
     """
     contenido = {
         "empleados": [
@@ -126,6 +129,8 @@ def crear_empleado(datos: EmpleadoCrear) -> Empleado:
 
     Raises:
         OSError: Si no se puede escribir el fichero.
+        ValueError: Si el id del empleado tiene demasiadas cifras para
+            escribirlo. El empleado no queda registrado.
     """
     nuevo_id = max(empleados, default=0) + 1
     empleado = Empleado(id=nuevo_id, activo=True, **datos.model_dump())
