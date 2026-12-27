@@ -1,6 +1,6 @@
 # SPEC — Directorio de empleados
 
-**Versión:** 1.6
+**Versión:** 1.8
 **Estado:** Aprobada (2026-12-27)
 **Última actualización:** 2026-12-27
 
@@ -40,7 +40,7 @@ También queda fuera proteger el fichero de datos ante un corte de luz (RN-13).
 | Cargo | Puesto del empleado: `desarrollador`, `analista`, `manager` o `soporte` |
 | Carácter de espaciado | Todo carácter para el que `str.isspace()` de Python es verdadero: espacio, tabulador, salto de línea, retorno de carro, espacio de no separación (U+00A0) y los demás que cumplen esa condición |
 | Texto no codificable | Texto que no se puede codificar en UTF-8 porque contiene un sustituto Unicode suelto (U+D800 a U+DFFF), por ejemplo el escape JSON `\ud800`. Una pareja válida, como `\ud83d\ude00`, forma un solo carácter y sí se puede codificar |
-| Número no finito | `NaN`, `Infinity`, `-Infinity` o un número que desborda, como `1e999`, escritos sin comillas en el JSON. No son JSON estándar, pero Python los acepta al leerlo. Entre comillas son texto normal |
+| Número no finito | `NaN`, `Infinity`, `-Infinity` o un número que desborda, como `1e999`, escritos sin comillas en el JSON. No son JSON estándar, pero se aceptan al leer tanto el cuerpo de un alta (RN-14) como el fichero de datos (RN-07). Entre comillas son texto normal |
 | Fichero de datos | Fichero JSON indicado por `storage.RUTA_DB` |
 | Arrancar | Inicio de la aplicación, antes de atender peticiones |
 
@@ -75,14 +75,15 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
 - **Entrada:** `EmpleadoCrear`. Los demás campos se ignoran (RN-05).
 - **Respuesta OK:** `201 Created` → `Empleado`, con el `email` en minúsculas (RN-02) y el `nombre` sin
   espaciado al principio ni al final (RN-04), tal como se guardan.
-- **Errores** (P-01); si se dan a la vez las condiciones del 422 y del 409, se responde 422:
+- **Errores** (P-01); si se dan a la vez las condiciones del 422 y del 409, se responde 422, y las del 400
+  prevalecen sobre todas las demás, porque el cuerpo no se llega a validar:
 
   | Código | Cuándo | Cuerpo |
   |--------|--------|--------|
-  | 400 | El cuerpo llega con un `Content-Type` JSON, pero FastAPI no puede decodificarlo, por ejemplo `{"nombre":"\xff"}`, donde `\xff` es un solo byte (RN-14, P-16), o no puede leerlo porque tiene demasiados niveles (P-17) | `{"detail": "There was an error parsing the body"}`, el que da FastAPI |
+  | 400 | El cuerpo llega con un `Content-Type` JSON, pero FastAPI no puede decodificarlo, por ejemplo `{"nombre":"\xff"}`, donde `\xff` es un solo byte (RN-14, P-16), o no puede leerlo porque supera un límite de lectura, por ejemplo con demasiados niveles o con un entero de demasiadas cifras en cualquier campo, también en los que se ignoran (RN-15, P-17, P-18) | `{"detail": "There was an error parsing the body"}`, el que da FastAPI |
   | 422 | Falta un campo obligatorio, su valor no cumple la sección 4 o el cuerpo no es un objeto JSON enviado con un `Content-Type` JSON (RN-14) | Formato estándar de FastAPI; si ese cuerpo no se puede enviar, la forma reducida de abajo |
   | 409 | Ya hay un empleado con ese email (RN-02) | `{"detail": "Ya existe un empleado con ese email"}` |
-  | 500 | No se puede escribir el fichero de datos (RN-13) | El que da FastAPI por defecto, sin mensaje propio (P-11) |
+  | 500 | No se puede escribir el fichero de datos (RN-13), también si es porque el `id` siguiente supera un límite de escritura (P-22) | El que da FastAPI por defecto, sin mensaje propio (P-11) |
 
 - **Forma reducida del 422** (P-15): el formato estándar incluye los datos recibidos (`input`), y hay
   datos que no se pueden enviar en una respuesta JSON en UTF-8: texto no codificable, números no finitos
@@ -99,34 +100,42 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   | Código | Cuándo | Cuerpo |
   |--------|--------|--------|
   | 404 | No hay ningún empleado con ese `id` | `{"detail": "Empleado no encontrado"}` (P-01) |
-  | 422 | El `id` no es un número entero (P-05, P-12) | Formato estándar de FastAPI |
+  | 422 | El `id` no es un número entero (P-05, P-12), o lo es pero supera un límite de lectura, en lugar del 404 (RN-15, P-21) | Formato estándar de FastAPI |
 
 ## 6. Reglas de negocio
 
 - **RN-01 (id):** el sistema asigna como `id` el mayor `id` del directorio más 1, contando a los
-  empleados de baja, o 1 si el directorio está vacío. Un `id` nunca se reutiliza.
+  empleados de baja, o 1 si el directorio está vacío. Un `id` nunca se reutiliza. Si ese `id` no se puede
+  escribir por un límite, el alta falla al guardar (RN-13, P-22).
 - **RN-02 (email único):** no puede haber dos empleados con el mismo email, sin distinguir mayúsculas
   y minúsculas, aunque uno esté de baja. En el alta, el email se pasa entero a minúsculas, y así se
   guarda y se devuelve (P-02). Si al pasarlo a minúsculas deja de ser válido, el alta se rechaza con 422 y
   no guarda nada (RN-06): algunas letras, como `İ` (U+0130), ocupan más bytes en minúscula, y el email
-  puede superar así los 254 bytes en UTF-8 que admite `EmailStr`. De los emails cargados del fichero se compara el texto tal cual está
-  guardado, sin distinguir mayúsculas y minúsculas (P-14).
+  puede superar así los 254 bytes en UTF-8 que admite `EmailStr`. De los emails cargados del fichero se
+  compara el texto tal cual está guardado, sin distinguir mayúsculas y minúsculas (P-14). "Pasar a
+  minúsculas" y "sin distinguir mayúsculas y minúsculas" significan siempre aplicar `str.lower()` de
+  Python: dos emails son el mismo si, tras aplicárselo a los dos, los textos son idénticos, sin ninguna
+  otra equivalencia de Unicode (P-20). Por eso `ΟΔΟΣ@empresa.com`, que se guarda como
+  `οδος@empresa.com`, con sigma final, y `οδοσ@empresa.com` son emails distintos.
 - **RN-03 (activo en el alta):** todo empleado queda con `activo=true` al darlo de alta.
 - **RN-04 (nombre):** en el alta se quitan todos los caracteres de espaciado del principio y del final
   del nombre, y así se guarda y se devuelve; los interiores no cambian (P-03). El nombre DEBE tener al
   menos un carácter que no sea de espaciado: si al quitarlos queda vacío, el alta se rechaza.
 - **RN-05 (datos ignorados):** si el alta incluye `id` o `activo`, se ignoran, tengan el valor que
-  tengan, y el alta no se rechaza. Cualquier otro campo desconocido también se ignora (P-04).
+  tengan, y el alta no se rechaza. Cualquier otro campo desconocido también se ignora (P-04). La única
+  excepción es un valor que impide leer el cuerpo entero (RN-15).
 - **RN-06 (alta rechazada):** un alta rechazada no guarda nada: `GET /empleados/{id}` con el `id` que
-  le habría tocado devuelve 404 con `{"detail": "Empleado no encontrado"}` y el fichero de datos queda
-  como estaba.
+  le habría tocado devuelve 404 con `{"detail": "Empleado no encontrado"}`, o 422 si ese `id` supera un
+  límite de lectura (P-21), y el fichero de datos queda como estaba.
 - **RN-07 (formato del fichero de datos):** JSON en UTF-8 con un objeto que tiene dos listas,
   `empleados` y `contratos`. Cada elemento de `empleados` tiene los cinco campos de `Empleado`, todos
   obligatorios y con las restricciones de la sección 4, salvo la unicidad del `email`: no se comprueba al
   cargar, y un fichero con emails repetidos cumple el formato (P-07). Un `email` con mayúsculas o un
   `nombre` con espaciado al principio o al final también cumplen el formato (P-08). Un fichero con
-  campos desconocidos también lo cumple, pero esos campos se pierden en el siguiente guardado (P-13). No lo
-  cumple un fichero con texto no codificable en cualquier parte, también en un campo desconocido. En
+  campos desconocidos también lo cumple, pero esos campos se pierden en el siguiente guardado (P-13); PUEDEN
+  contener números no finitos, aunque no sean JSON estándar (P-19). No lo
+  cumple un fichero con texto no codificable en cualquier parte, también en un campo desconocido, ni uno
+  que no se puede leer por un límite, aunque la causa esté en un campo desconocido (RN-15). En
   esta versión `contratos` está vacía y se mantiene en el fichero al guardar.
 - **RN-08 (guardado):** cada alta aceptada se guarda en el fichero de datos antes de responder.
 - **RN-09 (carga):** al arrancar, el directorio pasa a contener exactamente los empleados del fichero
@@ -135,7 +144,9 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   vacío. El fichero se crea en la primera alta aceptada (P-06).
 - **RN-11 (fichero dañado):** si el fichero de datos no es un JSON válido o no cumple RN-07, incluidos
   dos empleados con el mismo `id`, la API no arranca, avisa con un error que indica la ruta del
-  fichero y no lo modifica (P-07).
+  fichero y no lo modifica (P-07). Un número no finito no hace por sí solo que el JSON deje de ser
+  válido: en un campo desconocido se acepta (RN-07, P-19), y en uno de `Empleado` incumple el tipo de la
+  sección 4.
 - **RN-12 (texto no codificable):** si el `nombre`, el `email` o el `cargo` de un alta contienen texto no
   codificable, el alta se rechaza con 422 (P-15) y no guarda nada (RN-06). Se comprueba el texto tal como
   se recibe, antes de cualquier transformación: `"\"Eva \ud800\" <eva@empresa.com>"`, con el nombre entre
@@ -148,15 +159,40 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   Un alta cuyo guardado falla no se acepta: el empleado tampoco queda en el directorio en memoria
   y su `id` sigue libre para la siguiente alta. Si el guardado usa un fichero temporal, DEBE borrarlo
   cuando falla con un error; solo puede quedar si el proceso se interrumpe, y uno abandonado no impide
-  los guardados siguientes.
+  los guardados siguientes. Todo esto vale también si el guardado falla porque el `id` siguiente supera un
+  límite de escritura (P-22).
 - **RN-14 (números no finitos y cuerpos que no son JSON):** si el `nombre`, el `email` o el `cargo` de un
   alta son un número no finito o una lista u objeto que lo contiene, o si el cuerpo entero es un número no
   finito o una lista que lo contiene, el alta se rechaza con 422 (P-15). En los datos que se ignoran
   (RN-05), ese número también se ignora y no provoca por sí solo el rechazo. Un alta sin `Content-Type`
   JSON se rechaza con 422, sean o no UTF-8 sus bytes (P-15). Con `Content-Type` JSON se deja lo que hace
   FastAPI (P-16): si no puede decodificar el cuerpo, 400; si lo decodifica pero no es JSON, 422; si lo
-  decodifica y es JSON, aunque esté en UTF-16 o UTF-32, se valida como cualquier otra alta. En todos los
-  casos de rechazo no se guarda nada (RN-06).
+  decodifica y es JSON, aunque esté en UTF-16 o UTF-32, se valida como cualquier otra alta, salvo que supere
+  un límite de lectura (RN-15). En todos los casos de rechazo no se guarda nada (RN-06).
+- **RN-15 (límites de lectura):** si Python, FastAPI o Pydantic no pueden leer el cuerpo de un alta, el `id`
+  de una consulta o el fichero de datos por sus propios límites, por ejemplo el de niveles anidados o el de
+  cifras de un entero, se rechaza entero con el error que se indica aquí (P-18, P-21). Esta regla
+  prevalece sobre las que mandan ignorar datos (RN-05, RN-14) o admiten campos desconocidos en el
+  fichero (RN-07).
+  - **En el alta, con `Content-Type` JSON:** si FastAPI no puede leer el cuerpo por un límite, se responde
+    400 con `{"detail": "There was an error parsing the body"}` y no se guarda nada (RN-06), sea cual sea
+    el campo que lo causa. Sin `Content-Type` JSON no se intenta leer y se aplica RN-14 (422).
+  - **Al consultar un empleado:** si el `id` de la ruta es un entero que no se puede leer por un límite, se
+    responde 422 con el formato estándar de FastAPI, no 404 (P-21).
+  - **Al cargar el fichero de datos:** si no se puede leer por un límite, está dañado y se aplica RN-11: la
+    API no arranca, avisa con el error de P-07 y no modifica el fichero.
+  - **Cuándo no se aplica:** si el cuerpo, el `id` o el fichero sí se puede leer, valen las demás reglas sin
+    excepción: lo que se ignora se ignora, un valor no válido da 422 y un `id` que no existe da 404.
+  - **Qué no justifica:** solo permite los tres resultados anteriores. Un 500, un 422 que no se puede enviar
+    (P-15), un alta rechazada que guarda algo (RN-06) o un fichero modificado o perdido (RN-11, RN-13)
+    incumplen la spec, aunque los cause un límite.
+  - **Única excepción al 500:** un alta válida da 500 si el `id` que le toca (RN-01) no se puede escribir en
+    el fichero por un límite. Es un fallo al guardar, con todas las garantías de RN-13 (P-22). Solo ocurre si
+    el fichero se editó a mano para poner un `id` en ese límite; ningún otro 500 causado por un límite se
+    admite.
+  - **Valores de los límites:** dependen de la versión de Python y de Pydantic y no son contrato. Como
+    ejemplo, hoy un entero de más de 4300 cifras no se puede leer ni en el alta, ni en la ruta de una
+    consulta, ni en el fichero, y el fichero tampoco admite más de 200 niveles en un campo desconocido.
 
 ## 7. Criterios de aceptación
 
@@ -285,7 +321,7 @@ Datos de ejemplo que usan los criterios:
 ## 9. Preguntas abiertas
 
 Las marcadas las decidió el humano el 2026-12-27: la suposición queda aprobada como está escrita, salvo
-en P-02, P-03, P-12 a P-14 y P-16, que llevan su decisión. No queda ninguna sin marcar.
+en P-02, P-03, P-12 a P-14, P-16 y P-18 a P-22, que llevan su decisión. No queda ninguna sin marcar.
 
 - [x] **P-01 (códigos y mensajes de error):** los criterios dicen "se rechaza" o "se me indica" sin
   fijar el código. Suposición: 422 con el formato estándar de FastAPI si los datos no son válidos; 409
@@ -297,15 +333,16 @@ en P-02, P-03, P-12 a P-14 y P-16, que llevan su decisión. No queda ninguna sin
   y no solo el espacio, sino todos los caracteres de espaciado, que son aquellos para los que
   `str.isspace()` de Python es verdadero. Los interiores no se tocan.
 - [x] **P-04 (campos desconocidos):** los criterios solo hablan de `id` y `activo`. Suposición:
-  cualquier otro campo desconocido del alta también se ignora sin error.
+  cualquier otro campo desconocido del alta también se ignora sin error. *Precisada por P-18 (sprint 1).*
 - [x] **P-05 (id no entero al consultar):** ¿qué se responde a `GET /empleados/abc`? Suposición: 422 con
   el formato estándar de FastAPI. Un entero que no existe, incluidos el 0 y los negativos, da 404.
+  *Precisada por P-21 (sprint 1).*
 - [x] **P-06 (creación del fichero):** si el fichero no existe, ¿cuándo se crea? Suposición: en la
   primera alta aceptada, no al arrancar. La carpeta que lo contiene DEBE existir.
 - [x] **P-07 (fichero dañado):** ¿qué se considera dañado y cómo se avisa? Suposición: lo es si no es un
   JSON válido (también si está vacío, con 0 bytes), si no cumple RN-07 o si repite un `id`. No se
   comprueba si hay emails repetidos. El aviso es un `ValueError` con el mensaje
-  `Fichero de datos dañado: <ruta>`, que detiene el arranque.
+  `Fichero de datos dañado: <ruta>`, que detiene el arranque. *Precisada por P-18 y P-19 (sprint 1).*
 - [x] **P-08 (datos sin normalizar en el fichero):** si el fichero ya tiene un email con mayúsculas o un
   nombre con espaciado al principio o al final, por ejemplo porque se editó a mano, ¿qué se hace al
   cargarlo? Suposición: se carga, se devuelve y se vuelve a guardar tal cual, sin corregirlo ni tratarlo
@@ -323,14 +360,14 @@ en P-02, P-03, P-12 a P-14 y P-16, que llevan su decisión. No queda ninguna sin
   y el alta se rechaza por otro motivo (CA-46). Dependían de ella CA-45, CA-46 y CA-52, que ahora citan P-15.
 - [x] **P-11 (fallo al guardar):** ¿qué responde la API si no puede escribir el fichero de datos, por
   ejemplo con el disco lleno? Suposición: 500 con el cuerpo que da FastAPI por defecto, sin mensaje
-  propio. Depende de ella CA-49, que solo comprueba el código.
+  propio. Depende de ella CA-49, que solo comprueba el código. *Precisada por P-22 (sprint 1).*
 - [x] **P-12 (formas del id al consultar):** ¿qué se hace con un `id` escrito como `01`, `+1` o `1.0`?
   Decisión: se interpreta como el entero 1 y se devuelve ese empleado; `abc`, `1.5` o `true` dan 422.
   Completa P-05. Sin CA propio.
 - [x] **P-13 (campos desconocidos en el fichero):** ¿está dañado un fichero con campos desconocidos?
   Decisión: no; cumple el formato y se carga. Esos campos no se conservan: se pierden en el siguiente
   guardado. Si contienen texto no codificable, el fichero sí está dañado, como con ese texto en cualquier
-  otra parte (RN-07). Sin CA propio.
+  otra parte (RN-07). Sin CA propio. *Precisada por P-18 y P-19 (sprint 1).*
 - [x] **P-14 (emails del fichero al buscar repetidos):** ¿qué texto del fichero se compara? Decisión: el
   guardado, tal cual, sin distinguir mayúsculas y minúsculas y sin extraer el email que devolvería
   `EmailStr`. `Ana <ana@empresa.com>` en el fichero no cuenta como repetido de `ana@empresa.com`. Sin CA
@@ -346,11 +383,40 @@ en P-02, P-03, P-12 a P-14 y P-16, que llevan su decisión. No queda ninguna sin
   (`{"nombre":"\xff"}`), 400 con `There was an error parsing the body`, en inglés. Si lo decodifica pero no
   es JSON (`\xff\xfe`), el 422 estándar. Si lo decodifica y es JSON, se valida como cualquier otra alta: una
   correcta en UTF-16 o UTF-32 se acepta con 201, y los bytes `\xed\xa0\x80` en el `nombre`, que se leen como
-  un sustituto suelto, dan 422 por RN-12. Completa P-01. Depende de ella CA-59.
+  un sustituto suelto, dan 422 por RN-12. Completa P-01. Depende de ella CA-59. *Precisada por P-18 (sprint 1).*
 - [x] **P-17 (JSON con demasiados niveles):** un alta no válida con cientos o miles de listas u objetos
   anidados podría dar también un 422 que no se puede enviar. ¿Entra en la regla? Suposición: sí, P-15 vale
   para cualquier motivo; si FastAPI no llega a leer el cuerpo, se deja su 400, como en P-16. Sin CA propio,
   porque el límite de niveles depende de la versión de Python: se comprueba revisando el código en el paso 7.
+  Ese 400 es un caso de la regla general de P-18 (RN-15); el 422 reducido, de P-15, porque ahí el cuerpo sí
+  se ha leído.
+- [x] **P-18 (límites de lectura):** ¿qué se hace con lo que Python, FastAPI o Pydantic no pueden leer por
+  sus propios límites, aunque esté en un dato que se ignoraría? Decisión: se rechaza con el error que dan,
+  sin guardar nada: el 400 de FastAPI en el alta y fichero dañado al cargar (RN-15). Un alta con un entero de
+  más de 4300 cifras en `id`, `activo`, `nombre` o un campo desconocido da 400; con 4300 cifras se lee, y da
+  201 si el campo se ignora y 422 si es el `nombre`. Un fichero con ese entero o con más de 200 niveles en
+  un campo desconocido está dañado. Esas cifras son ejemplos, no contrato. Precisa P-04, P-07, P-13, P-16 y
+  P-17. Sin CA propio, porque los límites dependen de la versión: se comprueba en el paso 7. *Precisada por
+  P-21 y P-22 (sprint 1).*
+- [x] **P-19 (números no finitos en el fichero):** ¿está dañado un fichero con `NaN` o `Infinity` en un campo
+  desconocido, si no son JSON estándar? Decisión: no; se carga, y ese campo se pierde en el siguiente
+  guardado, como cualquier otro desconocido. Lo mismo vale para `-Infinity` y `1e999`, ya comprobados con el
+  código del sprint 1. Precisa P-07 y P-13. Sin CA propio.
+- [x] **P-20 (minúsculas en Unicode):** ¿qué significa "sin distinguir mayúsculas y minúsculas" en los
+  emails con letras no ASCII? Decisión: comparar los textos tras aplicarles `str.lower()` de Python, sin más
+  equivalencias. `οδοσ@empresa.com` y `ΟΔΟΣ@empresa.com` cuentan como distintos (RN-02). Precisa P-02, P-08
+  y P-14. Sin CA propio.
+- [x] **P-21 (id de la consulta que supera un límite):** ¿qué se responde a `GET /empleados/{id}` si el `id`
+  es un entero que no se puede leer por un límite? Decisión: el 422 estándar de FastAPI, no el 404. Hoy da
+  422 con más de 4300 cifras y 404 con 4300, si no existe; esas cifras son un ejemplo, no contrato. Precisa
+  P-05 y P-18. Sin CA propio, porque el límite depende de la versión: se comprueba en el paso 7.
+- [x] **P-22 (id siguiente que no se puede escribir):** si el fichero se editó a mano y su mayor `id` está en
+  el límite, el siguiente no se puede escribir. ¿Qué responde un alta válida? Decisión: 500, como cualquier
+  fallo al guardar (P-11), con las garantías de RN-13: el fichero queda intacto, sin temporal, y el alta no
+  se registra. La API arranca y consulta a los empleados del fichero con normalidad. Hoy pasa con un `id` de
+  4300 cifras, todas 9, porque el siguiente tendría 4301; es un ejemplo, no contrato. Solo con altas de la
+  API no se llega a ese `id`. Es la única excepción al 500 de RN-15. Precisa P-11 y P-18. Sin CA propio, por
+  el mismo motivo que P-21: se comprueba en el paso 7.
 
 ## 10. Historial de cambios
 
@@ -363,3 +429,5 @@ en P-02, P-03, P-12 a P-14 y P-16, que llevan su decisión. No queda ninguna sin
 | 1.4 | 2026-12-27 | Sprint 01 (HU-01, HU-03): correcciones de la segunda revisión del plan. Se corrige el ejemplo de RN-12, RN-13 distingue el fallo de la interrupción y deja fuera el corte de luz, y RN-07 y P-13 precisan el texto no codificable en el fichero. El humano aprueba P-10 y P-11 | Nuevos: CA-51 y CA-52 (HU-01). Modificados respecto a la 1.3: CA-49 (HU-01), que sigue siendo Nuevo en el sprint. Eliminados: ninguno |
 | 1.5 | 2026-12-27 | Sprint 01 (HU-01): se reabre la spec por dos errores que encontró el `desarrollador`: el alta daba 500 con números no finitos y con cuerpos que no son UTF-8 enviados sin `Content-Type` JSON. Se crea RN-14, P-15 sustituye a P-10 y se abren P-15, P-16 y P-17 | Nuevos: CA-53…CA-59 (HU-01). Modificados: ninguno. Eliminados: ninguno |
 | 1.6 | 2026-12-27 | Sprint 01 (HU-01): correcciones de la tercera revisión del plan. RN-14 y P-16 describen lo que hace FastAPI con cada cuerpo, también en UTF-16 y UTF-32; RN-14 incluye las listas con números no finitos como cuerpo entero, y RN-02 rechaza el email que deja de ser válido en minúsculas, que daba 500. El humano aprueba P-15, P-16 y P-17 | Nuevos: CA-60 y CA-61 (HU-01). Modificados respecto a la 1.5: CA-45, CA-46 y CA-52 (HU-01), solo la referencia a P-15, y CA-55 (HU-01), con el caso `[NaN]`; los cuatro siguen siendo Nuevos en el sprint. Eliminados: ninguno |
+| 1.7 | 2026-12-27 | Sprint 01 (HU-01, HU-03): correcciones del KO-2 y de los avisos W-7, W-8 y W-9 del `qa-tester`. Se documenta el comportamiento actual, sin cambiar código ni tests. Se crea RN-15 (límites de lectura) y se precisan RN-02, RN-05, RN-07, RN-11, RN-14, el glosario y los errores de la sección 5.1. El humano decide P-18, P-19 y P-20 | Nuevos: ninguno. Modificados: ninguno. Eliminados: ninguno |
+| 1.8 | 2026-12-27 | Sprint 01 (HU-01, HU-02, HU-03): se documentan dos casos límite del comportamiento actual, sin cambiar código ni tests: el 422 al consultar un `id` que supera un límite de lectura y el 500 del alta cuyo `id` no se puede escribir. Se precisan RN-01, RN-06, RN-13, RN-15, P-05, P-11, P-18, P-19 y los errores de las secciones 5.1 y 5.2. El humano decide P-21 y P-22 | Nuevos: ninguno. Modificados: ninguno. Eliminados: ninguno |
