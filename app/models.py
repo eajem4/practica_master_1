@@ -1,9 +1,21 @@
-from enum import Enum
+"""Modelos de datos del directorio de empleados y del fichero JSON."""
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from enum import Enum
+from typing import Any
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+)
 
 
 class Cargo(str, Enum):
+    """Puestos que puede ocupar un empleado."""
+
     desarrollador = "desarrollador"
     analista = "analista"
     manager = "manager"
@@ -11,13 +23,40 @@ class Cargo(str, Enum):
 
 
 class EmpleadoCrear(BaseModel):
-    nombre: str
-    email: EmailStr
-    cargo: Cargo
+    """Datos necesarios para dar de alta a un empleado."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "nombre": "Ana López",
+                "email": "ana@empresa.com",
+                "cargo": "desarrollador",
+            }
+        }
+    )
+
+    nombre: str = Field(
+        description="Nombre; se guarda sin espaciado al principio ni al final"
+    )
+    email: EmailStr = Field(
+        description="Correo electrónico único; se guarda en minúsculas"
+    )
+    cargo: Cargo = Field(description="Puesto del empleado")
 
     @field_validator("nombre")
     @classmethod
-    def recortar_nombre(cls, valor):
+    def recortar_nombre(cls, valor: str) -> str:
+        """Quita el espaciado del principio y del final del nombre.
+
+        Args:
+            valor: Nombre recibido en el alta.
+
+        Returns:
+            El nombre recortado; el espaciado interior no cambia.
+
+        Raises:
+            ValueError: Si el nombre queda vacío al recortarlo.
+        """
         recortado = valor.strip()
         if not recortado:
             raise ValueError("El nombre no puede estar vacío")
@@ -25,31 +64,79 @@ class EmpleadoCrear(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def pasar_email_a_minusculas(cls, valor):
+    def pasar_email_a_minusculas(cls, valor: str) -> str:
+        """Pasa el email entero a minúsculas, no solo el dominio.
+
+        Args:
+            valor: Email ya validado por `EmailStr`.
+
+        Returns:
+            El email en minúsculas.
+        """
         return valor.lower()
 
 
 class Empleado(BaseModel):
-    id: int = Field(gt=0)
-    nombre: str
-    email: EmailStr
-    cargo: Cargo
-    activo: bool
+    """Empleado registrado en el directorio, activo o de baja."""
+
+    id: int = Field(gt=0, description="Identificador que asigna el sistema")
+    nombre: str = Field(description="Nombre del empleado")
+    email: EmailStr = Field(description="Correo electrónico")
+    cargo: Cargo = Field(description="Puesto del empleado")
+    activo: bool = Field(
+        description="`true` si está activo, `false` si está de baja"
+    )
 
     @field_validator("nombre")
     @classmethod
-    def comprobar_nombre(cls, valor):
+    def comprobar_nombre(cls, valor: str) -> str:
+        """Comprueba que el nombre no está vacío, sin recortarlo.
+
+        Args:
+            valor: Nombre del empleado.
+
+        Returns:
+            El mismo nombre, sin cambios.
+
+        Raises:
+            ValueError: Si el nombre está vacío o solo tiene espaciado.
+        """
         if not valor.strip():
             raise ValueError("El nombre no puede estar vacío")
         return valor
 
     @field_validator("email", mode="wrap")
     @classmethod
-    def validar_email_sin_transformarlo(cls, valor, validar):
+    def validar_email_sin_transformarlo(
+        cls, valor: Any, validar: ValidatorFunctionWrapHandler
+    ) -> Any:
+        """Valida el email, pero conserva el texto original.
+
+        `EmailStr` puede devolver un texto distinto del recibido. Al cargar
+        el fichero solo debe decidir si el email es válido (P-08), así que
+        se descarta lo que devuelve.
+
+        Args:
+            valor: Email tal como se ha recibido.
+            validar: Validación de `EmailStr`, que lanza un error si el
+                email no es válido.
+
+        Returns:
+            El mismo email, sin cambios.
+        """
         validar(valor)
         return valor
 
 
 class FicheroDatos(BaseModel):
-    empleados: list[Empleado]
-    contratos: list = Field(max_length=0)
+    """Contenido del fichero de datos.
+
+    En esta versión, la lista de contratos está siempre vacía.
+    """
+
+    empleados: list[Empleado] = Field(
+        description="Empleados del directorio, activos y de baja"
+    )
+    contratos: list[Any] = Field(
+        max_length=0, description="Contratos laborales; siempre vacía"
+    )
