@@ -3,13 +3,14 @@
 API REST, hecha con FastAPI, para administrar los empleados de una empresa y sus contratos laborales.
 Los datos se guardan en un fichero JSON.
 
-Se desarrolla por sprints. Con el sprint 1 ya se puede:
+Se desarrolla por sprints. Con los sprints 1 y 2 ya se puede:
 
 - dar de alta a un empleado;
 - consultar un empleado por su id;
+- listar los empleados y filtrarlos por cargo, por activo o por los dos a la vez;
 - recuperar los datos guardados al volver a arrancar la API.
 
-Quedan para los próximos sprints el listado con filtros, la actualización, la baja y los contratos.
+Quedan para los próximos sprints la actualización, la baja y los contratos.
 El plan completo está en [docs/backlog.md](docs/backlog.md).
 
 ## Instalación
@@ -76,6 +77,32 @@ curl http://127.0.0.1:8000/empleados/1
 
 Devuelve los datos del empleado con código `200`, esté activo o de baja.
 
+### Listar los empleados: `GET /empleados`
+
+```bash
+curl http://127.0.0.1:8000/empleados
+```
+
+Devuelve, con código `200`, una lista con todos los empleados, activos y de baja, ordenada por `id` de
+menor a mayor. Si no hay ninguno, la lista está vacía: `[]`.
+
+Hay dos filtros opcionales, que se pueden combinar:
+
+| Filtro | Valores |
+|---|---|
+| `cargo` | `desarrollador`, `analista`, `manager` o `soporte` |
+| `activo` | `true` para los activos y `false` para los de baja. También admite formas equivalentes, como `1` y `0` |
+
+Por ejemplo, los desarrolladores activos:
+
+```bash
+curl "http://127.0.0.1:8000/empleados?cargo=desarrollador&activo=true"
+```
+
+Si ningún empleado cumple los filtros, la lista está vacía. Se rechazan con `422` los valores no válidos,
+los filtros vacíos (`?cargo=`) y cualquier otro parámetro (`?puesto=analista`). Si un filtro se repite,
+solo cuenta el último valor.
+
 ### Errores
 
 | Código | Cuándo |
@@ -83,7 +110,7 @@ Devuelve los datos del empleado con código `200`, esté activo o de baja.
 | `400` | No se puede leer el cuerpo de la petición, por ejemplo porque no está en UTF-8 |
 | `404` | No hay ningún empleado con ese id |
 | `409` | Ya existe un empleado con ese email |
-| `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la consulta no es un número entero |
+| `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la consulta no es un número entero, o si el listado recibe un filtro no válido o vacío o un parámetro desconocido |
 | `500` | No se ha podido guardar el alta. Los datos anteriores se conservan |
 
 Un alta rechazada no guarda nada.

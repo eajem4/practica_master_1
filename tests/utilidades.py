@@ -29,6 +29,8 @@ MARTA = {
     "activo": False,
 }
 ALTA_EVA = {"nombre": "Eva Gil", "email": "eva@empresa.com", "cargo": "manager"}
+# Eva tal como queda si es la tercera alta.
+EVA = ALTA_EVA | {"id": 3, "activo": True}
 
 # Sustituto suelto: no se puede codificar en UTF-8 (glosario de la spec).
 NO_CODIFICABLE = "\ud800"
@@ -142,6 +144,14 @@ def comprobar_422_de_un_campo(respuesta, campo):
     assert len(detalle) == 1
     assert detalle[0]["loc"] == ["body", campo]
     return detalle[0]
+
+
+def comprobar_422_de_un_parametro(respuesta, parametro):
+    """Comprueba un 422 con un único error, el de ese parámetro de la consulta."""
+    comprobar_422(respuesta)
+    detalle = respuesta.json()["detail"]
+    assert len(detalle) == 1
+    assert detalle[0]["loc"] == ["query", parametro]
 
 
 def comprobar_422_reducido(respuesta, campo):

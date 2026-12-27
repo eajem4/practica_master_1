@@ -174,6 +174,30 @@ class Empleado(BaseModel):
         return valor
 
 
+class FiltrosEmpleados(BaseModel):
+    """Filtros opcionales del listado de empleados.
+
+    Un filtro que no se envía vale `None` y no se aplica.
+    """
+
+    # `forbid`: un parámetro desconocido se rechaza con 422 (P-26).
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "example": {"cargo": "desarrollador", "activo": True}
+        },
+    )
+
+    cargo: Cargo | None = Field(
+        default=None,
+        description="Solo los empleados con ese cargo, activos y de baja",
+    )
+    activo: bool | None = Field(
+        default=None,
+        description="`true`: solo los activos; `false`: solo los de baja",
+    )
+
+
 class FicheroDatos(BaseModel):
     """Contenido del fichero de datos.
 
