@@ -31,7 +31,92 @@ guardados con un empleado inactivo.
 
 ## Tareas
 
-<!-- La rellena el arquitecto -->
+### S1-T01 — Alta de empleados en memoria
+
+- **Qué:** crear los modelos `EmpleadoCrear` y `Empleado`, el enum de cargo y `POST /empleados`, con
+  la asignación del id, el email en minúsculas y el nombre sin espaciado al principio ni al final;
+  `storage.reset()` vacía el directorio.
+- **Ficheros:** crea `app/models.py` y `app/routers/empleados.py`; modifica `app/storage.py` y
+  `app/main.py`
+- **Criterios:** CA-01, CA-02, CA-12, CA-14, CA-17, CA-18, CA-19
+- **Hecho cuando:** pasan los tests de esos CA.
+
+### S1-T02 — Consulta por id
+
+- **Qué:** añadir `GET /empleados/{id}`, con 404 y su mensaje si el empleado no existe.
+- **Ficheros:** modifica `app/routers/empleados.py` y `app/storage.py`
+- **Criterios:** CA-20, CA-22, CA-23, CA-39
+- **Hecho cuando:** pasan los tests de esos CA.
+
+### S1-T03 — Rechazo de altas no válidas
+
+- **Qué:** completar las validaciones del alta (422) y rechazar el email repetido (409), sin guardar
+  nada.
+- **Ficheros:** modifica `app/models.py`, `app/routers/empleados.py` y `app/storage.py`
+- **Criterios:** CA-03, CA-04, CA-05, CA-06, CA-07, CA-08, CA-09, CA-15, CA-35
+- **Hecho cuando:** pasan los tests de esos CA.
+
+### S1-T04 — Guardado tras cada alta y carga al arrancar
+
+- **Qué:** guardar el directorio en el fichero de datos en cada alta y cargarlo con `storage.cargar()`
+  al arrancar la aplicación, también si el fichero no existe y sin normalizar lo que ya contiene.
+- **Ficheros:** modifica `app/storage.py`, `app/routers/empleados.py` y `app/main.py`
+- **Criterios:** CA-10, CA-11, CA-13, CA-16, CA-21, CA-24, CA-25, CA-26, CA-27, CA-28, CA-29,
+  CA-36, CA-37, CA-38
+- **Hecho cuando:** pasan los tests de esos CA y los de las tareas anteriores.
+
+### S1-T05 — Fichero de datos dañado
+
+- **Qué:** detener el arranque con un `ValueError` que indica la ruta, sin modificar el fichero.
+- **Ficheros:** modifica `app/storage.py`
+- **Criterios:** CA-30, CA-31, CA-32, CA-33, CA-34, CA-40, CA-41
+- **Hecho cuando:** pasan los tests de esos CA y la suite completa está en verde.
+
+### Cobertura
+
+| CA | Cambio | Historia | Tarea |
+|----|--------|----------|-------|
+| CA-01 | Nuevo | HU-01-C1 | S1-T01 |
+| CA-02 | Nuevo | HU-01-C2 | S1-T01 |
+| CA-03 | Nuevo | HU-01-C3 | S1-T03 |
+| CA-04 | Nuevo | HU-01-C4 | S1-T03 |
+| CA-05 | Nuevo | HU-01-C5 | S1-T03 |
+| CA-06 | Nuevo | HU-01-C5 | S1-T03 |
+| CA-07 | Nuevo | HU-01-C5 | S1-T03 |
+| CA-08 | Nuevo | HU-01-C10 | S1-T03 |
+| CA-09 | Nuevo | HU-01-C10 | S1-T03 |
+| CA-10 | Nuevo | HU-01-C6 | S1-T04 |
+| CA-11 | Nuevo | HU-01-C6 | S1-T04 |
+| CA-12 | Nuevo | HU-01-C7 | S1-T01 |
+| CA-13 | Nuevo | HU-01-C7 | S1-T04 |
+| CA-14 | Nuevo | HU-01-C8 | S1-T01 |
+| CA-15 | Nuevo | HU-01-C9 | S1-T03 |
+| CA-16 | Nuevo | HU-01-C9 | S1-T04 |
+| CA-17 | Nuevo | HU-01-C11 | S1-T01 |
+| CA-18 | Nuevo | HU-01-C1 | S1-T01 |
+| CA-19 | Nuevo | HU-01-C1 | S1-T01 |
+| CA-20 | Nuevo | HU-02-C1 | S1-T02 |
+| CA-21 | Nuevo | HU-02-C1 | S1-T04 |
+| CA-22 | Nuevo | HU-02-C2 | S1-T02 |
+| CA-23 | Nuevo | HU-02-C2 | S1-T02 |
+| CA-24 | Nuevo | HU-03-C1 | S1-T04 |
+| CA-25 | Nuevo | HU-03-C1 | S1-T04 |
+| CA-26 | Nuevo | HU-03-C2 | S1-T04 |
+| CA-27 | Nuevo | HU-03-C2 | S1-T04 |
+| CA-28 | Nuevo | HU-03-C3 | S1-T04 |
+| CA-29 | Nuevo | HU-03-C3 | S1-T04 |
+| CA-30 | Nuevo | HU-03-C4 | S1-T05 |
+| CA-31 | Nuevo | HU-03-C4 | S1-T05 |
+| CA-32 | Nuevo | HU-03-C4 | S1-T05 |
+| CA-33 | Nuevo | HU-03-C4 | S1-T05 |
+| CA-34 | Nuevo | HU-03-C4 | S1-T05 |
+| CA-35 | Nuevo | HU-01-C10 | S1-T03 |
+| CA-36 | Nuevo | HU-01-C9 | S1-T04 |
+| CA-37 | Nuevo | HU-03-C1 | S1-T04 |
+| CA-38 | Nuevo | HU-03-C1 | S1-T04 |
+| CA-39 | Nuevo | HU-02-C2 | S1-T02 |
+| CA-40 | Nuevo | HU-03-C4 | S1-T05 |
+| CA-41 | Nuevo | HU-03-C4 | S1-T05 |
 
 ## Cierre
 
