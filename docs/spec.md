@@ -1,14 +1,15 @@
 # SPEC — Directorio de empleados
 
-**Versión:** 2.1
-**Estado:** Aprobada (2026-12-27)
+**Versión:** 3.0
+**Estado:** Borrador (sprint 03)
 **Última actualización:** 2026-12-27
 
 ## 1. Objetivo
 
 API REST para que el responsable de personal administre el directorio de empleados de la empresa.
-Permite dar de alta empleados, consultarlos por su id, listarlos con filtros o sin ellos y recuperarlos
-al volver a arrancar la API, porque los datos se guardan en un fichero JSON.
+Permite dar de alta empleados, consultarlos por su id, listarlos con filtros o sin ellos, actualizarlos,
+darlos de baja sin borrarlos y recuperarlos al volver a arrancar la API, porque los datos se guardan en un
+fichero JSON.
 
 ## 2. Alcance
 
@@ -17,16 +18,19 @@ al volver a arrancar la API, porque los datos se guardan en un fichero JSON.
 - Alta de un empleado, con validación de sus datos (HU-01).
 - Consulta de un empleado por su id (HU-02).
 - Listado de los empleados, ordenado por id (HU-04), con filtro por cargo, por activo o por los dos (HU-05).
-- Guardado en `db/empleados.json` tras cada alta y carga al arrancar (HU-01, HU-03).
+- Actualización de todos los datos de un empleado, salvo su id (HU-06).
+- Baja lógica de un empleado, que sigue en el directorio (HU-07).
+- Guardado en `db/empleados.json` tras cada alta, actualización y baja (HU-01, HU-06, HU-07) y carga al
+  arrancar (HU-03).
 
 ### Fuera de alcance
 
 El resto del enunciado está en `docs/backlog.md` y se especificará en su sprint:
 
-- Actualizar y dar de baja empleados (HU-06, HU-07).
 - Contratos (HU-08, HU-09, HU-10).
 
-También queda fuera proteger el fichero de datos ante un corte de luz (RN-13) y, en el listado, buscar por
+También queda fuera borrar empleados de forma definitiva, actualizar solo algunos datos sin enviar los demás
+(HU-06-C8), proteger el fichero de datos ante un corte de luz (RN-13) y, en el listado, buscar por
 nombre o email, elegir el orden y repartirlo en páginas, porque no lo pide el enunciado.
 
 ## 3. Glosario
@@ -36,12 +40,14 @@ nombre o email, elegir el orden y repartirlo en páginas, porque no lo pide el e
 | Empleado | Persona registrada en el directorio, con los campos de la sección 4 |
 | Directorio | Conjunto de todos los empleados registrados, activos y de baja |
 | Alta | Registro de un empleado nuevo |
+| Actualización | Sustitución de los datos de un empleado ya registrado, salvo su `id` (RN-18) |
+| Baja | Cambio de `activo` a `false` en un empleado, sin borrarlo (RN-19) |
 | Activo | Empleado con `activo=true` |
 | De baja | Empleado con `activo=false`; sigue en el directorio |
 | Cargo | Puesto del empleado: `desarrollador`, `analista`, `manager` o `soporte` |
 | Carácter de espaciado | Todo carácter para el que `str.isspace()` de Python es verdadero: espacio, tabulador, salto de línea, retorno de carro, espacio de no separación (U+00A0) y los demás que cumplen esa condición |
 | Texto no codificable | Texto que no se puede codificar en UTF-8 porque contiene un sustituto Unicode suelto (U+D800 a U+DFFF), por ejemplo el escape JSON `\ud800`. Una pareja válida, como `\ud83d\ude00`, forma un solo carácter y sí se puede codificar |
-| Número no finito | `NaN`, `Infinity`, `-Infinity` o un número que desborda, como `1e999`, escritos sin comillas en el JSON. No son JSON estándar, pero se aceptan al leer tanto el cuerpo de un alta (RN-14) como el fichero de datos (RN-07). Entre comillas son texto normal |
+| Número no finito | `NaN`, `Infinity`, `-Infinity` o un número que desborda, como `1e999`, escritos sin comillas en el JSON. No son JSON estándar, pero se aceptan al leer tanto el cuerpo de un alta o de una actualización (RN-14, RN-18) como el fichero de datos (RN-07). Entre comillas son texto normal |
 | Fichero de datos | Fichero JSON indicado por `storage.RUTA_DB` |
 | Arrancar | Inicio de la aplicación, antes de atender peticiones |
 
@@ -52,13 +58,13 @@ nombre o email, elegir el orden y repartirlo en páginas, porque no lo pide el e
 | Campo | Tipo | Obligatorio | Por defecto | Restricciones | Descripción |
 |-------|------|-------------|-------------|---------------|-------------|
 | `id` | int | Sí (generado) | — | > 0, único (RN-01) | Identificador |
-| `nombre` | str | Sí | — | Al menos un carácter que no sea de espaciado; en el alta se recorta (RN-04); sin texto no codificable (RN-12) | Nombre |
-| `email` | str | Sí | — | Email válido, único; en el alta se pasa a minúsculas (RN-02) | Correo electrónico |
+| `nombre` | str | Sí | — | Al menos un carácter que no sea de espaciado; en el alta y en la actualización se recorta (RN-04); sin texto no codificable (RN-12) | Nombre |
+| `email` | str | Sí | — | Email válido, único; en el alta y en la actualización se pasa a minúsculas (RN-02) | Correo electrónico |
 | `cargo` | enum (str) | Sí | — | Exactamente `desarrollador`, `analista`, `manager` o `soporte` | Puesto |
-| `activo` | bool | Sí (generado) | `true` en el alta (RN-03) | — | Si está activo o de baja |
+| `activo` | bool | Sí (generado en el alta; se envía en la actualización) | `true` en el alta (RN-03) | En la actualización, el booleano JSON `true` o `false` (P-29) | Si está activo o de baja |
 
-Un email es válido si lo acepta `EmailStr` de Pydantic, sin más reglas que la de RN-12 y, solo en el alta, la
-de seguir siendo válido en minúsculas (RN-02). En el alta se guarda el email que
+Un email es válido si lo acepta `EmailStr` de Pydantic, sin más reglas que la de RN-12 y, solo en el alta y en
+la actualización, la de seguir siendo válido en minúsculas (RN-02). En las dos se guarda el email que
 devuelve `EmailStr`, pasado entero a minúsculas (RN-02, P-09). Al cargar el fichero, `EmailStr` solo decide
 si el email es válido: se conserva el texto del fichero, no el que devuelve `EmailStr` (RN-09).
 
@@ -67,6 +73,7 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
 | Esquema | Uso | Campos |
 |---------|-----|--------|
 | `EmpleadoCrear` | Entrada en `POST /empleados` | `nombre`, `email`, `cargo` (todos obligatorios) |
+| `EmpleadoActualizar` | Entrada en `PUT /empleados/{id}` | `nombre`, `email`, `cargo`, `activo` (todos obligatorios) |
 | `Empleado` | Salida | `id`, `nombre`, `email`, `cargo`, `activo` |
 
 ## 5. Contrato de la API
@@ -122,27 +129,57 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   | 422 | `cargo` o `activo` tienen un valor no admitido (RN-17), también si está vacío (P-23) | Formato estándar de FastAPI (P-01) |
   | 422 | La consulta lleva un parámetro distinto de `cargo` y `activo` (RN-17, P-26) | Formato estándar de FastAPI (P-01), con `loc` `["query", "<parámetro>"]` |
 
+### 5.4 `PUT /empleados/{id}` — Actualizar un empleado
+
+- **Entrada:** `id` (int) en la ruta, como en la sección 5.2, y `EmpleadoActualizar` en el cuerpo. Los demás
+  campos del cuerpo, también `id`, se ignoran (RN-05).
+- **Respuesta OK:** `200 OK` → `Empleado` con los datos nuevos, tal como se guardan (P-27).
+- **Errores** (P-01); si se dan a la vez las condiciones de varios, se responde el primero de la tabla (P-28):
+
+  | Código | Cuándo | Cuerpo |
+  |--------|--------|--------|
+  | 400 | FastAPI no puede decodificar o leer el cuerpo, en los mismos casos que en la sección 5.1 | `{"detail": "There was an error parsing the body"}` |
+  | 422 | El `id` de la ruta no es válido, como en la sección 5.2, falta un campo obligatorio, su valor no cumple la sección 4 o el cuerpo no es un objeto JSON enviado con un `Content-Type` JSON (RN-14) | Formato estándar de FastAPI o, si no se puede enviar, la forma reducida de la sección 5.1 (P-15) |
+  | 404 | No hay ningún empleado con ese `id` | `{"detail": "Empleado no encontrado"}` |
+  | 409 | Otro empleado ya tiene ese email (RN-02) | `{"detail": "Ya existe un empleado con ese email"}` |
+  | 500 | No se puede escribir el fichero de datos (RN-13) | El que da FastAPI por defecto (P-11) |
+
+### 5.5 `DELETE /empleados/{id}` — Dar de baja a un empleado
+
+- **Entrada:** `id` (int) en la ruta, como en la sección 5.2. Sin cuerpo.
+- **Respuesta OK:** `200 OK` → `Empleado` con `activo=false` (P-27), también si ya estaba de baja.
+- **Errores:**
+
+  | Código | Cuándo | Cuerpo |
+  |--------|--------|--------|
+  | 422 | El `id` de la ruta no es válido, como en la sección 5.2 | Formato estándar de FastAPI |
+  | 404 | No hay ningún empleado con ese `id` | `{"detail": "Empleado no encontrado"}` (P-01) |
+  | 500 | No se puede escribir el fichero de datos (RN-13) | El que da FastAPI por defecto (P-11) |
+
 ## 6. Reglas de negocio
 
 - **RN-01 (id):** el sistema asigna como `id` el mayor `id` del directorio más 1, contando a los
   empleados de baja, o 1 si el directorio está vacío. Un `id` nunca se reutiliza. Si ese `id` no se puede
   escribir por un límite, el alta falla al guardar (RN-13, P-22).
 - **RN-02 (email único):** no puede haber dos empleados con el mismo email, sin distinguir mayúsculas
-  y minúsculas, aunque uno esté de baja. En el alta, el email se pasa entero a minúsculas, y así se
-  guarda y se devuelve (P-02). Si al pasarlo a minúsculas deja de ser válido, el alta se rechaza con 422 y
-  no guarda nada (RN-06): algunas letras, como `İ` (U+0130), ocupan más bytes en minúscula, y el email
-  puede superar así los 254 bytes en UTF-8 que admite `EmailStr`. De los emails cargados del fichero se
+  y minúsculas, aunque uno esté de baja. Al actualizar un empleado, su propio email no cuenta como
+  repetido, pero el de cualquier otro sí (P-30). En el alta y en la actualización, el email se pasa entero a
+  minúsculas, y así se guarda y se devuelve (P-02). Si al pasarlo a minúsculas deja de ser válido, se rechaza
+  con 422 y no se guarda nada (RN-06, RN-18): algunas letras, como `İ` (U+0130), ocupan más bytes en
+  minúscula, y el email puede superar así los 254 bytes en UTF-8 que admite `EmailStr`. De los emails cargados del fichero se
   compara el texto tal cual está guardado, sin distinguir mayúsculas y minúsculas (P-14). "Pasar a
   minúsculas" y "sin distinguir mayúsculas y minúsculas" significan siempre aplicar `str.lower()` de
   Python: dos emails son el mismo si, tras aplicárselo a los dos, los textos son idénticos, sin ninguna
   otra equivalencia de Unicode (P-20). Por eso `ΟΔΟΣ@empresa.com`, que se guarda como
   `οδος@empresa.com`, con sigma final, y `οδοσ@empresa.com` son emails distintos.
 - **RN-03 (activo en el alta):** todo empleado queda con `activo=true` al darlo de alta.
-- **RN-04 (nombre):** en el alta se quitan todos los caracteres de espaciado del principio y del final
-  del nombre, y así se guarda y se devuelve; los interiores no cambian (P-03). El nombre DEBE tener al
-  menos un carácter que no sea de espaciado: si al quitarlos queda vacío, el alta se rechaza.
+- **RN-04 (nombre):** en el alta y en la actualización se quitan todos los caracteres de espaciado del
+  principio y del final del nombre, y así se guarda y se devuelve; los interiores no cambian (P-03). El
+  nombre DEBE tener al menos un carácter que no sea de espaciado: si al quitarlos queda vacío, la petición se
+  rechaza.
 - **RN-05 (datos ignorados):** si el alta incluye `id` o `activo`, se ignoran, tengan el valor que
-  tengan, y el alta no se rechaza. Cualquier otro campo desconocido también se ignora (P-04). La única
+  tengan, y el alta no se rechaza. Cualquier otro campo desconocido también se ignora (P-04). En la
+  actualización se ignoran igual el `id` y los campos desconocidos, pero no `activo` (RN-18). La única
   excepción es un valor que impide leer el cuerpo entero (RN-15).
 - **RN-06 (alta rechazada):** un alta rechazada no guarda nada: `GET /empleados/{id}` con el `id` que
   le habría tocado devuelve 404 con `{"detail": "Empleado no encontrado"}`, o 422 si ese `id` supera un
@@ -157,7 +194,8 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   cumple un fichero con texto no codificable en cualquier parte, también en un campo desconocido, ni uno
   que no se puede leer por un límite, aunque la causa esté en un campo desconocido (RN-15). En
   esta versión `contratos` está vacía y se mantiene en el fichero al guardar.
-- **RN-08 (guardado):** cada alta aceptada se guarda en el fichero de datos antes de responder.
+- **RN-08 (guardado):** cada alta, actualización o baja aceptada se guarda en el fichero de datos antes de
+  responder.
 - **RN-09 (carga):** al arrancar, el directorio pasa a contener exactamente los empleados del fichero
   de datos, con los mismos valores: ni el `email` se pasa a minúsculas ni el `nombre` se recorta (P-08).
 - **RN-10 (fichero inexistente):** si el fichero de datos no existe, la API arranca con el directorio
@@ -177,8 +215,9 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   guardado, el fichero contiene completo el contenido anterior o el nuevo, nunca queda vacío ni a medias;
   si no existía, sigue sin existir o contiene completo el nuevo. El corte de luz queda fuera de alcance.
   Un alta cuyo guardado falla no se acepta: el empleado tampoco queda en el directorio en memoria
-  y su `id` sigue libre para la siguiente alta. Si el guardado usa un fichero temporal, DEBE borrarlo
-  cuando falla con un error; solo puede quedar si el proceso se interrumpe, y uno abandonado no impide
+  y su `id` sigue libre para la siguiente alta. Una actualización o una baja cuyo guardado falla tampoco se
+  acepta: el empleado queda como estaba, también en el directorio en memoria. Si el guardado usa un
+  fichero temporal, DEBE borrarlo cuando falla con un error; solo puede quedar si el proceso se interrumpe, y uno abandonado no impide
   los guardados siguientes. Todo esto vale también si el guardado falla porque el `id` siguiente supera un
   límite de escritura (P-22).
 - **RN-14 (números no finitos y cuerpos que no son JSON):** si el `nombre`, el `email` o el `cargo` de un
@@ -189,23 +228,24 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   FastAPI (P-16): si no puede decodificar el cuerpo, 400; si lo decodifica pero no es JSON, 422; si lo
   decodifica y es JSON, aunque esté en UTF-16 o UTF-32, se valida como cualquier otra alta, salvo que supere
   un límite de lectura (RN-15). En todos los casos de rechazo no se guarda nada (RN-06).
-- **RN-15 (límites de lectura):** si Python, FastAPI o Pydantic no pueden leer el cuerpo de un alta, el `id`
-  de una consulta o el fichero de datos por sus propios límites, por ejemplo el de niveles anidados o el de
-  cifras de un entero, se rechaza entero con el error que se indica aquí (P-18, P-21). Esta regla
+- **RN-15 (límites de lectura):** si Python, FastAPI o Pydantic no pueden leer el cuerpo de un alta o de una
+  actualización, el `id` de la ruta o el fichero de datos por sus propios límites, por ejemplo el de niveles
+  anidados o el de cifras de un entero, se rechaza entero con el error que se indica aquí (P-18, P-21). Esta regla
   prevalece sobre las que mandan ignorar datos (RN-05, RN-14) o admiten campos desconocidos en el
   fichero (RN-07).
-  - **En el alta, con `Content-Type` JSON:** si FastAPI no puede leer el cuerpo por un límite, se responde
-    400 con `{"detail": "There was an error parsing the body"}` y no se guarda nada (RN-06), sea cual sea
-    el campo que lo causa. Sin `Content-Type` JSON no se intenta leer y se aplica RN-14 (422).
-  - **Al consultar un empleado:** si el `id` de la ruta es un entero que no se puede leer por un límite, se
-    responde 422 con el formato estándar de FastAPI, no 404 (P-21).
+  - **En el alta y en la actualización, con `Content-Type` JSON:** si FastAPI no puede leer el cuerpo por un
+    límite, se responde 400 con `{"detail": "There was an error parsing the body"}` y no se guarda nada
+    (RN-06, RN-18), sea cual sea el campo que lo causa. Sin `Content-Type` JSON no se intenta leer y se
+    aplica RN-14 (422).
+  - **Al consultar, actualizar o dar de baja a un empleado:** si el `id` de la ruta es un entero que no
+    se puede leer por un límite, se responde 422 con el formato estándar de FastAPI, no 404 (P-21).
   - **Al cargar el fichero de datos:** si no se puede leer por un límite, está dañado y se aplica RN-11: la
     API no arranca, avisa con el error de P-07 y no modifica el fichero.
   - **Cuándo no se aplica:** si el cuerpo, el `id` o el fichero sí se puede leer, valen las demás reglas sin
     excepción: lo que se ignora se ignora, un valor no válido da 422 y un `id` que no existe da 404.
   - **Qué no justifica:** solo permite los tres resultados anteriores. Un 500, un 422 que no se puede enviar
-    (P-15), un alta rechazada que guarda algo (RN-06) o un fichero modificado o perdido (RN-11, RN-13)
-    incumplen la spec, aunque los cause un límite.
+    (P-15), un alta o una actualización rechazada que guarda algo (RN-06, RN-18) o un
+    fichero modificado o perdido (RN-11, RN-13) incumplen la spec, aunque los cause un límite.
   - **Única excepción al 500:** un alta válida da 500 si el `id` que le toca (RN-01) no se puede escribir en
     el fichero por un límite. Es un fallo al guardar, con todas las garantías de RN-13 (P-22). Solo ocurre si
     el fichero se editó a mano para poner un `id` en ese límite; ningún otro 500 causado por un límite se
@@ -221,7 +261,16 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   solo a los que cumplen ambos. Que ninguno los cumpla no es un error. Si el valor de algún filtro no es
   válido, la consulta entera se rechaza con 422, aunque el otro filtro sea correcto. También se rechaza
   entera con 422 si lleva un parámetro distinto de `cargo` y `activo`, aunque los filtros sean correctos
-  (P-26).
+  (P-26). Si un filtro se repite, solo cuenta su último valor (P-24).
+- **RN-18 (actualización):** el `nombre`, el `email`, el `cargo` y el `activo` del empleado pasan a ser los
+  enviados. Los cuatro son obligatorios, aunque no cambien, y el `id` nunca cambia. Con `activo` se PUEDE dar
+  de baja a un empleado o volver a activarlo. Lo que RN-12, RN-14 y RN-15 dicen del cuerpo de un alta vale
+  también para el de una actualización, y lo que RN-12 y RN-14 dicen del `nombre`, el `email` y el `cargo`
+  vale además para `activo`. Una actualización rechazada no cambia nada: no se crea ningún empleado, todos
+  quedan como estaban y el fichero de datos, también.
+- **RN-19 (baja):** el empleado pasa a tener `activo=false` y sigue en el directorio. Los demás campos se
+  conservan tal cual, sin normalizar un `email` o un `nombre` que venga así del fichero (P-08). Dar de baja a
+  quien ya lo está se acepta y lo deja de baja. Si el empleado no existe, no cambia nada.
 
 ## 7. Criterios de aceptación
 
@@ -232,10 +281,14 @@ Datos de ejemplo que usan los criterios:
 | Ana | `{"id": 1, "nombre": "Ana López", "email": "ana@empresa.com", "cargo": "desarrollador", "activo": true}` |
 | Luis | `{"id": 2, "nombre": "Luis Pérez", "email": "luis@empresa.com", "cargo": "analista", "activo": true}` |
 | Marta | `{"id": 3, "nombre": "Marta Ruiz", "email": "marta@empresa.com", "cargo": "soporte", "activo": false}` |
-| Eva | `{"nombre": "Eva Gil", "email": "eva@empresa.com", "cargo": "manager"}` (solo como alta) |
+| Eva | `{"nombre": "Eva Gil", "email": "eva@empresa.com", "cargo": "manager"}` (solo como datos de entrada) |
 
 - "El alta de Ana" (o de Luis) es un `POST /empleados` con su `nombre`, `email` y `cargo`.
 - "No se guarda nada" se comprueba como indica RN-06.
+- "Actualizo a Ana" (o a Marta) es un `PUT /empleados/{id}` con su `id` en la ruta y su `nombre`, `email`,
+  `cargo` y `activo` en el cuerpo, cambiando solo lo que se indica.
+- "Ana queda como estaba" significa que `GET /empleados/1` devuelve 200 con exactamente el empleado de antes
+  de la petición y que el contenido del fichero de datos es idéntico al de antes.
 - Si no se dice otra cosa, el directorio empieza vacío.
 - `\ud800` es el escape JSON de seis caracteres, escrito así en el cuerpo de la petición. En CA-51, `\"`
   es el escape JSON de las comillas.
@@ -248,12 +301,12 @@ Datos de ejemplo que usan los criterios:
 - "El guardado falla" significa que, mientras dura la petición, el sistema solo deja escribir los primeros
   50 bytes de cualquier fichero y después da un error de escritura, como con el disco lleno. Al terminar
   la petición se puede volver a escribir. El código de la respuesta, 500 (P-11), solo se comprueba en
-  CA-49; para recibirlo en un test hay que usar `TestClient(app, raise_server_exceptions=False)`. Si el
+  CA-49, CA-95 y CA-102; para recibirlo en un test hay que usar `TestClient(app, raise_server_exceptions=False)`. Si el
   sistema no permite ese límite de escritura (Windows), los tests que lo usan se omiten, sin afectar a los
   demás.
 - "La API ha arrancado con X, Y y Z guardados, en ese orden" significa que el fichero de datos se prepara
-  antes, con los empleados en ese orden, y se carga al arrancar con `storage.cargar()`. En esta versión es
-  la única forma de tener empleados de baja o guardados en otro orden.
+  antes, con los empleados en ese orden, y se carga al arrancar con `storage.cargar()`. Es la única
+  forma de tener empleados guardados en otro orden o con datos sin normalizar.
 
 ### Alta de empleados
 
@@ -326,7 +379,51 @@ Datos de ejemplo que usan los criterios:
 | CA-72 | `GET /empleados` · RN-17 · P-01 · HU-05-C6 | he dado de alta a Ana | pido `GET /empleados?activo=quizás` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "activo"]` |
 | CA-73 | `GET /empleados` · RN-16, RN-17 · HU-05-C7 | la API ha arrancado con Marta (`id=3`), Luis (`id=2`) y Ana (`id=1`) guardados, en ese orden, y Marta con `cargo="desarrollador"` | pido `GET /empleados?cargo=desarrollador` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Marta>]`, con Marta con `cargo="desarrollador"` |
 | CA-74 | `GET /empleados` · RN-17 · P-01, P-23 · HU-05-C4, HU-05-C6 | he dado de alta a Ana | pido `GET /empleados?cargo=` y `GET /empleados?activo=` (un caso por filtro) | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "<filtro>"]` |
-| CA-75 | `GET /empleados` · RN-17 · P-01, P-26 · HU-05 | he dado de alta a Ana | pido `GET /empleados?puesto=analista` y `GET /empleados?cargo=analista&puesto=x` (un caso por consulta) | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "puesto"]` |
+| CA-75 | `GET /empleados` · RN-17 · P-01, P-26 · HU-05-C8 | he dado de alta a Ana | pido `GET /empleados?puesto=analista` y `GET /empleados?cargo=analista&puesto=x` (un caso por consulta) | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "puesto"]` |
+| CA-76 | `GET /empleados` · RN-17 · P-24 · HU-05-C9 | la API ha arrancado con Ana, Luis y Marta guardados, en ese orden | pido `GET /empleados?cargo=analista&cargo=soporte` | recibo 200 y el cuerpo es exactamente `[<Marta>]` |
+| CA-77 | `GET /empleados` · RN-17 · P-25 · HU-05-C10 | la API ha arrancado con Ana, Luis y Marta guardados, en ese orden | pido `GET /empleados?activo=1` y `GET /empleados?activo=0` (un caso por valor) | recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>]` con `1` y `[<Marta>]` con `0` |
+
+### Actualización de un empleado
+
+En todos, la API ha arrancado con Ana, Luis y Marta guardados, en ese orden (Marta, de baja), salvo que se
+indique otra cosa.
+
+| ID | Endpoint / Regla | Dado | Cuando | Entonces |
+|----|------------------|------|--------|----------|
+| CA-78 | `PUT /empleados/{id}` · RN-18 · P-27 · HU-06-C1, HU-06-C6 | — | actualizo a Ana con `cargo="manager"` y después pido `GET /empleados/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el de Ana con `cargo="manager"` |
+| CA-79 | `PUT /empleados/{id}` · RN-07, RN-08 · HU-06-C4 | — | actualizo a Ana con `cargo="manager"` | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>, <Luis>, <Marta>], "contratos": []}`, con Ana con `cargo="manager"` |
+| CA-80 | `PUT /empleados/{id}` · RN-08, RN-09 · HU-06-C4 | he actualizado a Ana con `cargo="manager"` | paro la API, la vuelvo a arrancar y pido `GET /empleados/1` | recibo 200 y el cuerpo es exactamente el de Ana con `cargo="manager"` |
+| CA-81 | `PUT /empleados/{id}` · RN-18 · P-01 · HU-06-C2 | — | actualizo a Ana con `email="ana-empresa"` o con `cargo="director"` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "<campo>"]` y Ana queda como estaba |
+| CA-82 | `PUT /empleados/{id}` · RN-04, RN-18 · P-01 · HU-06-C7 | — | actualizo a Ana con `nombre=""` o con `nombre="   "` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "nombre"]` y Ana queda como estaba |
+| CA-83 | `PUT /empleados/{id}` · RN-18 · P-01 · HU-06-C8 | — | actualizo a Ana sin `nombre`, sin `email`, sin `cargo` o sin `activo` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "<campo>"]` y Ana queda como estaba |
+| CA-84 | `PUT /empleados/{id}` · RN-18 · P-01, P-29 · HU-06-C8, HU-06-C9 | — | actualizo a Ana con `activo` `"false"`, `0` o `null` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "activo"]` y Ana queda como estaba |
+| CA-85 | `PUT /empleados/{id}` · RN-18 · P-01 · HU-06-C3 | la API ha arrancado solo con Ana guardada | envío `PUT /empleados/2` con los datos de Eva y `activo=true`, y después pido `GET /empleados` | recibo 404 con `{"detail": "Empleado no encontrado"}`, el listado es exactamente `[<Ana>]` y el contenido del fichero es idéntico al de antes |
+| CA-86 | `PUT /empleados/{id}` · P-01, P-28 · HU-06-C3 | — | envío `PUT /empleados/4` con los datos de Eva, `activo=true` y `email="ana@empresa.com"` | recibo 404 con `{"detail": "Empleado no encontrado"}` |
+| CA-87 | `PUT /empleados/{id}` · P-01, P-28 · HU-06-C3, HU-06-C8 | — | envío `PUT /empleados/4` con los datos de Eva, sin `activo` | recibo 422 |
+| CA-88 | `PUT /empleados/{id}` · RN-02, RN-18 · P-01 · HU-06-C5 | — | actualizo a Ana con `email="LUIS@empresa.com"` o con `email="MARTA@empresa.com"` (un caso por email) | recibo 409 con `{"detail": "Ya existe un empleado con ese email"}` y Ana queda como estaba |
+| CA-89 | `PUT /empleados/{id}` · RN-02 · P-02 · HU-06-C6 | — | actualizo a Ana con `email="ANA@empresa.com"` y `cargo="manager"` | recibo 200 y el cuerpo es exactamente el de Ana con `cargo="manager"`, con `email="ana@empresa.com"` |
+| CA-90 | `PUT /empleados/{id}` · RN-02, RN-04 · P-02, P-03 · HU-06-C1 | — | actualizo a Ana con `nombre=" Ana Ruiz "` y `email="Ana.Ruiz@EMPRESA.com"` | recibo 200 y el cuerpo es exactamente el de Ana con `nombre="Ana Ruiz"` y `email="ana.ruiz@empresa.com"` |
+| CA-91 | `PUT /empleados/{id}` · RN-18 · HU-06-C9 | — | actualizo a Marta con `activo=true` o a Ana con `activo=false` (un caso por empleado) | recibo 200 y el cuerpo es exactamente el del empleado con el `activo` enviado |
+| CA-92 | `PUT /empleados/{id}` · RN-05, RN-18 · HU-06-C10 | — | actualizo a Ana con `cargo="manager"` y un campo `id=7` en el cuerpo, y después pido `GET /empleados/7` | recibo 200 con exactamente el cuerpo de Ana con `cargo="manager"` e `id=1`, y después 404 |
+| CA-93 | `PUT /empleados/{id}` · RN-05 · P-04 · HU-06-C11 | — | actualizo a Ana con `cargo="manager"` y un campo desconocido `apodo="Anita"`, y después pido `GET /empleados/1` | recibo 200 las dos veces, los dos cuerpos son exactamente el de Ana con `cargo="manager"` y el fichero de datos no contiene `apodo` |
+| CA-94 | `PUT /empleados/{id}` · RN-12, RN-18 · P-15 · HU-06-C4 | — | actualizo a Ana con `nombre="Ana \ud800"` | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "nombre"]` y Ana queda como estaba |
+| CA-95 | `PUT /empleados/{id}` · RN-08, RN-13 · P-11 · HU-06-C4 | — | actualizo a Ana con `cargo="manager"` y el guardado falla | recibo 500 y Ana queda como estaba |
+
+### Baja de un empleado
+
+En todos, la API ha arrancado con Ana, Luis y Marta guardados, en ese orden (Marta, de baja), salvo que se
+indique otra cosa.
+
+| ID | Endpoint / Regla | Dado | Cuando | Entonces |
+|----|------------------|------|--------|----------|
+| CA-96 | `DELETE /empleados/{id}` · RN-19 · P-27 · HU-07-C1 | — | envío `DELETE /empleados/1` y después pido `GET /empleados/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el de Ana con `activo=false` |
+| CA-97 | `DELETE /empleados/{id}` · RN-19 · P-08 · HU-07-C1 | la API ha arrancado solo con Ana guardada, con `nombre=" Ana López "` y `email="Ana@EMPRESA.com"` | envío `DELETE /empleados/1` | el fichero de datos contiene exactamente a Ana con ese mismo `nombre` y ese mismo `email`, y con `activo=false` |
+| CA-98 | `DELETE /empleados/{id}` · RN-07, RN-08 · HU-07-C3 | — | envío `DELETE /empleados/1` | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>, <Luis>, <Marta>], "contratos": []}`, con Ana con `activo=false` |
+| CA-99 | `DELETE /empleados/{id}` · RN-08, RN-09 · HU-07-C3 | he enviado `DELETE /empleados/1` | paro la API, la vuelvo a arrancar y pido `GET /empleados/1` | recibo 200 y el cuerpo es exactamente el de Ana con `activo=false` |
+| CA-100 | `DELETE /empleados/{id}` · RN-19 · P-01 · HU-07-C2 | — | envío `DELETE /empleados/4` | recibo 404 con `{"detail": "Empleado no encontrado"}` y el contenido del fichero de datos es idéntico al de antes |
+| CA-101 | `DELETE /empleados/{id}` · RN-19 · P-27 · HU-07-C4 | — | envío `DELETE /empleados/3` | recibo 200 y el cuerpo es exactamente el de Marta, con `activo=false` |
+| CA-102 | `DELETE /empleados/{id}` · RN-08, RN-13 · P-11 · HU-07-C3 | — | envío `DELETE /empleados/1` y el guardado falla | recibo 500 y Ana queda como estaba |
+| CA-103 | `DELETE /empleados/{id}` · P-05 · HU-07-C2 | — | envío `DELETE /empleados/abc` | recibo 422 |
 
 ### Arranque
 
@@ -372,7 +469,10 @@ Datos de ejemplo que usan los criterios:
 ## 9. Preguntas abiertas
 
 Las marcadas las decidió el humano el 2026-12-27: la suposición queda aprobada como está escrita, salvo
-en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22 y P-26, que llevan su decisión. No queda ninguna pendiente.
+en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22 y P-26, que llevan su decisión. Quedan pendientes P-27 a P-30.
+
+Lo que P-01, P-02, P-03, P-09 y P-14 a P-20 dicen del alta vale también para la actualización, y lo que P-05,
+P-12 y P-21 dicen del `id` de la consulta, también para el de la actualización y el de la baja (sprint 3).
 
 - [x] **P-01 (códigos y mensajes de error):** los criterios dicen "se rechaza" o "se me indica" sin
   fijar el código. Suposición: 422 con el formato estándar de FastAPI si los datos no son válidos; 409
@@ -385,6 +485,7 @@ en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22 y P-26, que llevan su decisión. N
   `str.isspace()` de Python es verdadero. Los interiores no se tocan.
 - [x] **P-04 (campos desconocidos):** los criterios solo hablan de `id` y `activo`. Suposición:
   cualquier otro campo desconocido del alta también se ignora sin error. *Precisada por P-18 (sprint 1).*
+  *Ampliada a la actualización por decisión del humano, HU-06-C11 (sprint 3).*
 - [x] **P-05 (id no entero al consultar):** ¿qué se responde a `GET /empleados/abc`? Suposición: 422 con
   el formato estándar de FastAPI. Un entero que no existe, incluidos el 0 y los negativos, da 404.
   *Precisada por P-21 (sprint 1).*
@@ -473,18 +574,35 @@ en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22 y P-26, que llevan su decisión. N
   no se envía el parámetro. Depende de ella CA-74.
 - [x] **P-24 (filtro repetido):** ¿qué se hace con `GET /empleados?cargo=analista&cargo=soporte`? Suposición:
   se usa solo el último valor (`soporte`) y los anteriores se ignoran, aunque no sean válidos, que es lo que
-  hace FastAPI. No se pueden pedir varios cargos a la vez. Sin CA propio.
+  hace FastAPI. No se pueden pedir varios cargos a la vez. Depende de ella CA-76 (sprint 3).
 - [x] **P-25 (valores de `activo` en la consulta):** ¿qué valores se admiten además de `true` y `false`?
   Suposición: los que Pydantic convierte en booleano, sin distinguir mayúsculas y minúsculas: `true`, `1`,
   `t`, `yes`, `y` y `on` para los activos, y `false`, `0`, `f`, `no`, `n` y `off` para los de baja. Cualquier
-  otro, como `quizás` o `sí`, da 422. Ningún CA depende de ella: el rechazo de `quizás` lo fija HU-05-C6.
-  Las formas equivalentes no tienen CA propio, como en P-12.
+  otro, como `quizás` o `sí`, da 422; el rechazo de `quizás` lo fija HU-05-C6. Depende de ella CA-77, que
+  comprueba `1` y `0` (sprint 3). Solo vale para la consulta: en el cuerpo de la actualización se aplica
+  P-29.
 - [x] **P-26 (parámetros desconocidos en la consulta):** ¿qué se hace en `GET /empleados` con un parámetro
   distinto de `cargo` y `activo`, por ejemplo `?puesto=analista`? Decisión: se rechaza la consulta entera con
   el 422 estándar de FastAPI (P-01), con `loc` `["query", "<parámetro>"]`, aunque los filtros sean correctos.
   También es desconocido un nombre mal escrito o con mayúsculas, como `carg` o `Cargo`. Solo afecta a
   `GET /empleados`: P-04 no cambia, así que los campos desconocidos del alta se siguen ignorando, y la
   consulta por id sigue igual. Depende de ella CA-75.
+- [ ] **P-27 (respuesta de la actualización y de la baja):** ¿qué devuelven si van bien? Los criterios no lo
+  dicen. Suposición: 200 con el empleado completo, tal como queda guardado, como el alta y la consulta. La
+  alternativa para la baja es 204 sin contenido, que obliga a consultar al empleado para ver cómo ha quedado.
+  Dependen de ella CA-78, CA-96 y CA-101.
+- [ ] **P-28 (varios errores a la vez al actualizar):** ¿cuál se responde? Suposición: el primero de este
+  orden: 400, 422, 404 y 409. Es decir, primero se validan los datos, después se busca al empleado y por
+  último se comprueba el email. Dependen de ella CA-86 y CA-87.
+- [ ] **P-29 (valores de `activo` en el cuerpo de la actualización):** ¿se admiten, además de `true` y
+  `false`, las formas que Pydantic convierte por defecto, como `"true"`, `1` o `"yes"`? Suposición: no, solo
+  los booleanos JSON `true` y `false`; cualquier otro valor da 422. Es lo que ya se exige al cargar el
+  fichero, y tampoco se convierten los demás campos: un `nombre` `123` se rechaza. En la consulta sí se
+  admiten (P-25), porque ahí todo valor llega como texto. Depende de ella CA-84.
+- [ ] **P-30 (emails ya repetidos en el fichero):** el fichero puede traer dos empleados con el mismo email
+  (P-07). Si se actualiza uno sin cambiar su email, ¿se rechaza? HU-06-C5 lleva a rechazarlo y HU-06-C6, a
+  aceptarlo. Suposición: se rechaza con 409, porque otro empleado tiene ese email; hay que enviar uno distinto.
+  La baja no se ve afectada. Solo ocurre si el fichero se editó a mano. Sin CA propio.
 
 ## 10. Historial de cambios
 
@@ -501,3 +619,4 @@ en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22 y P-26, que llevan su decisión. N
 | 1.8 | 2026-12-27 | Sprint 01 (HU-01, HU-02, HU-03): se documentan dos casos límite del comportamiento actual, sin cambiar código ni tests: el 422 al consultar un `id` que supera un límite de lectura y el 500 del alta cuyo `id` no se puede escribir. Se precisan RN-01, RN-06, RN-13, RN-15, P-05, P-11, P-18, P-19 y los errores de las secciones 5.1 y 5.2. El humano decide P-21 y P-22 | Nuevos: ninguno. Modificados: ninguno. Eliminados: ninguno |
 | 2.0 | 2026-12-27 | Sprint 02: listado de empleados (HU-04) y filtros por cargo y por activo (HU-05), con el endpoint de la sección 5.3. Se crean RN-16 y RN-17 y se abren P-23 a P-26 | Nuevos: CA-62…CA-65 (HU-04), CA-66…CA-74 (HU-05). Modificados: ninguno. Eliminados: ninguno |
 | 2.1 | 2026-12-27 | Sprint 02 (HU-05): correcciones de la revisión del plan. El humano aprueba P-23, P-24 y P-25 y decide P-26: un parámetro desconocido en `GET /empleados` se rechaza con 422, en lugar de ignorarse. Cambian con ella RN-17 y la sección 5.3. El humano aprueba la spec | Nuevos: CA-75 (HU-05). Modificados respecto a la 2.0: CA-66 y CA-73 (HU-05), con el cuerpo exacto, y CA-72 (HU-05), solo la referencia a P-25, que se quita; los tres siguen siendo Nuevos en el sprint. Eliminados: ninguno |
+| 3.0 | 2026-12-27 | Sprint 03: actualización (HU-06) y baja (HU-07) de un empleado, con los endpoints de las secciones 5.4 y 5.5. Se crean RN-18 y RN-19, se amplían a ellas RN-02, RN-04, RN-05, RN-08, RN-13, RN-15 y P-04, y RN-17 recoge P-24. Se abren P-27 a P-30. Además, los tres pendientes de HU-05: la referencia de CA-75 y los CA de P-24 y P-25, que la API ya cumple | Nuevos: CA-76 y CA-77 (HU-05), CA-78…CA-95 (HU-06), CA-96…CA-103 (HU-07). Modificados: CA-75 (HU-05), solo la referencia, que pasa a HU-05-C8. Eliminados: ninguno |

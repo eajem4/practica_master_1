@@ -59,7 +59,71 @@ ampliarlas:
 
 ## Tareas
 
-<!-- La rellena el arquitecto -->
+### S3-T01 — Actualizar los datos de un empleado
+
+- **Qué:** añadir `PUT /empleados/{id}`, que valida y normaliza los cuatro datos obligatorios, da 404 si el
+  empleado no existe y guarda el cambio sin tocar nada si el guardado falla.
+- **Ficheros:** modifica `app/models.py`, `app/storage.py` y `app/routers/empleados.py`
+- **Criterios:** CA-78, CA-79, CA-80, CA-81, CA-82, CA-83, CA-84, CA-85, CA-87, CA-90, CA-91, CA-92, CA-93,
+  CA-94, CA-95
+- **Hecho cuando:** pasan los tests de esos CA y los de los sprints anteriores.
+
+### S3-T02 — Email repetido al actualizar
+
+- **Qué:** rechazar con 409 el email que ya tiene otro empleado, activo o de baja, sin contar el propio y
+  después de comprobar que el empleado existe.
+- **Ficheros:** modifica `app/storage.py` y `app/routers/empleados.py`
+- **Criterios:** CA-86, CA-88, CA-89
+- **Hecho cuando:** pasan los tests de esos CA y los de S3-T01.
+
+### S3-T03 — Dar de baja a un empleado
+
+- **Qué:** añadir `DELETE /empleados/{id}`, que solo cambia `activo` a `false`, sin normalizar los demás datos.
+- **Ficheros:** modifica `app/storage.py` y `app/routers/empleados.py`
+- **Criterios:** CA-96, CA-97, CA-98, CA-99, CA-100, CA-101, CA-102, CA-103
+- **Hecho cuando:** pasan los tests de esos CA y la suite completa está en verde.
+
+### S3-T04 — Pendientes de HU-05, sin trabajo en `app/`
+
+- **Qué:** comprobar que siguen en verde los tests de los tres pendientes de la spec. La API ya los cumple: los
+  de CA-76 y CA-77 nacen en verde y el de CA-75 no cambia. Si alguno falla, se para y se avisa al humano.
+- **Ficheros:** ninguno
+- **Criterios:** CA-75, CA-76, CA-77
+- **Hecho cuando:** pasan los tests de esos CA sin haber cambiado `app/` por ellos.
+
+### Cobertura
+
+| CA | Cambio | Historia | Tarea |
+|----|--------|----------|-------|
+| CA-75 | Modificado (solo la referencia) | HU-05-C8 | S3-T04 |
+| CA-76 | Nuevo (nace en verde) | HU-05-C9 | S3-T04 |
+| CA-77 | Nuevo (nace en verde) | HU-05-C10 | S3-T04 |
+| CA-78 | Nuevo | HU-06-C1, HU-06-C6 | S3-T01 |
+| CA-79 | Nuevo | HU-06-C4 | S3-T01 |
+| CA-80 | Nuevo | HU-06-C4 | S3-T01 |
+| CA-81 | Nuevo | HU-06-C2 | S3-T01 |
+| CA-82 | Nuevo | HU-06-C7 | S3-T01 |
+| CA-83 | Nuevo | HU-06-C8 | S3-T01 |
+| CA-84 | Nuevo | HU-06-C8, HU-06-C9 | S3-T01 |
+| CA-85 | Nuevo | HU-06-C3 | S3-T01 |
+| CA-86 | Nuevo | HU-06-C3 | S3-T02 |
+| CA-87 | Nuevo | HU-06-C3, HU-06-C8 | S3-T01 |
+| CA-88 | Nuevo | HU-06-C5 | S3-T02 |
+| CA-89 | Nuevo | HU-06-C6 | S3-T02 |
+| CA-90 | Nuevo | HU-06-C1 | S3-T01 |
+| CA-91 | Nuevo | HU-06-C9 | S3-T01 |
+| CA-92 | Nuevo | HU-06-C10 | S3-T01 |
+| CA-93 | Nuevo | HU-06-C11 | S3-T01 |
+| CA-94 | Nuevo | HU-06-C4 | S3-T01 |
+| CA-95 | Nuevo | HU-06-C4 | S3-T01 |
+| CA-96 | Nuevo | HU-07-C1 | S3-T03 |
+| CA-97 | Nuevo | HU-07-C1 | S3-T03 |
+| CA-98 | Nuevo | HU-07-C3 | S3-T03 |
+| CA-99 | Nuevo | HU-07-C3 | S3-T03 |
+| CA-100 | Nuevo | HU-07-C2 | S3-T03 |
+| CA-101 | Nuevo | HU-07-C4 | S3-T03 |
+| CA-102 | Nuevo | HU-07-C3 | S3-T03 |
+| CA-103 | Nuevo | HU-07-C2 | S3-T03 |
 
 ## Cierre
 
