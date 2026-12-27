@@ -44,6 +44,31 @@ I2 del `criticator`). Solo cambian referencias, no los criterios ni sus tests:
 - **CA-89 a CA-93** deben citar P-27.
 - **CA-78** debe citar también HU-06-C15, y **CA-96 y CA-101**, HU-07-C5.
 
+El 2026-12-27, durante el sprint 04, el humano aceptó P-31 a P-39 como están escritas en la spec v4.0. Lo que
+ninguna historia recogía se añadió como criterios nuevos. Los CA de la tabla deben citarlos:
+
+| Criterio nuevo | Origen | CA que lo cubre |
+|----------------|--------|-----------------|
+| HU-08-C21 | P-31 | CA-111, CA-112 |
+| HU-08-C22 | P-32 | CA-113 |
+| HU-08-C23 | P-32, RN-22 | **Ninguno**: ningún CA envía varios datos no válidos ni el tipo no válido sin fecha de fin |
+| HU-08-C24 | P-33 | CA-119 |
+| HU-08-C25 | P-33 | CA-118, CA-119 |
+| HU-08-C26 | P-34 | CA-117 |
+| HU-08-C27 | P-35 | CA-124, CA-125 |
+| HU-08-C28 | P-35 | CA-126 |
+| HU-08-C29 | P-35 | **Ninguno** |
+| HU-08-C30 | P-38 | CA-137, CA-138, CA-139. En parte: no comprueban que el fichero quede intacto |
+| HU-08-C31 | P-38 | CA-135, CA-146 |
+| HU-09-C6 | P-36 | CA-145 |
+| HU-10-C10 | P-36 | **Ninguno**: CA-145 solo prueba un dato desconocido, no el filtro no válido |
+| HU-10-C11 | P-37 | CA-151, CA-152 |
+| HU-10-C12 | P-39 | CA-158 (caso vacío) |
+| HU-10-C13 | P-39 | CA-159 |
+| HU-10-C14 | P-39 | CA-160 |
+
+Cada criterio necesita al menos un CA, así que faltan los de HU-08-C23, HU-08-C29 y HU-10-C10.
+
 ## Cobertura del enunciado
 
 | Requisito o criterio de la rúbrica | Historias |
@@ -304,16 +329,43 @@ relación laboral.
 - **HU-08-C20:** si el registro incluye un dato desconocido, no se rechaza: se ignora ese dato. Por
   ejemplo, si registro para Ana un contrato correcto y envío además el departamento "Ventas", el contrato
   queda guardado y el departamento no se guarda ni aparece en los datos que recibo.
+- **HU-08-C21:** el aviso dice por qué se rechaza: si el empleado no existe, "Empleado no encontrado"; si está
+  de baja, "El empleado está de baja".
+- **HU-08-C22:** si coinciden varios motivos de rechazo, se me avisa solo del primero en este orden: datos no
+  válidos, empleado que no existe y empleado de baja. Por ejemplo, si envío el tipo "becario" para un empleado
+  que no existe o para Marta, que está de baja, solo se me avisa de que el tipo no es válido.
+- **HU-08-C23:** si hay varios datos no válidos, se me avisa de todos a la vez: con el tipo "becario" y el
+  salario 0, el aviso incluye los dos. Lo que depende de un dato no válido no se comprueba: con el tipo
+  "becario" y sin fecha de fin, solo se me avisa del tipo.
+- **HU-08-C24:** la fecha de fin aparece siempre en los datos del contrato: si registro uno indefinido sin
+  ella, la recibo sin valor (`null`), no desaparece.
+- **HU-08-C25:** enviar la fecha de fin sin valor (`null`) equivale a no enviarla: se acepta si el tipo es
+  indefinido; si es temporal o prácticas, el registro se rechaza y no se guarda nada.
+- **HU-08-C26:** las fechas solo se admiten como texto con la forma AAAA-MM-DD, por ejemplo "2026-06-30". Si
+  envío una fecha con hora ("2026-06-30T00:00:00") o un número (1782777600), el registro se rechaza y no se
+  guarda nada.
+- **HU-08-C27:** el salario anual debe ser un número: si envío el texto "24000.5", verdadero, `null` o un valor
+  infinito, el registro se rechaza y no se guarda nada.
+- **HU-08-C28:** el salario anual no tiene límite de decimales ni se redondea: si envío 24000.555, recibo
+  24000.555.
+- **HU-08-C29:** el salario anual no tiene un máximo: un contrato correcto con salario 5000000 se acepta.
+- **HU-08-C30:** si el fichero de datos trae un contrato de un empleado que no existe, un id_contrato repetido o
+  un contrato con datos que se rechazarían al registrarlo (por ejemplo, salario 0), se considera dañado: la API
+  no arranca, avisa del problema y no modifica el fichero.
+- **HU-08-C31:** los contratos de un empleado de baja se conservan: si doy de baja a Ana, los suyos siguen
+  guardados, y si el fichero ya trae un contrato de Marta, que está de baja, la API arranca y puedo consultarlo.
 
-**Choca con:** RN-07, que en la versión actual exige que la lista de contratos esté vacía: un fichero con
-contratos se trata como dañado y la API no arranca. El humano aprobó cambiarla el 2026-12-27: el fichero de
-datos admitirá contratos si son válidos, y uno con la lista vacía seguirá funcionando igual. El `arquitecto`
-la sustituirá por una regla nueva en el sprint de esta historia. Los detalles, como qué hacer con un contrato
-de un empleado que no existe, se decidirán al aprobar esa spec.
+**Choca con:** RN-07, que exigía que la lista de contratos estuviera vacía: un fichero con contratos se trataba
+como dañado y la API no arrancaba. El humano aprobó cambiarla el 2026-12-27 y aceptó que la sustituya RN-20: el
+fichero de datos admite contratos si son válidos, y uno con la lista vacía sigue funcionando igual. Qué hacer
+con los contratos incoherentes lo decide P-38 (C30 y C31).
 **Datos ya guardados:** los empleados existentes se conservan y empiezan sin contratos (C8).
 **Dudas:** ninguna. Necesita HU-01, ya terminada.
-**Nota (sprint 01, actualizada en el 04):** tiene 20 criterios. El humano decidió hacerla en el
-sprint 04 junto con HU-09 y HU-10, sin dividirla. C20 recoge la decisión del humano sobre D-20.
+**Nota (sprint 01, actualizada en el 04):** tiene 31 criterios. El humano decidió hacerla en el
+sprint 04 junto con HU-09 y HU-10, sin dividirla. C20 recoge la decisión del humano sobre D-20. C21 a C31 se
+añadieron con el sprint ya aprobado: recogen lo que el humano decidió en P-31 (C21), P-32 (C22 y C23), P-33 (C24
+y C25), P-34 (C26), P-35 (C27 a C29) y P-38 (C30 y C31). Los códigos de respuesta están en P-31 y P-32. C30 y C31
+están aquí y no en HU-03, ya terminada, porque el fichero admite contratos desde esta historia.
 
 ### HU-09 — Listar los contratos de un empleado
 
@@ -328,12 +380,15 @@ laboral.
 - **HU-09-C4:** los contratos salen ordenados por id_contrato, de menor a mayor: si los de Ana están
   guardados en el orden 3, 1, 2, los recibo en el orden 1, 2, 3.
 - **HU-09-C5:** si la consulta incluye un dato desconocido (por ejemplo, "tipo"), se rechaza.
+- **HU-09-C6:** si la consulta incluye un dato desconocido y además el empleado no existe, se me avisa solo del
+  dato desconocido; que el empleado no existe se me indica cuando la consulta es correcta.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
 **Dudas:** ninguna. Necesita HU-08 terminada o en el mismo sprint.
 **Nota (sprint 04):** C4 y C5 recogen las decisiones del humano sobre D-21 y D-22. `vencidos` no es un dato
-desconocido para C5: es el filtro de HU-10, que se hace en el mismo sprint.
+desconocido para C5: es el filtro de HU-10, que se hace en el mismo sprint. C6 se añadió con el sprint ya
+aprobado: recoge lo que el humano decidió en P-36.
 
 ### HU-10 — Ver solo los contratos vencidos
 
@@ -357,8 +412,19 @@ han terminado.
   filtro de vencidos sea correcto.
 - **HU-10-C9:** si el filtro de vencidos tiene un valor no válido (por ejemplo, "quizás"), la consulta se
   rechaza.
+- **HU-10-C10:** si el filtro de vencidos tiene un valor no válido y además el empleado no existe, se me avisa
+  solo del filtro.
+- **HU-10-C11:** "hoy" es la fecha local del equipo donde se ejecuta la API en el momento de cada consulta, no
+  la del arranque: si un contrato termina el 2026-06-30, ese día no aparece entre los vencidos y al día
+  siguiente sí, sin volver a arrancar la API.
+- **HU-10-C12:** si envío el filtro de vencidos vacío, la consulta se rechaza; no equivale a no usarlo.
+- **HU-10-C13:** si la consulta repite el filtro, solo cuenta el último valor: si envío vencidos "true" y
+  después "false", recibo solo los no vencidos.
+- **HU-10-C14:** también valen las formas equivalentes de P-25: con "1" recibo solo los vencidos y con "0", solo
+  los no vencidos.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
 **Dudas:** ninguna. Necesita HU-08 y HU-09 terminadas o en el mismo sprint.
-**Nota (sprint 04):** C7, C8 y C9 recogen las decisiones del humano sobre D-21, D-22 y D-23.
+**Nota (sprint 04):** C7, C8 y C9 recogen las decisiones del humano sobre D-21, D-22 y D-23. C10 a C14 se
+añadieron con el sprint ya aprobado: recogen lo que el humano decidió en P-36 (C10), P-37 (C11) y P-39 (C12 a C14).
