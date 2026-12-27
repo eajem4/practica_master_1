@@ -1,11 +1,16 @@
-"""Endpoints para dar de alta, listar y consultar empleados."""
+"""Endpoints del directorio de empleados."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from app import storage
-from app.models import Empleado, EmpleadoCrear, FiltrosEmpleados
+from app.models import (
+    Empleado,
+    EmpleadoActualizar,
+    EmpleadoCrear,
+    FiltrosEmpleados,
+)
 
 router: APIRouter = APIRouter(prefix="/empleados", tags=["empleados"])
 
@@ -82,3 +87,32 @@ async def consultar_empleado(
             detail="Empleado no encontrado",
         )
     return empleado
+
+
+@router.put(
+    "/{id}", response_model=Empleado, status_code=status.HTTP_200_OK
+)
+async def actualizar_empleado(id: int, datos: EmpleadoActualizar):
+    if storage.obtener_empleado(id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Empleado no encontrado",
+        )
+    if storage.existe_email(datos.email, id_excluido=id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ya existe un empleado con ese email",
+        )
+    return storage.actualizar_empleado(id, datos)
+
+
+@router.delete(
+    "/{id}", response_model=Empleado, status_code=status.HTTP_200_OK
+)
+async def dar_de_baja(id: int):
+    if storage.obtener_empleado(id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Empleado no encontrado",
+        )
+    return storage.dar_de_baja(id)

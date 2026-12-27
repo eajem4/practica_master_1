@@ -104,18 +104,42 @@ def crear_empleado(datos: EmpleadoCrear) -> Empleado:
     return empleado
 
 
-def existe_email(email: str) -> bool:
+def actualizar_empleado(id_empleado, datos):
+    return sustituir_empleado(Empleado(id=id_empleado, **datos.model_dump()))
+
+
+def dar_de_baja(id_empleado):
+    return sustituir_empleado(
+        empleados[id_empleado].model_copy(update={"activo": False})
+    )
+
+
+def sustituir_empleado(nuevo):
+    guardar(
+        [
+            nuevo if empleado.id == nuevo.id else empleado
+            for empleado in empleados.values()
+        ]
+    )
+    empleados[nuevo.id] = nuevo
+    return nuevo
+
+
+def existe_email(email: str, id_excluido: int | None = None) -> bool:
     """Indica si algún empleado, activo o de baja, tiene ese email.
 
     Args:
         email: Email que se busca, sin distinguir mayúsculas y minúsculas.
+        id_excluido: Id del empleado que no se tiene en cuenta, o `None`
+            para buscar entre todos.
 
     Returns:
-        `True` si ya hay un empleado con ese email.
+        `True` si ya hay un empleado con ese email, sin contar el excluido.
     """
     return any(
         empleado.email.lower() == email.lower()
         for empleado in empleados.values()
+        if empleado.id != id_excluido
     )
 
 

@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    StrictBool,
     ValidatorFunctionWrapHandler,
     field_validator,
     validate_email,
@@ -70,7 +71,7 @@ class EmpleadoCrear(BaseModel):
         la parte no codificable y aceptar el resto (RN-12).
 
         Args:
-            valor: Valor recibido en el alta, de cualquier tipo.
+            valor: Valor recibido en la petición, de cualquier tipo.
 
         Returns:
             El mismo valor, sin cambios.
@@ -88,7 +89,7 @@ class EmpleadoCrear(BaseModel):
         """Quita el espaciado del principio y del final del nombre.
 
         Args:
-            valor: Nombre recibido en el alta.
+            valor: Nombre recibido en la petición.
 
         Returns:
             El nombre recortado; el espaciado interior no cambia.
@@ -120,6 +121,21 @@ class EmpleadoCrear(BaseModel):
         # minúscula y el email puede superar la longitud máxima (RN-02).
         validate_email(minusculas)
         return minusculas
+
+
+class EmpleadoActualizar(EmpleadoCrear):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "nombre": "Ana López",
+                "email": "ana@empresa.com",
+                "cargo": "manager",
+                "activo": True,
+            }
+        }
+    )
+
+    activo: StrictBool
 
 
 class Empleado(BaseModel):
