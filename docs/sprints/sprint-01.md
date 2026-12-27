@@ -70,6 +70,28 @@ guardados con un empleado inactivo.
 - **Qué:** detener el arranque con un `ValueError` que indica la ruta, sin modificar el fichero.
 - **Ficheros:** modifica `app/storage.py`
 - **Criterios:** CA-30, CA-31, CA-32, CA-33, CA-34, CA-40, CA-41
+- **Hecho cuando:** pasan los tests de esos CA y los de las tareas anteriores.
+
+### S1-T06 — Rechazo de texto no codificable en UTF-8
+
+- **Qué:** rechazar con 422 el alta con texto no codificable en `nombre`, `email` o `cargo`, y devolver
+  la forma reducida del 422 cuando el cuerpo estándar llevaría ese texto. CA-47 y CA-52 ya se cumplen con
+  el código actual: sus tests nacen en verde y protegen ese comportamiento.
+- **Ficheros:** modifica `app/models.py` y `app/main.py`
+- **Criterios:** CA-42, CA-43, CA-44, CA-45, CA-46, CA-47, CA-51, CA-52
+- **Hecho cuando:** pasan los tests de esos CA y los de S1-T01 a S1-T05.
+
+### S1-T07 — Guardado seguro
+
+- **Qué:** guardar sin riesgo de dañar el fichero de datos (RN-13): escribir todo el contenido en un
+  fichero temporal de la misma carpeta y sustituir el original de una vez con `os.replace`. Si algo falla
+  con un error, se borra el temporal y no se registra al empleado; un temporal abandonado no impide los
+  guardados siguientes. CA-49 ya se cumple con el código actual: su test nace en verde y protege ese
+  comportamiento.
+- **Sin CA:** la interrupción del proceso y el tratamiento del temporal se comprueban revisando el código
+  en el paso 7.
+- **Ficheros:** modifica `app/storage.py`
+- **Criterios:** CA-48, CA-49, CA-50
 - **Hecho cuando:** pasan los tests de esos CA y la suite completa está en verde.
 
 ### Cobertura
@@ -117,6 +139,17 @@ guardados con un empleado inactivo.
 | CA-39 | Nuevo | HU-02-C2 | S1-T02 |
 | CA-40 | Nuevo | HU-03-C4 | S1-T05 |
 | CA-41 | Nuevo | HU-03-C4 | S1-T05 |
+| CA-42 | Nuevo | HU-01-C6 | S1-T06 |
+| CA-43 | Nuevo | HU-01-C3 | S1-T06 |
+| CA-44 | Nuevo | HU-01-C4 | S1-T06 |
+| CA-45 | Nuevo | HU-01-C3, HU-01-C4, HU-01-C6 | S1-T06 |
+| CA-46 | Nuevo | HU-01-C5 | S1-T06 |
+| CA-47 | Nuevo | HU-01-C1 | S1-T06 |
+| CA-48 | Nuevo | HU-03-C2 | S1-T07 |
+| CA-49 | Nuevo | HU-01-C6 | S1-T07 |
+| CA-50 | Nuevo | HU-03-C3 | S1-T07 |
+| CA-51 | Nuevo | HU-01-C3 | S1-T06 |
+| CA-52 | Nuevo | HU-01-C3 | S1-T06 |
 
 ## Cierre
 
