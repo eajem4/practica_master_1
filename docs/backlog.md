@@ -11,8 +11,8 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-03 | Recuperar los datos al arrancar | Alta | S | Terminada (sprint 01) |
 | HU-04 | Listar los empleados | Alta | S | Terminada (sprint 02) |
 | HU-05 | Filtrar el listado de empleados | Alta | S | Terminada (sprint 02) |
-| HU-06 | Actualizar un empleado | Alta | S | Pendiente |
-| HU-07 | Dar de baja a un empleado | Alta | S | Pendiente |
+| HU-06 | Actualizar un empleado | Alta | M | En sprint 03 |
+| HU-07 | Dar de baja a un empleado | Alta | S | En sprint 03 |
 | HU-08 | Registrar un contrato de un empleado | Alta | M | Pendiente |
 | HU-09 | Listar los contratos de un empleado | Alta | S | Pendiente |
 | HU-10 | Ver solo los contratos vencidos | Alta | S | Pendiente |
@@ -35,14 +35,14 @@ Cambios que no alteran el comportamiento de la API. No son historias: siguen la 
 
 Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
 usuario no gana nada nuevo, ni ajustes, porque tocan CA o tests. El humano los aceptó el 2026-12-27 para el
-sprint 03: al planificarlo se incluyen en su encargo, y el `arquitecto` los lleva a la spec.
+sprint 03: están en su encargo, `docs/sprints/sprint-03.md`, y el `arquitecto` los lleva a la spec.
 
 - **Referencia de CA-75** (hallazgo I1 del `criticator`, sprint 02): que cite HU-05-C8 en lugar de solo
   HU-05. Cambia la referencia, no el criterio ni su test.
 - **CA y test para P-24** (sugerencia S1 del `criticator`, sprint 02): si un filtro se repite, vale el
-  último valor.
+  último valor (HU-05-C9).
 - **CA y test para P-25** (sugerencia S1 del `criticator`, sprint 02): formas equivalentes de `activo`,
-  como `1` y `0`.
+  como `1` y `0` (HU-05-C10).
 
 Los dos últimos protegen un comportamiento que ya existe, pero que depende de FastAPI y Pydantic, cuyas
 versiones no se fijan. Sus tests deberían nacer en verde.
@@ -81,7 +81,7 @@ Las pruebas no tienen historia propia: la definición de hecho de `AGENTS.md` la
 
 Las dudas se numeran `D-xx`. Mientras una historia tenga dudas, no está preparada. Las opciones
 recomendadas no están decididas: al resolverlas el humano, pasan a ser criterios. El 2026-12-27 el
-humano resolvió D-01 a D-18, que ya son criterios; no queda ninguna duda abierta.
+humano resolvió D-01 a D-19, que ya son criterios. No queda ninguna abierta.
 
 ### HU-01 — Dar de alta a un empleado
 
@@ -186,12 +186,18 @@ quien busco.
   por cargo "desarrollador" recibo primero el 1 y después el 3.
 - **HU-05-C8:** si la consulta incluye un dato distinto de cargo y activo (por ejemplo, "puesto"), se
   rechaza, aunque los filtros sean correctos.
+- **HU-05-C9:** si la consulta repite un filtro, solo cuenta el último valor: si envío cargo "analista" y
+  después cargo "soporte", recibo solo a los de soporte.
+- **HU-05-C10:** al filtrar por activo también valen las formas equivalentes de P-25: con "1" recibo solo a
+  los activos y con "0", solo a los que están de baja.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
 **Dudas:** ninguna. Necesita HU-04 terminada o en el mismo sprint.
 **Nota (sprint 02):** C8 se añadió al cerrar el sprint. Recoge lo que el humano ya había decidido en P-26 y
 comprueba CA-75.
+**Nota (sprint 03):** C9 y C10 se añadieron al planificar. Recogen lo que el humano ya aprobó en P-24 y P-25, y
+la API ya lo cumple; la historia sigue terminada. Sus CA y tests están en "Pendientes de la spec".
 
 ### HU-06 — Actualizar un empleado
 
@@ -217,10 +223,16 @@ al día.
 - **HU-06-C10:** si la actualización incluye un id, no se rechaza: se ignora ese dato y el empleado
   conserva el suyo. Por ejemplo, si actualizo a Ana, que tiene el id 1, y envío el id 7, se guardan
   los demás cambios y Ana sigue con el 1.
+- **HU-06-C11:** si la actualización incluye un dato desconocido, no se rechaza: se ignora ese dato, como
+  en el alta. Por ejemplo, si actualizo a Ana, que es "desarrollador", y envío el cargo "manager" y el
+  apodo "Anita", junto con los demás datos obligatorios, Ana queda como "manager" y el apodo no se guarda
+  ni aparece al consultarla.
 
 **Choca con:** nada
 **Datos ya guardados:** solo cambia el empleado indicado; los demás quedan igual.
-**Dudas:** ninguna. Necesita HU-01 y HU-02 terminadas o en el mismo sprint.
+**Dudas:** ninguna. Necesita HU-01 y HU-02, ya terminadas.
+**Nota (sprint 03):** pasa de `S` a `M`, como HU-01: tiene 11 criterios y repite las validaciones del alta.
+C11 recoge la decisión del humano sobre D-19 al aprobar el sprint.
 
 ### HU-07 — Dar de baja a un empleado
 
