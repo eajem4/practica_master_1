@@ -13,6 +13,14 @@ from pydantic import (
 )
 
 
+def es_codificable(texto):
+    try:
+        texto.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 class Cargo(str, Enum):
     """Puestos que puede ocupar un empleado."""
 
@@ -42,6 +50,13 @@ class EmpleadoCrear(BaseModel):
         description="Correo electrónico único; se guarda en minúsculas"
     )
     cargo: Cargo = Field(description="Puesto del empleado")
+
+    @field_validator("nombre", "email", "cargo", mode="before")
+    @classmethod
+    def rechazar_texto_no_codificable(cls, valor):
+        if isinstance(valor, str) and not es_codificable(valor):
+            raise ValueError("El texto no se puede codificar en UTF-8")
+        return valor
 
     @field_validator("nombre")
     @classmethod

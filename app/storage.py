@@ -5,6 +5,7 @@ sustituirse por otra ruta, como hacen los tests.
 """
 
 import json
+import os
 from pathlib import Path
 
 from app.models import Empleado, EmpleadoCrear, FicheroDatos
@@ -63,7 +64,13 @@ def guardar(lista_empleados: list[Empleado]) -> None:
         "contratos": [],
     }
     texto = json.dumps(contenido, ensure_ascii=False, indent=2)
-    RUTA_DB.write_text(texto, encoding="utf-8")
+    temporal = RUTA_DB.with_name(f"{RUTA_DB.name}.tmp")
+    try:
+        temporal.write_text(texto, encoding="utf-8")
+        os.replace(temporal, RUTA_DB)
+    except Exception:
+        temporal.unlink(missing_ok=True)
+        raise
 
 
 def crear_empleado(datos: EmpleadoCrear) -> Empleado:
