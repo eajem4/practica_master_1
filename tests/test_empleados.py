@@ -11,6 +11,7 @@ from tests.utilidades import (
     CUERPO_ILEGIBLE,
     EMAIL_LARGO,
     EMAIL_REPETIDO,
+    EVA,
     FICHERO_CORTADO,
     LUIS,
     MARTA,
@@ -18,6 +19,7 @@ from tests.utilidades import (
     alta_con_literal,
     comprobar_422,
     comprobar_422_de_un_campo,
+    comprobar_422_de_un_parametro,
     comprobar_422_del_cuerpo,
     comprobar_422_reducido,
     comprobar_422_reducido_del_cuerpo,
@@ -431,6 +433,129 @@ def test_ca22_39_id_inexistente_da_404(cliente, id_empleado):
 
 def test_ca23_id_no_entero_da_422(cliente):
     comprobar_422(cliente.get("/empleados/abc"))
+
+
+# --- listado ---
+
+
+def test_ca62_listado_devuelve_a_todos_los_dados_de_alta(cliente):
+    for alta in (datos_alta(ANA), datos_alta(LUIS), ALTA_EVA):
+        dar_de_alta(cliente, alta)
+
+    respuesta = cliente.get("/empleados")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == [ANA, LUIS, EVA]
+
+
+def test_ca63_listado_vacio_si_no_hay_empleados(cliente):
+    respuesta = cliente.get("/empleados")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == []
+
+
+@pytest.mark.parametrize(
+    "guardados",
+    [
+        pytest.param([ANA, LUIS, MARTA], id="ca64-incluye-los-de-baja"),
+        pytest.param([MARTA, ANA, LUIS], id="ca65-ordena-por-id"),
+    ],
+)
+def test_ca64_65_listado_de_los_guardados_ordenado_por_id(guardados):
+    escribir_empleados(*guardados)
+
+    with TestClient(app) as cliente:
+        respuesta = cliente.get("/empleados")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == [ANA, LUIS, MARTA]
+
+
+# --- listado: filtros ---
+
+
+def test_ca66_filtro_por_cargo(cliente):
+    for alta in (datos_alta(ANA), datos_alta(LUIS), datos_alta(EVA, cargo="desarrollador")):
+        dar_de_alta(cliente, alta)
+
+    respuesta = cliente.get("/empleados", params={"cargo": "desarrollador"})
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == [ANA, EVA | {"cargo": "desarrollador"}]
+
+
+@pytest.mark.parametrize(
+    ("activo", "esperados"),
+    [
+        pytest.param("true", [ANA, LUIS], id="ca67-activos"),
+        pytest.param("false", [MARTA], id="ca68-de-baja"),
+    ],
+)
+def test_ca67_68_filtro_por_activo(activo, esperados):
+    escribir_empleados(ANA, LUIS, MARTA)
+
+    with TestClient(app) as cliente:
+        respuesta = cliente.get("/empleados", params={"activo": activo})
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == esperados
+
+
+def test_ca69_filtro_sin_coincidencias_devuelve_lista_vacia(cliente):
+    dar_de_alta(cliente, datos_alta(ANA))
+    dar_de_alta(cliente, datos_alta(LUIS))
+
+    respuesta = cliente.get("/empleados", params={"cargo": "manager"})
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == []
+
+
+def test_ca71_filtros_combinados():
+    escribir_empleados(ANA, LUIS, MARTA | {"cargo": "desarrollador"})
+
+    with TestClient(app) as cliente:
+        respuesta = cliente.get(
+            "/empleados", params={"cargo": "desarrollador", "activo": "true"}
+        )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == [ANA]
+
+
+def test_ca73_listado_filtrado_ordenado_por_id():
+    marta = MARTA | {"cargo": "desarrollador"}
+    escribir_empleados(marta, LUIS, ANA)
+
+    with TestClient(app) as cliente:
+        respuesta = cliente.get("/empleados", params={"cargo": "desarrollador"})
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == [ANA, marta]
+
+
+@pytest.mark.parametrize(
+    ("consulta", "parametro"),
+    [
+        pytest.param({"cargo": "director"}, "cargo", id="ca70-cargo-no-permitido"),
+        pytest.param({"activo": "quizás"}, "activo", id="ca72-activo-no-valido"),
+        pytest.param({"cargo": ""}, "cargo", id="ca74-cargo-vacio"),
+        pytest.param({"activo": ""}, "activo", id="ca74-activo-vacio"),
+        pytest.param({"puesto": "analista"}, "puesto", id="ca75-desconocido"),
+        pytest.param(
+            {"cargo": "analista", "puesto": "x"},
+            "puesto",
+            id="ca75-desconocido-con-filtro-valido",
+        ),
+    ],
+)
+def test_ca70_72_74_75_consulta_no_valida_da_422(cliente, consulta, parametro):
+    dar_de_alta(cliente, datos_alta(ANA))
+
+    respuesta = cliente.get("/empleados", params=consulta)
+
+    comprobar_422_de_un_parametro(respuesta, parametro)
 
 
 # --- arranque ---
