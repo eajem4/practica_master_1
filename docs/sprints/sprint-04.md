@@ -90,7 +90,127 @@ filtro o sin él: por el empleado, HU-09 y HU-10 solo rechazan al que no existe.
 
 ## Tareas
 
-<!-- La rellena el arquitecto -->
+### S4-T01 — Cargar, guardar y conservar los contratos
+
+- **Qué:** añadir el modelo `Contrato` y su enum de tipo, y hacer que el fichero admita contratos válidos (RN-20) y
+  que el alta, la actualización y la baja de empleados los conserven.
+- **Ficheros:** modifica `app/models.py` y `app/storage.py`
+- **Criterios:** CA-133, CA-134, CA-135, CA-136, CA-137, CA-138, CA-139
+- **Hecho cuando:** pasan los tests de esos CA y los de los sprints anteriores.
+
+### S4-T02 — Registrar un contrato
+
+- **Qué:** añadir `POST /empleados/{id}/contratos`, que valida los datos, da 404 si el empleado no existe y 409 si
+  está de baja, asigna el `id_contrato` y guarda el contrato sin dejar rastro si el guardado falla.
+- **Ficheros:** crea `app/routers/contratos.py`; modifica `app/models.py`, `app/storage.py` y `app/main.py`
+- **Criterios:** CA-105 a CA-132
+- **Hecho cuando:** pasan los tests de esos CA y los de S4-T01.
+
+### S4-T03 — Listar los contratos de un empleado
+
+- **Qué:** añadir `GET /empleados/{id}/contratos`, ordenado por `id_contrato`, que rechaza cualquier parámetro de la
+  consulta (`vencidos` se admite en S4-T04).
+- **Ficheros:** modifica `app/models.py`, `app/storage.py` y `app/routers/contratos.py`
+- **Criterios:** CA-140, CA-141, CA-142, CA-143, CA-144, CA-145, CA-146
+- **Hecho cuando:** pasan los tests de esos CA y los de S4-T02.
+
+### S4-T04 — Filtrar los contratos vencidos
+
+- **Qué:** añadir `storage.hoy()` y el filtro opcional `vencidos` al listado de contratos.
+- **Ficheros:** modifica `app/models.py`, `app/storage.py` y `app/routers/contratos.py`
+- **Criterios:** CA-147 a CA-161
+- **Hecho cuando:** pasan los tests de esos CA y la suite completa está en verde.
+
+### S4-T05 — Referencias corregidas, sin trabajo en `app/`
+
+- **Qué:** comprobar que siguen en verde, sin cambiarlos, los tests de los CA en los que solo cambia la
+  referencia: los pendientes de la spec y los que citaban RN-07.
+- **Ficheros:** ninguno
+- **Criterios:** CA-11, CA-33, CA-34, CA-37, CA-38, CA-41, CA-78, CA-79, CA-89, CA-90, CA-91, CA-92, CA-93, CA-96,
+  CA-98, CA-101
+- **Hecho cuando:** pasan los tests de esos CA sin haberlos modificado.
+
+**Excepción a la fase roja:** CA-136 a CA-139 nacen **en verde**. La API ya carga el formato anterior (CA-136) y hoy
+trata como dañado cualquier fichero con contratos (CA-137 a CA-139). Estos tres protegen S4-T01: deben seguir en
+verde cuando el fichero admita contratos. Los demás CA Nuevos deben empezar en rojo.
+
+### Cobertura
+
+| CA | Cambio | Historia | Tarea |
+|----|--------|----------|-------|
+| CA-11 | Modificado (solo la referencia) | HU-01-C6 | S4-T05 |
+| CA-33 | Modificado (solo la referencia) | HU-03-C4 | S4-T05 |
+| CA-34 | Modificado (solo la referencia) | HU-03-C4 | S4-T05 |
+| CA-37 | Modificado (solo la referencia) | HU-03-C1 | S4-T05 |
+| CA-38 | Modificado (solo la referencia) | HU-03-C1 | S4-T05 |
+| CA-41 | Modificado (solo la referencia) | HU-03-C4 | S4-T05 |
+| CA-78 | Modificado (solo la referencia) | HU-06-C1, HU-06-C6, HU-06-C15 | S4-T05 |
+| CA-79 | Modificado (solo la referencia) | HU-06-C4 | S4-T05 |
+| CA-89 | Modificado (solo la referencia) | HU-06-C6 | S4-T05 |
+| CA-90 | Modificado (solo la referencia) | HU-06-C1 | S4-T05 |
+| CA-91 | Modificado (solo la referencia) | HU-06-C9 | S4-T05 |
+| CA-92 | Modificado (solo la referencia) | HU-06-C10 | S4-T05 |
+| CA-93 | Modificado (solo la referencia) | HU-06-C11 | S4-T05 |
+| CA-96 | Modificado (solo la referencia) | HU-07-C1, HU-07-C5 | S4-T05 |
+| CA-98 | Modificado (solo la referencia) | HU-07-C3 | S4-T05 |
+| CA-101 | Modificado (solo la referencia) | HU-07-C4, HU-07-C5 | S4-T05 |
+| CA-105 | Nuevo | HU-08-C1 | S4-T02 |
+| CA-106 | Nuevo | HU-08-C2 | S4-T02 |
+| CA-107 | Nuevo | HU-08-C7 | S4-T02 |
+| CA-108 | Nuevo | HU-08-C7 | S4-T02 |
+| CA-109 | Nuevo | HU-08-C3, HU-08-C9, HU-08-C16 | S4-T02 |
+| CA-110 | Nuevo | HU-08-C9 | S4-T02 |
+| CA-111 | Nuevo | HU-08-C4 | S4-T02 |
+| CA-112 | Nuevo | HU-08-C15 | S4-T02 |
+| CA-113 | Nuevo | HU-08-C4, HU-08-C5, HU-08-C15 | S4-T02 |
+| CA-114 | Nuevo | HU-08-C5, HU-08-C17 | S4-T02 |
+| CA-115 | Nuevo | HU-08-C6 | S4-T02 |
+| CA-116 | Nuevo | HU-08-C6 | S4-T02 |
+| CA-117 | Nuevo | HU-08-C6 | S4-T02 |
+| CA-118 | Nuevo | HU-08-C10 | S4-T02 |
+| CA-119 | Nuevo | HU-08-C11 | S4-T02 |
+| CA-120 | Nuevo | HU-08-C11 | S4-T02 |
+| CA-121 | Nuevo | HU-08-C12 | S4-T02 |
+| CA-122 | Nuevo | HU-08-C13 | S4-T02 |
+| CA-123 | Nuevo | HU-08-C14 | S4-T02 |
+| CA-124 | Nuevo | HU-08-C14 | S4-T02 |
+| CA-125 | Nuevo | HU-08-C6 | S4-T02 |
+| CA-126 | Nuevo | HU-08-C1 | S4-T02 |
+| CA-127 | Nuevo | HU-08-C18 | S4-T02 |
+| CA-128 | Nuevo | HU-08-C19 | S4-T02 |
+| CA-129 | Nuevo | HU-08-C20 | S4-T02 |
+| CA-130 | Nuevo | HU-08-C5, HU-08-C6 | S4-T02 |
+| CA-131 | Nuevo | HU-08-C7 | S4-T02 |
+| CA-132 | Nuevo | HU-08-C4 | S4-T02 |
+| CA-133 | Nuevo | HU-08-C7 | S4-T01 |
+| CA-134 | Nuevo | HU-08-C7 | S4-T01 |
+| CA-135 | Nuevo | HU-08-C7 | S4-T01 |
+| CA-136 | Nuevo (nace en verde) | HU-08-C8 | S4-T01 |
+| CA-137 | Nuevo (nace en verde) | HU-08-C4 | S4-T01 |
+| CA-138 | Nuevo (nace en verde) | HU-08-C9 | S4-T01 |
+| CA-139 | Nuevo (nace en verde) | HU-08-C6, HU-08-C10, HU-08-C12, HU-08-C14 | S4-T01 |
+| CA-140 | Nuevo | HU-09-C1 | S4-T03 |
+| CA-141 | Nuevo | HU-08-C8, HU-09-C2 | S4-T03 |
+| CA-142 | Nuevo | HU-09-C3 | S4-T03 |
+| CA-143 | Nuevo | HU-09-C4 | S4-T03 |
+| CA-144 | Nuevo | HU-09-C5 | S4-T03 |
+| CA-145 | Nuevo | HU-09-C3, HU-09-C5 | S4-T03 |
+| CA-146 | Nuevo | HU-09-C1 | S4-T03 |
+| CA-147 | Nuevo | HU-10-C1 | S4-T04 |
+| CA-148 | Nuevo | HU-10-C2 | S4-T04 |
+| CA-149 | Nuevo | HU-10-C3 | S4-T04 |
+| CA-150 | Nuevo | HU-10-C4 | S4-T04 |
+| CA-151 | Nuevo | HU-10-C4 | S4-T04 |
+| CA-152 | Nuevo | HU-10-C4 | S4-T04 |
+| CA-153 | Nuevo | HU-10-C5 | S4-T04 |
+| CA-154 | Nuevo | HU-10-C6 | S4-T04 |
+| CA-155 | Nuevo | HU-10-C6 | S4-T04 |
+| CA-156 | Nuevo | HU-10-C7 | S4-T04 |
+| CA-157 | Nuevo | HU-10-C8 | S4-T04 |
+| CA-158 | Nuevo | HU-10-C9 | S4-T04 |
+| CA-159 | Nuevo | HU-10-C6 | S4-T04 |
+| CA-160 | Nuevo | HU-10-C1, HU-10-C6 | S4-T04 |
+| CA-161 | Nuevo | HU-10-C1 | S4-T04 |
 
 ## Cierre
 
