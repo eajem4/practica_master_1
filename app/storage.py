@@ -12,6 +12,7 @@ from pathlib import Path
 from app.models import (
     Cargo,
     Contrato,
+    ContratoCrear,
     Empleado,
     EmpleadoActualizar,
     EmpleadoCrear,
@@ -257,26 +258,70 @@ def listar_empleados(
     return sorted(encontrados, key=lambda empleado: empleado.id)
 
 
-def crear_contrato(id_empleado, datos):
+def crear_contrato(id_empleado: int, datos: ContratoCrear) -> Contrato:
+    """Registra un contrato de un empleado y lo guarda en el fichero.
+
+    No comprueba si el empleado existe ni si está activo: lo hace antes
+    quien la llama.
+
+    Args:
+        id_empleado: Id de un empleado del directorio.
+        datos: Datos del contrato, ya validados.
+
+    Returns:
+        El contrato creado. Su id es el mayor de todos los contratos más 1,
+        o 1 si no hay ninguno.
+
+    Raises:
+        OSError: Si no se puede escribir el fichero. El contrato no queda
+            registrado.
+        ValueError: Si el id del contrato tiene demasiadas cifras para
+            escribirlo. El contrato no queda registrado.
+    """
     nuevo_id = max(contratos, default=0) + 1
     contrato = Contrato(
         id_contrato=nuevo_id, id_empleado=id_empleado, **datos.model_dump()
     )
+    # Primero el fichero: si falla, el contrato no queda solo en memoria.
     guardar(list(empleados.values()), [*contratos.values(), contrato])
     contratos[nuevo_id] = contrato
     return contrato
 
 
-def hoy():
+def hoy() -> date:
+    """Devuelve la fecha con la que se decide si un contrato ha vencido.
+
+    Es una función aparte para que los tests puedan sustituirla.
+
+    Returns:
+        La fecha local del equipo donde se ejecuta la API (P-37).
+    """
     return date.today()
 
 
-def listar_contratos(id_empleado, vencidos):
+def listar_contratos(
+    id_empleado: int, vencidos: bool | None
+) -> list[Contrato]:
+    """Lista los contratos de un empleado, con filtro o sin él.
+
+    No comprueba si el empleado existe: lo hace antes quien la llama.
+
+    Args:
+        id_empleado: Id del empleado.
+        vencidos: `True` para los que terminaron antes de hoy, `False` para
+            los demás, también los que no tienen fecha de fin, o `None`
+            para no filtrar.
+
+    Returns:
+        Los contratos encontrados, ordenados por id de menor a mayor. La
+        lista está vacía si no hay ninguno.
+    """
     encontrados = [
         contrato
         for contrato in contratos.values()
         if contrato.id_empleado == id_empleado
     ]
+    # Se compara con `None` porque `vencidos=False` también es un filtro.
     if vencidos is not None:
         fecha_hoy = hoy()
         encontrados = [

@@ -226,22 +226,71 @@ class FiltrosEmpleados(BaseModel):
 
 
 class TipoContrato(str, Enum):
+    """Tipos de contrato laboral."""
+
     indefinido = "indefinido"
     temporal = "temporal"
     practicas = "prácticas"
 
 
 class ContratoCrear(BaseModel):
-    fecha_inicio: date
-    salario_anual: float = Field(strict=True, gt=0, allow_inf_nan=False)
-    tipo: TipoContrato
-    fecha_fin: date | None = Field(default=None, validate_default=True)
+    """Datos necesarios para registrar un contrato de un empleado."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "fecha_inicio": "2026-01-01",
+                "fecha_fin": "2026-06-30",
+                "salario_anual": 24000.5,
+                "tipo": "temporal",
+            }
+        }
+    )
+
+    # No reordenar: Pydantic valida los campos en este orden y el validador
+    # de `fecha_fin` usa los valores ya validados de `fecha_inicio` y `tipo`.
+    fecha_inicio: date = Field(
+        description="Primer día del contrato, como `AAAA-MM-DD`"
+    )
+    # `strict`: solo números, sin convertir "24000.5" o `true` (P-35).
+    salario_anual: float = Field(
+        strict=True,
+        gt=0,
+        allow_inf_nan=False,
+        description="Salario anual, mayor que 0",
+    )
+    tipo: TipoContrato = Field(description="Tipo de contrato")
+    # `validate_default`: sin él, el validador no se ejecutaría al faltar
+    # `fecha_fin` y no se detectaría que el tipo la exige (RN-22).
+    fecha_fin: date | None = Field(
+        default=None,
+        validate_default=True,
+        description=(
+            "Último día del contrato, como `AAAA-MM-DD`; obligatorio si el "
+            "tipo es `temporal` o `prácticas`"
+        ),
+    )
 
     @field_validator("fecha_inicio", "fecha_fin", mode="before")
     @classmethod
-    def leer_fecha(cls, valor):
+    def leer_fecha(cls, valor: Any) -> date | None:
+        """Convierte en fecha un texto con el formato `AAAA-MM-DD`.
+
+        Args:
+            valor: Valor recibido, de cualquier tipo.
+
+        Returns:
+            La fecha, o `None` si el valor es `None`. Un valor que ya es
+            una fecha no cambia.
+
+        Raises:
+            ValueError: Si no es un texto con ese formato o la fecha no
+                existe.
+        """
         if valor is None or isinstance(valor, date):
             return valor
+        # Se comprueba a mano porque Pydantic aceptaría también números y
+        # fechas con hora (P-34), y `fromisoformat`, otros formatos ISO.
         if not isinstance(valor, str) or not re.fullmatch(
             "[0-9]{4}-[0-9]{2}-[0-9]{2}", valor
         ):
@@ -250,7 +299,25 @@ class ContratoCrear(BaseModel):
 
     @field_validator("fecha_fin")
     @classmethod
-    def comprobar_fecha_fin(cls, valor, info: ValidationInfo):
+    def comprobar_fecha_fin(
+        cls, valor: date | None, info: ValidationInfo
+    ) -> date | None:
+        """Comprueba la fecha de fin con el tipo y la fecha de inicio.
+
+        Si el tipo o la fecha de inicio no son válidos, no se compara con
+        ellos: ya tienen su propio error.
+
+        Args:
+            valor: Fecha de fin, o `None` si no tiene.
+            info: Contiene los campos ya validados.
+
+        Returns:
+            La misma fecha de fin, sin cambios.
+
+        Raises:
+            ValueError: Si falta y el tipo la exige, o si es anterior a la
+                fecha de inicio.
+        """
         tipo = info.data.get("tipo")
         inicio = info.data.get("fecha_inicio")
         if valor is None:
@@ -266,14 +333,46 @@ class ContratoCrear(BaseModel):
 
 
 class Contrato(ContratoCrear):
-    id_contrato: int = Field(gt=0)
-    id_empleado: int
+    """Contrato registrado, que pertenece a un empleado del directorio."""
+
+    # Ejemplo propio: si no, heredaría el de `ContratoCrear`, sin los ids.
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "id_contrato": 1,
+                "id_empleado": 1,
+                "fecha_inicio": "2026-01-01",
+                "fecha_fin": "2026-06-30",
+                "salario_anual": 24000.5,
+                "tipo": "temporal",
+            }
+        }
+    )
+
+    id_contrato: int = Field(
+        gt=0, description="Identificador que asigna el sistema"
+    )
+    id_empleado: int = Field(description="Id del empleado contratado")
 
 
 class FiltrosContratos(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    """Filtros opcionales del listado de contratos de un empleado.
 
-    vencidos: bool | None = None
+    Un filtro que no se envía vale `None` y no se aplica.
+    """
+
+    # `forbid`: un parámetro desconocido se rechaza con 422 (RN-24).
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"example": {"vencidos": True}}
+    )
+
+    vencidos: bool | None = Field(
+        default=None,
+        description=(
+            "`true`: solo los que terminaron antes de hoy; `false`: solo "
+            "los demás, también los que no tienen fecha de fin"
+        ),
+    )
 
 
 class FicheroDatos(BaseModel):
