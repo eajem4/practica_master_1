@@ -1,0 +1,106 @@
+"""Datos de ejemplo (sección 7 de la spec) y funciones auxiliares de los tests."""
+
+import json
+
+import pytest
+
+from app import storage
+
+ANA = {
+    "id": 1,
+    "nombre": "Ana López",
+    "email": "ana@empresa.com",
+    "cargo": "desarrollador",
+    "activo": True,
+}
+LUIS = {
+    "id": 2,
+    "nombre": "Luis Pérez",
+    "email": "luis@empresa.com",
+    "cargo": "analista",
+    "activo": True,
+}
+MARTA = {
+    "id": 3,
+    "nombre": "Marta Ruiz",
+    "email": "marta@empresa.com",
+    "cargo": "soporte",
+    "activo": False,
+}
+ALTA_EVA = {"nombre": "Eva Gil", "email": "eva@empresa.com", "cargo": "manager"}
+
+FICHERO_CORTADO = '{"empleados": [{"id": 1, "nombre": "Ana'
+
+NO_ENCONTRADO = {"detail": "Empleado no encontrado"}
+EMAIL_REPETIDO = {"detail": "Ya existe un empleado con ese email"}
+
+
+# --- datos de entrada ---
+
+
+def datos_alta(empleado, **cambios):
+    """Cuerpo del alta de un empleado de ejemplo, con los cambios indicados."""
+    return {campo: empleado[campo] for campo in ("nombre", "email", "cargo")} | cambios
+
+
+def sin_campo(datos, campo):
+    """Copia de los datos sin el campo indicado."""
+    return {clave: valor for clave, valor in datos.items() if clave != campo}
+
+
+# --- fichero de datos ---
+
+
+def escribir_empleados(*empleados):
+    """Deja en el fichero de datos esos empleados y ningún contrato."""
+    contenido = {"empleados": list(empleados), "contratos": []}
+    escribir_texto(json.dumps(contenido, ensure_ascii=False))
+
+
+def escribir_texto(texto):
+    """Deja ese texto, tal cual, en el fichero de datos."""
+    storage.RUTA_DB.write_bytes(texto.encode("utf-8"))
+
+
+def leer_fichero():
+    """Contenido del fichero de datos como JSON."""
+    assert storage.RUTA_DB.exists(), "el fichero de datos no existe"
+    return json.loads(storage.RUTA_DB.read_text(encoding="utf-8"))
+
+
+# --- comprobaciones ---
+
+
+def dar_de_alta(cliente, datos):
+    """Hace un alta que debe aceptarse y devuelve el empleado de la respuesta."""
+    respuesta = cliente.post("/empleados", json=datos)
+    assert respuesta.status_code == 201, respuesta.text
+    return respuesta.json()
+
+
+def comprobar_422(respuesta):
+    """Comprueba el código 422 y el formato de error estándar de FastAPI."""
+    assert respuesta.status_code == 422, respuesta.text
+    detalle = respuesta.json()["detail"]
+    assert isinstance(detalle, list) and detalle
+    assert all({"loc", "msg", "type"} <= error.keys() for error in detalle)
+
+
+def comprobar_no_encontrado(cliente, id_empleado):
+    """Comprueba que no hay ningún empleado con ese id."""
+    respuesta = cliente.get(f"/empleados/{id_empleado}")
+    assert respuesta.status_code == 404
+    assert respuesta.json() == NO_ENCONTRADO
+
+
+def comprobar_no_guarda_nada(cliente, id_siguiente, contenido_antes):
+    """RN-06: el id que tocaba no existe y el fichero queda como estaba."""
+    comprobar_no_encontrado(cliente, id_siguiente)
+    assert storage.RUTA_DB.read_bytes() == contenido_antes
+
+
+def comprobar_fichero_danado(accion):
+    """RN-11: la acción lanza el ValueError que indica la ruta del fichero."""
+    with pytest.raises(ValueError) as error:
+        accion()
+    assert str(error.value) == f"Fichero de datos dañado: {storage.RUTA_DB}"
