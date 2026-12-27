@@ -1,6 +1,7 @@
 """Datos de ejemplo (sección 7 de la spec) y funciones auxiliares de los tests."""
 
 import json
+from contextlib import contextmanager
 
 import pytest
 
@@ -29,6 +30,9 @@ MARTA = {
 }
 ALTA_EVA = {"nombre": "Eva Gil", "email": "eva@empresa.com", "cargo": "manager"}
 
+# Sustituto suelto: no se puede codificar en UTF-8 (glosario de la spec).
+NO_CODIFICABLE = "\ud800"
+
 FICHERO_CORTADO = '{"empleados": [{"id": 1, "nombre": "Ana'
 
 NO_ENCONTRADO = {"detail": "Empleado no encontrado"}
@@ -46,6 +50,18 @@ def datos_alta(empleado, **cambios):
 def sin_campo(datos, campo):
     """Copia de los datos sin el campo indicado."""
     return {clave: valor for clave, valor in datos.items() if clave != campo}
+
+
+def enviar_alta_con_escapes(cliente, datos):
+    """Envía un alta con lo que no es ASCII como escapes JSON (`\\ud800`).
+
+    Con `json=`, el cliente intentaría codificar el texto en UTF-8 y fallaría.
+    """
+    return cliente.post(
+        "/empleados",
+        content=json.dumps(datos, ensure_ascii=True),
+        headers={"content-type": "application/json"},
+    )
 
 
 # --- fichero de datos ---
@@ -68,6 +84,21 @@ def leer_fichero():
     return json.loads(storage.RUTA_DB.read_text(encoding="utf-8"))
 
 
+@contextmanager
+def guardado_que_falla():
+    """Solo deja escribir 50 bytes por fichero, como con el disco lleno (sección 7).
+
+    Omite el test si el sistema no tiene ese límite (Windows).
+    """
+    resource = pytest.importorskip("resource")
+    limites = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (50, limites[1]))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limites)
+
+
 # --- comprobaciones ---
 
 
@@ -84,6 +115,21 @@ def comprobar_422(respuesta):
     detalle = respuesta.json()["detail"]
     assert isinstance(detalle, list) and detalle
     assert all({"loc", "msg", "type"} <= error.keys() for error in detalle)
+
+
+def comprobar_422_de_un_campo(respuesta, campo):
+    """Comprueba un 422 con un único error, el de ese campo, y lo devuelve."""
+    comprobar_422(respuesta)
+    detalle = respuesta.json()["detail"]
+    assert len(detalle) == 1
+    assert detalle[0]["loc"] == ["body", campo]
+    return detalle[0]
+
+
+def comprobar_422_reducido(respuesta, campo):
+    """P-10: el único error tiene solo `loc`, `msg` y `type`, sin el dato recibido."""
+    error = comprobar_422_de_un_campo(respuesta, campo)
+    assert error.keys() == {"loc", "msg", "type"}
 
 
 def comprobar_no_encontrado(cliente, id_empleado):

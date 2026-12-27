@@ -10,14 +10,19 @@ from tests.utilidades import (
     FICHERO_CORTADO,
     LUIS,
     MARTA,
+    NO_CODIFICABLE,
     comprobar_422,
+    comprobar_422_de_un_campo,
+    comprobar_422_reducido,
     comprobar_fichero_danado,
     comprobar_no_encontrado,
     comprobar_no_guarda_nada,
     dar_de_alta,
     datos_alta,
+    enviar_alta_con_escapes,
     escribir_empleados,
     escribir_texto,
+    guardado_que_falla,
     leer_fichero,
     sin_campo,
 )
@@ -163,6 +168,112 @@ def test_ca19_nombre_se_recorta_sin_tocar_el_interior(cliente):
 
     assert respuesta.status_code == 201
     assert respuesta.json()["nombre"] == "Ana\tLópez"
+
+
+def test_ca52_422_sin_texto_no_codificable_conserva_input(cliente):
+    respuesta = cliente.post("/empleados", json=datos_alta(ANA, email="ana-empresa"))
+
+    error = comprobar_422_de_un_campo(respuesta, "email")
+    assert error["input"] == "ana-empresa"
+
+
+# --- alta: texto no codificable ---
+
+
+@pytest.mark.parametrize(
+    "cambio",
+    [
+        pytest.param({"nombre": f"Eva {NO_CODIFICABLE}"}, id="ca42-nombre"),
+        pytest.param({"email": f"eva{NO_CODIFICABLE}@empresa.com"}, id="ca43-email"),
+        pytest.param({"cargo": f"manager{NO_CODIFICABLE}"}, id="ca44-cargo"),
+    ],
+)
+def test_ca42_43_44_texto_no_codificable_da_422_y_no_guarda(cliente_con_500, cambio):
+    dar_de_alta(cliente_con_500, datos_alta(ANA))
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = enviar_alta_con_escapes(cliente_con_500, ALTA_EVA | cambio)
+
+    comprobar_422(respuesta)
+    comprobar_no_guarda_nada(cliente_con_500, 2, contenido_antes)
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor"),
+    [
+        pytest.param("nombre", f"Eva {NO_CODIFICABLE}", id="nombre"),
+        pytest.param("email", f"eva{NO_CODIFICABLE}@empresa.com", id="email"),
+        pytest.param("cargo", f"manager{NO_CODIFICABLE}", id="cargo"),
+    ],
+)
+def test_ca45_422_reducido_indica_el_campo(cliente_con_500, campo, valor):
+    respuesta = enviar_alta_con_escapes(cliente_con_500, ALTA_EVA | {campo: valor})
+
+    comprobar_422_reducido(respuesta, campo)
+
+
+def test_ca46_422_reducido_si_el_texto_esta_en_un_campo_ignorado(cliente_con_500):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+    datos = sin_campo(ALTA_EVA, "cargo") | {"apodo": NO_CODIFICABLE}
+
+    respuesta = enviar_alta_con_escapes(cliente_con_500, datos)
+
+    comprobar_422_reducido(respuesta, "cargo")
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+def test_ca47_texto_no_codificable_en_campo_ignorado_no_impide_el_alta(cliente_con_500):
+    respuesta = enviar_alta_con_escapes(
+        cliente_con_500, datos_alta(ANA, apodo=NO_CODIFICABLE)
+    )
+
+    assert respuesta.status_code == 201
+    assert respuesta.json() == ANA
+
+
+def test_ca51_texto_no_codificable_en_el_nombre_del_email_da_422(cliente_con_500):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+    email = f'"Eva {NO_CODIFICABLE}" <eva@empresa.com>'
+
+    respuesta = enviar_alta_con_escapes(cliente_con_500, ALTA_EVA | {"email": email})
+
+    comprobar_422_de_un_campo(respuesta, "email")
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+# --- guardado que falla ---
+
+
+def test_ca48_guardado_fallido_conserva_el_fichero():
+    escribir_empleados(ANA, LUIS, MARTA)
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    with TestClient(app, raise_server_exceptions=False) as cliente:
+        with guardado_que_falla():
+            cliente.post("/empleados", json=ALTA_EVA)
+
+    assert storage.RUTA_DB.read_bytes() == contenido_antes
+
+
+def test_ca49_alta_con_guardado_fallido_da_500_y_deja_libre_el_id():
+    escribir_empleados(ANA, LUIS, MARTA)
+
+    with TestClient(app, raise_server_exceptions=False) as cliente:
+        with guardado_que_falla():
+            respuesta = cliente.post("/empleados", json=ALTA_EVA)
+
+        assert respuesta.status_code == 500
+        comprobar_no_encontrado(cliente, 4)
+        assert dar_de_alta(cliente, ALTA_EVA)["id"] == 4
+
+
+def test_ca50_guardado_fallido_no_crea_el_fichero(cliente_con_500):
+    storage.RUTA_DB.unlink()
+
+    with guardado_que_falla():
+        cliente_con_500.post("/empleados", json=datos_alta(ANA))
+
+    assert not storage.RUTA_DB.exists()
 
 
 # --- consulta ---

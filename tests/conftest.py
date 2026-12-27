@@ -21,3 +21,10 @@ def cliente(directorio_vacio):
     """API arrancada con el directorio vacío."""
     with TestClient(app) as cliente_api:
         yield cliente_api
+
+
+@pytest.fixture
+def cliente_con_500(directorio_vacio):
+    """Como `cliente`, pero un fallo de la API se recibe como un 500, no como excepción."""
+    with TestClient(app, raise_server_exceptions=False) as cliente_api:
+        yield cliente_api
