@@ -111,7 +111,8 @@ filtro o sin él: por el empleado, HU-09 y HU-10 solo rechazan al que no existe.
 - **Qué:** añadir `GET /empleados/{id}/contratos`, ordenado por `id_contrato`, que rechaza cualquier parámetro de la
   consulta (`vencidos` se admite en S4-T04).
 - **Ficheros:** modifica `app/models.py`, `app/storage.py` y `app/routers/contratos.py`
-- **Criterios:** CA-140, CA-141, CA-142, CA-143, CA-144, CA-145, CA-146
+- **Criterios:** CA-140, CA-141, CA-142, CA-143, CA-144, CA-145, CA-146, CA-167 (la carga sin `fecha_fin` se hace en
+  S4-T01, pero este CA la comprueba con el listado)
 - **Hecho cuando:** pasan los tests de esos CA y los de S4-T02.
 
 ### S4-T04 — Filtrar los contratos vencidos
@@ -217,6 +218,7 @@ deben empezar en rojo.
 | CA-164 | Nuevo | HU-08-C29 | S4-T02 |
 | CA-165 | Nuevo | HU-10-C10 | S4-T04 |
 | CA-166 | Nuevo (nace en verde) | HU-08-C30 | S4-T01 |
+| CA-167 | Nuevo | HU-08-C24, HU-08-C25, HU-08-C30 | S4-T03 |
 
 ## Cierre
 
