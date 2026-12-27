@@ -2,10 +2,13 @@
 
 import json
 from contextlib import contextmanager
+from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app import storage
+from app.main import app
 
 ANA = {
     "id": 1,
@@ -32,6 +35,39 @@ ALTA_EVA = {"nombre": "Eva Gil", "email": "eva@empresa.com", "cargo": "manager"}
 # Eva tal como queda si es la tercera alta.
 EVA = ALTA_EVA | {"id": 3, "activo": True}
 
+TEMPORAL_ANA = {
+    "id_contrato": 1,
+    "id_empleado": 1,
+    "fecha_inicio": "2026-01-01",
+    "fecha_fin": "2026-06-30",
+    "salario_anual": 24000.5,
+    "tipo": "temporal",
+}
+INDEFINIDO_LUIS = {
+    "id_contrato": 2,
+    "id_empleado": 2,
+    "fecha_inicio": "2025-09-01",
+    "fecha_fin": None,
+    "salario_anual": 30000,
+    "tipo": "indefinido",
+}
+PRACTICAS_ANA = {
+    "id_contrato": 3,
+    "id_empleado": 1,
+    "fecha_inicio": "2026-03-01",
+    "fecha_fin": "2026-12-31",
+    "salario_anual": 18000,
+    "tipo": "prácticas",
+}
+TEMPORAL_MARTA = {
+    "id_contrato": 4,
+    "id_empleado": 3,
+    "fecha_inicio": "2025-01-15",
+    "fecha_fin": "2025-12-31",
+    "salario_anual": 21000.75,
+    "tipo": "temporal",
+}
+
 # Sustituto suelto: no se puede codificar en UTF-8 (glosario de la spec).
 NO_CODIFICABLE = "\ud800"
 
@@ -42,6 +78,7 @@ FICHERO_CORTADO = '{"empleados": [{"id": 1, "nombre": "Ana'
 
 NO_ENCONTRADO = {"detail": "Empleado no encontrado"}
 EMAIL_REPETIDO = {"detail": "Ya existe un empleado con ese email"}
+EMPLEADO_DE_BAJA = {"detail": "El empleado está de baja"}
 CUERPO_ILEGIBLE = {"detail": "There was an error parsing the body"}
 
 
@@ -98,6 +135,59 @@ def enviar_actualizacion(cliente, id_empleado, datos):
     )
 
 
+def datos_contrato(contrato, **cambios):
+    """Cuerpo del registro de un contrato de ejemplo, con los cambios indicados.
+
+    Si su `fecha_fin` es `None`, no se incluye (sección 7).
+    """
+    campos = ("fecha_inicio", "fecha_fin", "salario_anual", "tipo")
+    datos = {campo: contrato[campo] for campo in campos if contrato[campo] is not None}
+    return datos | cambios
+
+
+def enviar_contrato(cliente, id_empleado, datos):
+    """Envía un `POST /empleados/{id}/contratos`.
+
+    `datos` es un diccionario, que se envía con lo que no es ASCII como escapes JSON, o
+    un texto JSON, que se envía tal cual.
+    """
+    cuerpo = datos if isinstance(datos, str) else json.dumps(datos, ensure_ascii=True)
+    return cliente.post(
+        f"/empleados/{id_empleado}/contratos",
+        content=cuerpo,
+        headers={"content-type": "application/json"},
+    )
+
+
+# --- arranque y fecha de hoy ---
+
+
+@contextmanager
+def api_con_contratos(*contratos):
+    """API arrancada con Ana, Luis y Marta, y con esos contratos en el fichero.
+
+    Un fallo de la API se recibe como un 500. Si el fichero no se puede cargar, el test
+    falla con una aserción que lo dice.
+    """
+    escribir_datos([ANA, LUIS, MARTA], contratos)
+    try:
+        storage.cargar()
+    except ValueError as error:
+        raise AssertionError(f"un fichero con contratos válidos no carga: {error}") from error
+    storage.reset()
+    with TestClient(app, raise_server_exceptions=False) as cliente:
+        yield cliente
+
+
+def fijar_hoy(monkeypatch, fecha):
+    """Hace que hoy sea esa fecha, `AAAA-MM-DD`; `monkeypatch` lo restaura al terminar.
+
+    Con `raising=False`, si `storage.hoy` no existe no falla aquí: lo detecta CA-152.
+    """
+    hoy = date.fromisoformat(fecha)
+    monkeypatch.setattr(storage, "hoy", lambda: hoy, raising=False)
+
+
 # --- fichero de datos ---
 
 
@@ -105,6 +195,21 @@ def escribir_empleados(*empleados):
     """Deja en el fichero de datos esos empleados y ningún contrato."""
     contenido = {"empleados": list(empleados), "contratos": []}
     escribir_texto(json.dumps(contenido, ensure_ascii=False))
+
+
+def escribir_datos(empleados, contratos):
+    """Deja en el fichero de datos esos empleados y esos contratos.
+
+    Un contrato puede ser un diccionario o un texto JSON, que se escribe tal cual.
+    """
+    textos = [
+        contrato if isinstance(contrato, str) else json.dumps(contrato, ensure_ascii=False)
+        for contrato in contratos
+    ]
+    lista_empleados = json.dumps(list(empleados), ensure_ascii=False)
+    escribir_texto(
+        f'{{"empleados": {lista_empleados}, "contratos": [{", ".join(textos)}]}}'
+    )
 
 
 def escribir_texto(texto):
@@ -212,6 +317,25 @@ def comprobar_no_guarda_nada(cliente, id_siguiente, contenido_antes):
     """RN-06: el id que tocaba no existe y el fichero queda como estaba."""
     comprobar_no_encontrado(cliente, id_siguiente)
     assert storage.RUTA_DB.read_bytes() == contenido_antes
+
+
+def registrar_contrato(cliente, contrato):
+    """Registra un contrato que debe aceptarse y devuelve el de la respuesta."""
+    respuesta = enviar_contrato(cliente, contrato["id_empleado"], datos_contrato(contrato))
+    assert respuesta.status_code == 201, respuesta.text
+    return respuesta.json()
+
+
+def comprobar_registrado(respuesta, contrato):
+    """Comprueba un 201 cuyo cuerpo es exactamente ese contrato."""
+    assert respuesta.status_code == 201, respuesta.text
+    assert respuesta.json() == contrato
+
+
+def comprobar_listado(respuesta, contratos):
+    """Comprueba un 200 cuyo cuerpo es exactamente esa lista, en ese orden."""
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json() == contratos
 
 
 def comprobar_fichero_danado(accion):
