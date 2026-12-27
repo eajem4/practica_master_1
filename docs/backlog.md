@@ -227,12 +227,20 @@ al día.
   en el alta. Por ejemplo, si actualizo a Ana, que es "desarrollador", y envío el cargo "manager" y el
   apodo "Anita", junto con los demás datos obligatorios, Ana queda como "manager" y el apodo no se guarda
   ni aparece al consultarla.
+- **HU-06-C12:** si coinciden varios errores, se me avisa solo del primero en este orden: datos no válidos,
+  empleado que no existe y email repetido. Por ejemplo, si actualizo un empleado que no existe con el email
+  de Ana, se me indica que no existe; si además falta "activo", se me avisa de que los datos no son válidos.
+- **HU-06-C13:** "activo" solo admite verdadero o falso: si Marta está de baja y la envío con el texto "true"
+  o con el número 1, el cambio se rechaza y Marta queda como estaba.
+- **HU-06-C14:** como excepción a C6, si el fichero de datos ya traía a Ana y a Luis con el mismo email y
+  actualizo a Ana sin cambiar el suyo, el cambio se rechaza por email repetido y Ana queda como estaba.
 
 **Choca con:** nada
 **Datos ya guardados:** solo cambia el empleado indicado; los demás quedan igual.
 **Dudas:** ninguna. Necesita HU-01 y HU-02, ya terminadas.
-**Nota (sprint 03):** pasa de `S` a `M`, como HU-01: tiene 11 criterios y repite las validaciones del alta.
-C11 recoge la decisión del humano sobre D-19 al aprobar el sprint.
+**Nota (sprint 03):** pasa de `S` a `M`, como HU-01: tiene 14 criterios y repite las validaciones del alta.
+C11 recoge la decisión del humano sobre D-19 al aprobar el sprint. C12, C13 y C14 se añadieron con el sprint
+ya aprobado: recogen lo que el humano decidió en P-28, P-29 y P-30 al revisar la spec.
 
 ### HU-07 — Dar de baja a un empleado
 
