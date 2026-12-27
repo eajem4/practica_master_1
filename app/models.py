@@ -10,6 +10,7 @@ from pydantic import (
     Field,
     ValidatorFunctionWrapHandler,
     field_validator,
+    validate_email,
 )
 
 
@@ -87,8 +88,13 @@ class EmpleadoCrear(BaseModel):
 
         Returns:
             El email en minúsculas.
+
+        Raises:
+            ValueError: Si en minúsculas deja de ser un email válido.
         """
-        return valor.lower()
+        minusculas = valor.lower()
+        validate_email(minusculas)
+        return minusculas
 
 
 class Empleado(BaseModel):
