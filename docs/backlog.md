@@ -6,9 +6,9 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 
 | ID | Historia | Prioridad | Tamaño | Estado |
 |----|----------|-----------|--------|--------|
-| HU-01 | Dar de alta a un empleado | Alta | M | En sprint 01 |
-| HU-02 | Consultar un empleado | Alta | S | En sprint 01 |
-| HU-03 | Recuperar los datos al arrancar | Alta | S | En sprint 01 |
+| HU-01 | Dar de alta a un empleado | Alta | M | Terminada (sprint 01) |
+| HU-02 | Consultar un empleado | Alta | S | Terminada (sprint 01) |
+| HU-03 | Recuperar los datos al arrancar | Alta | S | Terminada (sprint 01) |
 | HU-04 | Listar los empleados | Alta | S | Pendiente |
 | HU-05 | Filtrar el listado de empleados | Alta | S | Pendiente |
 | HU-06 | Actualizar un empleado | Alta | S | Pendiente |
@@ -20,6 +20,16 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 Estados: Pendiente, En sprint NN, Terminada (sprint NN), Descartada.
 
 El orden de la tabla es el orden propuesto. Todas son `Alta` porque todas las pide el enunciado.
+
+## Ajustes pendientes
+
+Cambios que no alteran el comportamiento de la API. No son historias: siguen la norma "Ajuste" de
+`AGENTS.md` y se hacen cuando los pida el humano.
+
+- **Documentar un error de guardado** (aviso W-2 del `qa-tester`, sprint 01): los `Raises` de `guardar`
+  y `crear_empleado`, en `app/storage.py`, no mencionan el `ValueError` del caso P-22 de la spec.
+- **Avisar de las funciones sin tipos** (sprint 01): activar `disallow_untyped_defs` en la
+  configuración de mypy, porque hoy `mypy app` no avisa de ellas.
 
 ## Cobertura del enunciado
 
@@ -84,6 +94,8 @@ Como responsable de personal, quiero dar de alta a un empleado para tenerlo en e
 **Choca con:** nada
 **Datos ya guardados:** no afecta; es el primer formato de datos del proyecto.
 **Dudas:** ninguna.
+**Nota (sprint 01):** los límites de lectura (RN-15 y P-21 de la spec) son una excepción a estos
+criterios en casos extremos. Los criterios no cambian.
 
 ### HU-02 — Consultar un empleado
 
@@ -98,6 +110,8 @@ Como responsable de personal, quiero consultar un empleado por su id para ver su
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
 **Dudas:** ninguna. Necesita HU-01 terminada o en el mismo sprint.
+**Nota (sprint 01):** los límites de lectura (RN-15 y P-21 de la spec) son una excepción a estos
+criterios en casos extremos. Los criterios no cambian.
 
 ### HU-03 — Recuperar los datos al arrancar
 
@@ -236,9 +250,12 @@ relación laboral.
   no se rechaza: se ignora ese dato. Por ejemplo, si registro un contrato para Ana (id 1) y envío el
   id_empleado 2, el contrato queda guardado para Ana, con id_empleado 1.
 
-**Choca con:** nada
+**Choca con:** RN-07, que en la versión actual exige que la lista de contratos esté vacía: un fichero con
+contratos se trata como dañado y la API no arranca. Hay que cambiarla para cumplir C7; falta que el
+humano lo apruebe antes de planificar la historia.
 **Datos ya guardados:** los empleados existentes se conservan y empiezan sin contratos (C8).
 **Dudas:** ninguna. Necesita HU-01 terminada o en el mismo sprint.
+**Nota (sprint 01):** tiene 19 criterios. Conviene planificarla sola o con HU-09, o dividirla antes.
 
 ### HU-09 — Listar los contratos de un empleado
 

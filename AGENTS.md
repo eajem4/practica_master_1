@@ -37,6 +37,9 @@ común a todos; el detalle de cada trabajo está en `.claude/agents/`.
   BLOQUEANTE, salvo en el sprint que el humano señale como **último**.
 - El humano indica el número de sprint al lanzar cada agente. Si falta, el agente lo pide y para.
 - Solo se trabaja en las historias del sprint; lo que surja por el camino va al backlog.
+- **Ajuste:** cambio suelto que pide el humano y que no altera el comportamiento de la API. No lleva
+  número de sprint, CA ni tests nuevos: lo hace el `desarrollador`, lo revisa el `qa-tester` y el humano
+  hace el commit. Si cambia rutas, campos, códigos o mensajes, no es un ajuste y entra por la spec.
 - El paso 2 solo empieza con el sprint en estado `Aprobado`, y el paso 4, con la spec en estado
   `Aprobada`. Aprueba siempre el humano; el `product-owner` y el `arquitecto` solo lo anotan.
 
@@ -71,6 +74,10 @@ común a todos; el detalle de cada trabajo está en `.claude/agents/`.
   migración, y un CA comprueba que se carga un fichero con el formato anterior.
 - **Un cambio de comportamiento entra siempre por la spec, nunca directamente por el código.**
 - Si el paso 7 u 8 encuentra un problema, se vuelve al agente responsable y se repite hasta el 8.
+- **KO o WARNING:** es KO lo que incumple un CA, puede dañar datos o falla con un uso razonable. Un caso
+  artificioso que no afecta a nada de eso es WARNING y no reabre la spec. Los demás motivos de KO del
+  `qa-tester` (tests, mypy y normas obligatorias) siguen igual.
+- Los hallazgos de una misma auditoría se corrigen juntos, en un solo cambio de la spec.
 - Si cambia una spec ya aprobada, el `arquitecto` la devuelve a `Borrador (sprint NN)` y sube su
   versión; la revisa el `criticator` (`plan`), la aprueba el humano y se sigue desde el paso 4.
 - Un error de un sprint cerrado entra en el backlog con prioridad `Alta`; si es urgente, se abre un

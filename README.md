@@ -80,10 +80,10 @@ Devuelve los datos del empleado con código `200`, esté activo o de baja.
 
 | Código | Cuándo |
 |---|---|
-| `400` | No se puede leer el cuerpo de la petición |
+| `400` | No se puede leer el cuerpo de la petición, por ejemplo porque no está en UTF-8 |
 | `404` | No hay ningún empleado con ese id |
 | `409` | Ya existe un empleado con ese email |
-| `422` | Falta un campo o algún dato no es válido, también si el id de la consulta no es un número entero |
+| `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la consulta no es un número entero |
 | `500` | No se ha podido guardar el alta. Los datos anteriores se conservan |
 
 Un alta rechazada no guarda nada.

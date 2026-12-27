@@ -1,8 +1,8 @@
 # Sprint 01
 
-**Estado:** Aprobado
+**Estado:** Cerrado
 **Inicio:** 2026-12-27
-**Cierre:** —
+**Cierre:** 2026-12-27
 
 ## Objetivo
 
@@ -13,9 +13,9 @@ volver a arrancar la API.
 
 | ID | Historia | Tamaño | Resultado |
 |----|----------|--------|-----------|
-| HU-01 | Dar de alta a un empleado | M | — |
-| HU-02 | Consultar un empleado | S | — |
-| HU-03 | Recuperar los datos al arrancar | S | — |
+| HU-01 | Dar de alta a un empleado | M | Terminada |
+| HU-02 | Consultar un empleado | S | Terminada |
+| HU-03 | Recuperar los datos al arrancar | S | Terminada |
 
 El detalle y los criterios están en `docs/backlog.md`.
 
@@ -192,9 +192,28 @@ guardados con un empleado inactivo.
 ## Cierre
 
 <!-- La rellena el product-owner en modo cerrar -->
-- **Historias terminadas:**
-- **Vuelven al backlog, y por qué:**
+- **Historias terminadas:** HU-01, HU-02 y HU-03. Objetivo cumplido.
+- **Vuelven al backlog, y por qué:** ninguna.
 - **Resultados de los informes (tests, mypy, qa-tester, criticator):**
-- **Deuda técnica:**
-- **Qué ha funcionado:**
-- **Qué cambiar en el próximo sprint:**
+  - **Tests y mypy:** 75 casos en verde y `mypy app` sin errores, según el `qa-tester`.
+  - **`qa-tester` (tercera auditoría, spec v1.8):** OK con warnings: 61 CA OK, 0 KO y 2 WARNING. Sin
+    regresión y con `db/empleados.json` intacto.
+  - **Auditorías anteriores:** la primera (spec v1.2) dio KO-1, un alta con texto no codificable en UTF-8
+    que vaciaba el fichero de datos; se corrigió con S1-T06 y S1-T07. Al corregirlo aparecieron otros
+    errores 500 en el alta, resueltos con S1-T08, S1-T09 y S1-T10. La segunda (spec v1.6) dio KO-2: la spec
+    no contemplaba los límites de lectura; se documentaron en las versiones 1.7 y 1.8.
+  - **`criticator` (`final`):** APTO, sin BLOQUEANTES, riesgos de rúbrica ni incoherencias. Sus dos
+    sugerencias ya están aplicadas en `README.md` y `AGENTS.md`.
+  - **Rúbrica:** cubierto el criterio 1 y parte del 3 y del 5. El resto sigue en HU-04 a HU-10.
+- **Deuda técnica:** los dos ajustes de "Ajustes pendientes" de `docs/backlog.md`: documentar el
+  `ValueError` del guardado (W-2) y activar `disallow_untyped_defs` en mypy. Además, HU-08 tendrá que
+  cambiar RN-07, porque hoy un fichero con contratos se trata como dañado.
+- **Qué ha funcionado:** (propuestas; las revisa el humano)
+  - Escribir los tests antes que el código.
+  - Reproducir cada hallazgo antes de corregirlo.
+  - Probar los arreglos en una copia temporal.
+- **Qué cambiar en el próximo sprint:** (propuestas; el humano decide cuáles pasan a `AGENTS.md`)
+  - La spec se reabrió varias veces por casos límite. Propuesta: es KO lo que incumple un CA, puede dañar
+    datos o falla con un uso razonable; un caso artificioso que no afecta a nada de eso es WARNING y no
+    reabre la spec.
+  - Agrupar los hallazgos de una auditoría en una sola corrección de la spec.
