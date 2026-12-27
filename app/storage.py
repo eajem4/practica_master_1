@@ -129,3 +129,13 @@ def obtener_empleado(id_empleado: int) -> Empleado | None:
         El empleado, activo o de baja, o `None` si no existe.
     """
     return empleados.get(id_empleado)
+
+
+def listar_empleados(cargo, activo):
+    encontrados = [
+        empleado
+        for empleado in empleados.values()
+        if (cargo is None or empleado.cargo == cargo)
+        and (activo is None or empleado.activo == activo)
+    ]
+    return sorted(encontrados, key=lambda empleado: empleado.id)

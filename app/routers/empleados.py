@@ -1,11 +1,11 @@
-"""Endpoints para dar de alta y consultar empleados."""
+"""Endpoints para dar de alta, listar y consultar empleados."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, status
+from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from app import storage
-from app.models import Empleado, EmpleadoCrear
+from app.models import Empleado, EmpleadoCrear, FiltrosEmpleados
 
 router: APIRouter = APIRouter(prefix="/empleados", tags=["empleados"])
 
@@ -36,6 +36,13 @@ async def crear_empleado(datos: EmpleadoCrear) -> Empleado:
             detail="Ya existe un empleado con ese email",
         )
     return storage.crear_empleado(datos)
+
+
+@router.get(
+    "", response_model=list[Empleado], status_code=status.HTTP_200_OK
+)
+async def listar_empleados(filtros: Annotated[FiltrosEmpleados, Query()]):
+    return storage.listar_empleados(filtros.cargo, filtros.activo)
 
 
 @router.get(

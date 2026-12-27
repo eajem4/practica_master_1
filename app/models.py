@@ -174,6 +174,13 @@ class Empleado(BaseModel):
         return valor
 
 
+class FiltrosEmpleados(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cargo: Cargo | None = None
+    activo: bool | None = None
+
+
 class FicheroDatos(BaseModel):
     """Contenido del fichero de datos.
 
