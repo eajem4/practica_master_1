@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 
-from app.models import Empleado, EmpleadoCrear, FicheroDatos
+from app.models import Cargo, Empleado, EmpleadoCrear, FicheroDatos
 
 RUTA_DB: Path = Path("db/empleados.json")
 
@@ -131,7 +131,21 @@ def obtener_empleado(id_empleado: int) -> Empleado | None:
     return empleados.get(id_empleado)
 
 
-def listar_empleados(cargo, activo):
+def listar_empleados(
+    cargo: Cargo | None, activo: bool | None
+) -> list[Empleado]:
+    """Lista los empleados que cumplen todos los filtros indicados.
+
+    Args:
+        cargo: Cargo que deben tener, o `None` para no filtrar por cargo.
+        activo: `True` para los activos, `False` para los de baja o `None`
+            para no filtrar por estado.
+
+    Returns:
+        Los empleados encontrados, ordenados por id de menor a mayor. La
+        lista está vacía si ninguno cumple los filtros.
+    """
+    # Se compara con `None` porque `activo=False` también es un filtro.
     encontrados = [
         empleado
         for empleado in empleados.values()

@@ -41,7 +41,20 @@ async def crear_empleado(datos: EmpleadoCrear) -> Empleado:
 @router.get(
     "", response_model=list[Empleado], status_code=status.HTTP_200_OK
 )
-async def listar_empleados(filtros: Annotated[FiltrosEmpleados, Query()]):
+async def listar_empleados(
+    filtros: Annotated[FiltrosEmpleados, Query()],
+) -> list[Empleado]:
+    """Lista los empleados, activos y de baja, ordenados por id.
+
+    Con filtros, solo aparecen los empleados que los cumplen todos. Si
+    ninguno los cumple, la lista está vacía.
+
+    Args:
+        filtros: Filtros opcionales por cargo y por estado.
+
+    Returns:
+        Los empleados encontrados, de menor a mayor id.
+    """
     return storage.listar_empleados(filtros.cargo, filtros.activo)
 
 
