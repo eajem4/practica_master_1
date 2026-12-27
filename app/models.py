@@ -124,6 +124,11 @@ class EmpleadoCrear(BaseModel):
 
 
 class EmpleadoActualizar(EmpleadoCrear):
+    """Datos que sustituyen a los de un empleado, todos obligatorios.
+
+    El nombre, el email y el cargo se validan igual que en el alta.
+    """
+
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -135,7 +140,10 @@ class EmpleadoActualizar(EmpleadoCrear):
         }
     )
 
-    activo: StrictBool
+    # `StrictBool`: solo `true` o `false`, sin convertir "true" o 1 (P-29).
+    activo: StrictBool = Field(
+        description="`true` para dejarlo activo, `false` para darlo de baja"
+    )
 
 
 class Empleado(BaseModel):
