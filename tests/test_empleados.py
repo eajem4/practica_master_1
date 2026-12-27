@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -6,20 +8,26 @@ from app.main import app
 from tests.utilidades import (
     ALTA_EVA,
     ANA,
+    CUERPO_ILEGIBLE,
+    EMAIL_LARGO,
     EMAIL_REPETIDO,
     FICHERO_CORTADO,
     LUIS,
     MARTA,
     NO_CODIFICABLE,
+    alta_con_literal,
     comprobar_422,
     comprobar_422_de_un_campo,
+    comprobar_422_del_cuerpo,
     comprobar_422_reducido,
+    comprobar_422_reducido_del_cuerpo,
     comprobar_fichero_danado,
     comprobar_no_encontrado,
     comprobar_no_guarda_nada,
     dar_de_alta,
     datos_alta,
     enviar_alta_con_escapes,
+    enviar_cuerpo,
     escribir_empleados,
     escribir_texto,
     guardado_que_falla,
@@ -177,6 +185,16 @@ def test_ca52_422_sin_texto_no_codificable_conserva_input(cliente):
     assert error["input"] == "ana-empresa"
 
 
+def test_ca61_email_no_valido_en_minusculas_da_422_y_no_guarda(cliente_con_500):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = cliente_con_500.post("/empleados", json=datos_alta(ANA, email=EMAIL_LARGO))
+
+    error = comprobar_422_de_un_campo(respuesta, "email")
+    assert error["input"] == EMAIL_LARGO
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
 # --- alta: texto no codificable ---
 
 
@@ -238,6 +256,106 @@ def test_ca51_texto_no_codificable_en_el_nombre_del_email_da_422(cliente_con_500
     respuesta = enviar_alta_con_escapes(cliente_con_500, ALTA_EVA | {"email": email})
 
     comprobar_422_de_un_campo(respuesta, "email")
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+# --- alta: números no finitos ---
+
+
+@pytest.mark.parametrize(
+    ("campo", "literal"),
+    [
+        pytest.param("nombre", "NaN", id="ca53-nombre-nan"),
+        pytest.param("nombre", "Infinity", id="ca53-nombre-infinity"),
+        pytest.param("nombre", "-Infinity", id="ca53-nombre-menos-infinity"),
+        pytest.param("nombre", "1e999", id="ca53-nombre-que-desborda"),
+        pytest.param("nombre", "[NaN]", id="ca53-nombre-lista-con-nan"),
+        pytest.param("email", "NaN", id="ca54-email-nan"),
+        pytest.param("cargo", "NaN", id="ca54-cargo-nan"),
+    ],
+)
+def test_ca53_54_numero_no_finito_da_422_reducido_y_no_guarda(
+    cliente_con_500, campo, literal
+):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = enviar_cuerpo(cliente_con_500, alta_con_literal(ALTA_EVA, campo, literal))
+
+    comprobar_422_reducido(respuesta, campo)
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+@pytest.mark.parametrize("cuerpo", ["NaN", "[NaN]"])
+def test_ca55_numero_no_finito_como_cuerpo_da_422_reducido_y_no_guarda(
+    cliente_con_500, cuerpo
+):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = enviar_cuerpo(cliente_con_500, cuerpo)
+
+    comprobar_422_reducido_del_cuerpo(respuesta)
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+def test_ca56_422_reducido_si_el_numero_no_finito_esta_en_un_campo_ignorado(
+    cliente_con_500,
+):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+    cuerpo = alta_con_literal(sin_campo(ALTA_EVA, "nombre"), "puntos", "NaN")
+
+    respuesta = enviar_cuerpo(cliente_con_500, cuerpo)
+
+    comprobar_422_reducido(respuesta, "nombre")
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+def test_ca57_numero_no_finito_en_campo_ignorado_no_impide_el_alta(cliente_con_500):
+    cuerpo = alta_con_literal(datos_alta(ANA), "puntos", "NaN")
+
+    respuesta = enviar_cuerpo(cliente_con_500, cuerpo)
+
+    assert respuesta.status_code == 201
+    assert respuesta.json() == ANA
+
+
+# --- alta: cuerpos que no son UTF-8 o sin Content-Type JSON ---
+
+
+@pytest.mark.parametrize(
+    ("cuerpo", "tipo"),
+    [
+        pytest.param(b"\xff\xfe", None, id="bytes-sin-content-type"),
+        pytest.param(b'{"nombre":"\xff"}', None, id="objeto-sin-content-type"),
+        pytest.param(b"\xff", "text/plain", id="byte-con-text-plain"),
+    ],
+)
+def test_ca58_cuerpo_que_no_es_utf8_sin_content_type_json_da_422_reducido(
+    cliente_con_500, cuerpo, tipo
+):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = enviar_cuerpo(cliente_con_500, cuerpo, tipo)
+
+    comprobar_422_reducido_del_cuerpo(respuesta)
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+def test_ca59_cuerpo_que_no_es_utf8_con_content_type_json_da_400(cliente_con_500):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = enviar_cuerpo(cliente_con_500, b'{"nombre":"\xff"}')
+
+    assert respuesta.status_code == 400
+    assert respuesta.json() == CUERPO_ILEGIBLE
+    comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+def test_ca60_alta_sin_content_type_da_422_con_input_y_no_guarda(cliente_con_500):
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    respuesta = enviar_cuerpo(cliente_con_500, json.dumps(datos_alta(ANA)), tipo=None)
+
+    assert "input" in comprobar_422_del_cuerpo(respuesta)
     comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
 
 

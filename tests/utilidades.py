@@ -33,10 +33,14 @@ ALTA_EVA = {"nombre": "Eva Gil", "email": "eva@empresa.com", "cargo": "manager"}
 # Sustituto suelto: no se puede codificar en UTF-8 (glosario de la spec).
 NO_CODIFICABLE = "\ud800"
 
+# "El email largo" de CA-61: 236 bytes en UTF-8 y, en minúsculas, 256 (el máximo es 254).
+EMAIL_LARGO = "\u0130" * 20 + "@" + ("a" * 63 + ".") * 3 + "com"
+
 FICHERO_CORTADO = '{"empleados": [{"id": 1, "nombre": "Ana'
 
 NO_ENCONTRADO = {"detail": "Empleado no encontrado"}
 EMAIL_REPETIDO = {"detail": "Ya existe un empleado con ese email"}
+CUERPO_ILEGIBLE = {"detail": "There was an error parsing the body"}
 
 
 # --- datos de entrada ---
@@ -62,6 +66,20 @@ def enviar_alta_con_escapes(cliente, datos):
         content=json.dumps(datos, ensure_ascii=True),
         headers={"content-type": "application/json"},
     )
+
+
+def alta_con_literal(datos, campo, literal):
+    """JSON del alta con ese campo escrito tal cual, sin comillas (`NaN`, `1e999`)."""
+    otros = json.dumps(sin_campo(datos, campo))
+    return otros.removesuffix("}") + f', "{campo}": {literal}}}'
+
+
+def enviar_cuerpo(cliente, cuerpo, tipo="application/json"):
+    """Envía ese cuerpo, texto o bytes, sin tocarlo; con `tipo=None`, sin `Content-Type`."""
+    cabeceras = {} if tipo is None else {"content-type": tipo}
+    respuesta = cliente.post("/empleados", content=cuerpo, headers=cabeceras)
+    assert respuesta.request.headers.get("content-type") == tipo
+    return respuesta
 
 
 # --- fichero de datos ---
@@ -127,8 +145,23 @@ def comprobar_422_de_un_campo(respuesta, campo):
 
 
 def comprobar_422_reducido(respuesta, campo):
-    """P-10: el único error tiene solo `loc`, `msg` y `type`, sin el dato recibido."""
+    """P-15: el único error tiene solo `loc`, `msg` y `type`, sin el dato recibido."""
     error = comprobar_422_de_un_campo(respuesta, campo)
+    assert error.keys() == {"loc", "msg", "type"}
+
+
+def comprobar_422_del_cuerpo(respuesta):
+    """Comprueba un 422 con un único error, el del cuerpo entero, y lo devuelve."""
+    comprobar_422(respuesta)
+    detalle = respuesta.json()["detail"]
+    assert len(detalle) == 1
+    assert detalle[0]["loc"] == ["body"]
+    return detalle[0]
+
+
+def comprobar_422_reducido_del_cuerpo(respuesta):
+    """P-15: como `comprobar_422_reducido`, si el error es del cuerpo entero."""
+    error = comprobar_422_del_cuerpo(respuesta)
     assert error.keys() == {"loc", "msg", "type"}
 
 
