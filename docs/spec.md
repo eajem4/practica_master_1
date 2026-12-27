@@ -1,7 +1,7 @@
 # SPEC — Directorio de empleados
 
-**Versión:** 3.0
-**Estado:** Borrador (sprint 03)
+**Versión:** 3.1
+**Estado:** Aprobada (2026-12-27)
 **Última actualización:** 2026-12-27
 
 ## 1. Objetivo
@@ -288,7 +288,8 @@ Datos de ejemplo que usan los criterios:
 - "Actualizo a Ana" (o a Marta) es un `PUT /empleados/{id}` con su `id` en la ruta y su `nombre`, `email`,
   `cargo` y `activo` en el cuerpo, cambiando solo lo que se indica.
 - "Ana queda como estaba" significa que `GET /empleados/1` devuelve 200 con exactamente el empleado de antes
-  de la petición y que el contenido del fichero de datos es idéntico al de antes.
+  de la petición y que el contenido del fichero de datos es idéntico al de antes. Vale igual para Marta, con
+  `GET /empleados/3`.
 - Si no se dice otra cosa, el directorio empieza vacío.
 - `\ud800` es el escape JSON de seis caracteres, escrito así en el cuerpo de la petición. En CA-51, `\"`
   es el escape JSON de las comillas.
@@ -396,18 +397,19 @@ indique otra cosa.
 | CA-81 | `PUT /empleados/{id}` · RN-18 · P-01 · HU-06-C2 | — | actualizo a Ana con `email="ana-empresa"` o con `cargo="director"` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "<campo>"]` y Ana queda como estaba |
 | CA-82 | `PUT /empleados/{id}` · RN-04, RN-18 · P-01 · HU-06-C7 | — | actualizo a Ana con `nombre=""` o con `nombre="   "` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "nombre"]` y Ana queda como estaba |
 | CA-83 | `PUT /empleados/{id}` · RN-18 · P-01 · HU-06-C8 | — | actualizo a Ana sin `nombre`, sin `email`, sin `cargo` o sin `activo` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "<campo>"]` y Ana queda como estaba |
-| CA-84 | `PUT /empleados/{id}` · RN-18 · P-01, P-29 · HU-06-C8, HU-06-C9 | — | actualizo a Ana con `activo` `"false"`, `0` o `null` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "activo"]` y Ana queda como estaba |
+| CA-84 | `PUT /empleados/{id}` · RN-18 · P-01, P-29 · HU-06-C8, HU-06-C9, HU-06-C13 | — | actualizo a Ana con `activo` `"false"`, `0` o `null`, o a Marta con `activo` `"true"` o `1` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "activo"]` y el empleado queda como estaba |
 | CA-85 | `PUT /empleados/{id}` · RN-18 · P-01 · HU-06-C3 | la API ha arrancado solo con Ana guardada | envío `PUT /empleados/2` con los datos de Eva y `activo=true`, y después pido `GET /empleados` | recibo 404 con `{"detail": "Empleado no encontrado"}`, el listado es exactamente `[<Ana>]` y el contenido del fichero es idéntico al de antes |
-| CA-86 | `PUT /empleados/{id}` · P-01, P-28 · HU-06-C3 | — | envío `PUT /empleados/4` con los datos de Eva, `activo=true` y `email="ana@empresa.com"` | recibo 404 con `{"detail": "Empleado no encontrado"}` |
-| CA-87 | `PUT /empleados/{id}` · P-01, P-28 · HU-06-C3, HU-06-C8 | — | envío `PUT /empleados/4` con los datos de Eva, sin `activo` | recibo 422 |
+| CA-86 | `PUT /empleados/{id}` · P-01, P-28 · HU-06-C3, HU-06-C12 | — | envío `PUT /empleados/4` con los datos de Eva, `activo=true` y `email="ana@empresa.com"` | recibo 404 con `{"detail": "Empleado no encontrado"}` |
+| CA-87 | `PUT /empleados/{id}` · P-01, P-28 · HU-06-C3, HU-06-C8, HU-06-C12 | — | envío `PUT /empleados/4` con los datos de Eva, sin `activo` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["body", "activo"]` |
 | CA-88 | `PUT /empleados/{id}` · RN-02, RN-18 · P-01 · HU-06-C5 | — | actualizo a Ana con `email="LUIS@empresa.com"` o con `email="MARTA@empresa.com"` (un caso por email) | recibo 409 con `{"detail": "Ya existe un empleado con ese email"}` y Ana queda como estaba |
 | CA-89 | `PUT /empleados/{id}` · RN-02 · P-02 · HU-06-C6 | — | actualizo a Ana con `email="ANA@empresa.com"` y `cargo="manager"` | recibo 200 y el cuerpo es exactamente el de Ana con `cargo="manager"`, con `email="ana@empresa.com"` |
 | CA-90 | `PUT /empleados/{id}` · RN-02, RN-04 · P-02, P-03 · HU-06-C1 | — | actualizo a Ana con `nombre=" Ana Ruiz "` y `email="Ana.Ruiz@EMPRESA.com"` | recibo 200 y el cuerpo es exactamente el de Ana con `nombre="Ana Ruiz"` y `email="ana.ruiz@empresa.com"` |
-| CA-91 | `PUT /empleados/{id}` · RN-18 · HU-06-C9 | — | actualizo a Marta con `activo=true` o a Ana con `activo=false` (un caso por empleado) | recibo 200 y el cuerpo es exactamente el del empleado con el `activo` enviado |
+| CA-91 | `PUT /empleados/{id}` · RN-18 · HU-06-C9 | — | actualizo a Marta con `activo=true` o a Ana con `activo=false` (un caso por empleado), y después pido `GET /empleados/{id}` con su id | recibo 200 las dos veces y los dos cuerpos son exactamente el del empleado con el `activo` enviado |
 | CA-92 | `PUT /empleados/{id}` · RN-05, RN-18 · HU-06-C10 | — | actualizo a Ana con `cargo="manager"` y un campo `id=7` en el cuerpo, y después pido `GET /empleados/7` | recibo 200 con exactamente el cuerpo de Ana con `cargo="manager"` e `id=1`, y después 404 |
 | CA-93 | `PUT /empleados/{id}` · RN-05 · P-04 · HU-06-C11 | — | actualizo a Ana con `cargo="manager"` y un campo desconocido `apodo="Anita"`, y después pido `GET /empleados/1` | recibo 200 las dos veces, los dos cuerpos son exactamente el de Ana con `cargo="manager"` y el fichero de datos no contiene `apodo` |
 | CA-94 | `PUT /empleados/{id}` · RN-12, RN-18 · P-15 · HU-06-C4 | — | actualizo a Ana con `nombre="Ana \ud800"` | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "nombre"]` y Ana queda como estaba |
 | CA-95 | `PUT /empleados/{id}` · RN-08, RN-13 · P-11 · HU-06-C4 | — | actualizo a Ana con `cargo="manager"` y el guardado falla | recibo 500 y Ana queda como estaba |
+| CA-104 | `PUT /empleados/{id}` · RN-02, RN-18 · P-01, P-30 · HU-06-C14 | la API ha arrancado con Ana y Luis guardados, en ese orden, y Luis con `email="ana@empresa.com"` | actualizo a Ana con `cargo="manager"` | recibo 409 con `{"detail": "Ya existe un empleado con ese email"}` y Ana queda como estaba |
 
 ### Baja de un empleado
 
@@ -469,7 +471,7 @@ indique otra cosa.
 ## 9. Preguntas abiertas
 
 Las marcadas las decidió el humano el 2026-12-27: la suposición queda aprobada como está escrita, salvo
-en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22 y P-26, que llevan su decisión. Quedan pendientes P-27 a P-30.
+en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22 y P-26, que llevan su decisión. No queda ninguna pendiente.
 
 Lo que P-01, P-02, P-03, P-09 y P-14 a P-20 dicen del alta vale también para la actualización, y lo que P-05,
 P-12 y P-21 dicen del `id` de la consulta, también para el de la actualización y el de la baja (sprint 3).
@@ -587,22 +589,22 @@ P-12 y P-21 dicen del `id` de la consulta, también para el de la actualización
   También es desconocido un nombre mal escrito o con mayúsculas, como `carg` o `Cargo`. Solo afecta a
   `GET /empleados`: P-04 no cambia, así que los campos desconocidos del alta se siguen ignorando, y la
   consulta por id sigue igual. Depende de ella CA-75.
-- [ ] **P-27 (respuesta de la actualización y de la baja):** ¿qué devuelven si van bien? Los criterios no lo
+- [x] **P-27 (respuesta de la actualización y de la baja):** ¿qué devuelven si van bien? Los criterios no lo
   dicen. Suposición: 200 con el empleado completo, tal como queda guardado, como el alta y la consulta. La
   alternativa para la baja es 204 sin contenido, que obliga a consultar al empleado para ver cómo ha quedado.
-  Dependen de ella CA-78, CA-96 y CA-101.
-- [ ] **P-28 (varios errores a la vez al actualizar):** ¿cuál se responde? Suposición: el primero de este
+  Dependen de ella CA-78, CA-89 a CA-93, CA-96 y CA-101.
+- [x] **P-28 (varios errores a la vez al actualizar):** ¿cuál se responde? Suposición: el primero de este
   orden: 400, 422, 404 y 409. Es decir, primero se validan los datos, después se busca al empleado y por
   último se comprueba el email. Dependen de ella CA-86 y CA-87.
-- [ ] **P-29 (valores de `activo` en el cuerpo de la actualización):** ¿se admiten, además de `true` y
+- [x] **P-29 (valores de `activo` en el cuerpo de la actualización):** ¿se admiten, además de `true` y
   `false`, las formas que Pydantic convierte por defecto, como `"true"`, `1` o `"yes"`? Suposición: no, solo
   los booleanos JSON `true` y `false`; cualquier otro valor da 422. Es lo que ya se exige al cargar el
   fichero, y tampoco se convierten los demás campos: un `nombre` `123` se rechaza. En la consulta sí se
   admiten (P-25), porque ahí todo valor llega como texto. Depende de ella CA-84.
-- [ ] **P-30 (emails ya repetidos en el fichero):** el fichero puede traer dos empleados con el mismo email
+- [x] **P-30 (emails ya repetidos en el fichero):** el fichero puede traer dos empleados con el mismo email
   (P-07). Si se actualiza uno sin cambiar su email, ¿se rechaza? HU-06-C5 lleva a rechazarlo y HU-06-C6, a
   aceptarlo. Suposición: se rechaza con 409, porque otro empleado tiene ese email; hay que enviar uno distinto.
-  La baja no se ve afectada. Solo ocurre si el fichero se editó a mano. Sin CA propio.
+  La baja no se ve afectada. Solo ocurre si el fichero se editó a mano. Depende de ella CA-104.
 
 ## 10. Historial de cambios
 
@@ -620,3 +622,4 @@ P-12 y P-21 dicen del `id` de la consulta, también para el de la actualización
 | 2.0 | 2026-12-27 | Sprint 02: listado de empleados (HU-04) y filtros por cargo y por activo (HU-05), con el endpoint de la sección 5.3. Se crean RN-16 y RN-17 y se abren P-23 a P-26 | Nuevos: CA-62…CA-65 (HU-04), CA-66…CA-74 (HU-05). Modificados: ninguno. Eliminados: ninguno |
 | 2.1 | 2026-12-27 | Sprint 02 (HU-05): correcciones de la revisión del plan. El humano aprueba P-23, P-24 y P-25 y decide P-26: un parámetro desconocido en `GET /empleados` se rechaza con 422, en lugar de ignorarse. Cambian con ella RN-17 y la sección 5.3. El humano aprueba la spec | Nuevos: CA-75 (HU-05). Modificados respecto a la 2.0: CA-66 y CA-73 (HU-05), con el cuerpo exacto, y CA-72 (HU-05), solo la referencia a P-25, que se quita; los tres siguen siendo Nuevos en el sprint. Eliminados: ninguno |
 | 3.0 | 2026-12-27 | Sprint 03: actualización (HU-06) y baja (HU-07) de un empleado, con los endpoints de las secciones 5.4 y 5.5. Se crean RN-18 y RN-19, se amplían a ellas RN-02, RN-04, RN-05, RN-08, RN-13, RN-15 y P-04, y RN-17 recoge P-24. Se abren P-27 a P-30. Además, los tres pendientes de HU-05: la referencia de CA-75 y los CA de P-24 y P-25, que la API ya cumple | Nuevos: CA-76 y CA-77 (HU-05), CA-78…CA-95 (HU-06), CA-96…CA-103 (HU-07). Modificados: CA-75 (HU-05), solo la referencia, que pasa a HU-05-C8. Eliminados: ninguno |
+| 3.1 | 2026-12-27 | Sprint 03 (HU-06): correcciones de la revisión del plan. El humano aprueba P-27 a P-30 como están escritas, recogidas las tres últimas en HU-06-C12, HU-06-C13 y HU-06-C14. P-27 y P-30 citan todos los CA que dependen de ellas, y la sección 7 precisa "queda como estaba" para Marta. El humano aprueba la spec | Nuevos: CA-104 (HU-06). Modificados respecto a la 3.0: CA-84 (HU-06), con los casos de Marta y la referencia a HU-06-C13; CA-86 (HU-06), solo la referencia a HU-06-C12; CA-87 (HU-06), con el `loc` del error y la referencia a HU-06-C12, y CA-91 (HU-06), con la consulta posterior; los cuatro siguen siendo Nuevos en el sprint. Eliminados: ninguno |

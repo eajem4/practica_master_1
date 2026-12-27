@@ -73,7 +73,7 @@ ampliarlas:
 - **Qué:** rechazar con 409 el email que ya tiene otro empleado, activo o de baja, sin contar el propio y
   después de comprobar que el empleado existe.
 - **Ficheros:** modifica `app/storage.py` y `app/routers/empleados.py`
-- **Criterios:** CA-86, CA-88, CA-89
+- **Criterios:** CA-86, CA-88, CA-89, CA-104
 - **Hecho cuando:** pasan los tests de esos CA y los de S3-T01.
 
 ### S3-T03 — Dar de baja a un empleado
@@ -104,10 +104,10 @@ ampliarlas:
 | CA-81 | Nuevo | HU-06-C2 | S3-T01 |
 | CA-82 | Nuevo | HU-06-C7 | S3-T01 |
 | CA-83 | Nuevo | HU-06-C8 | S3-T01 |
-| CA-84 | Nuevo | HU-06-C8, HU-06-C9 | S3-T01 |
+| CA-84 | Nuevo | HU-06-C8, HU-06-C9, HU-06-C13 | S3-T01 |
 | CA-85 | Nuevo | HU-06-C3 | S3-T01 |
-| CA-86 | Nuevo | HU-06-C3 | S3-T02 |
-| CA-87 | Nuevo | HU-06-C3, HU-06-C8 | S3-T01 |
+| CA-86 | Nuevo | HU-06-C3, HU-06-C12 | S3-T02 |
+| CA-87 | Nuevo | HU-06-C3, HU-06-C8, HU-06-C12 | S3-T01 |
 | CA-88 | Nuevo | HU-06-C5 | S3-T02 |
 | CA-89 | Nuevo | HU-06-C6 | S3-T02 |
 | CA-90 | Nuevo | HU-06-C1 | S3-T01 |
@@ -124,6 +124,7 @@ ampliarlas:
 | CA-101 | Nuevo | HU-07-C4 | S3-T03 |
 | CA-102 | Nuevo | HU-07-C3 | S3-T03 |
 | CA-103 | Nuevo | HU-07-C2 | S3-T03 |
+| CA-104 | Nuevo | HU-06-C14 | S3-T02 |
 
 ## Cierre
 
