@@ -9,8 +9,8 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-01 | Dar de alta a un empleado | Alta | M | Terminada (sprint 01) |
 | HU-02 | Consultar un empleado | Alta | S | Terminada (sprint 01) |
 | HU-03 | Recuperar los datos al arrancar | Alta | S | Terminada (sprint 01) |
-| HU-04 | Listar los empleados | Alta | S | Pendiente |
-| HU-05 | Filtrar el listado de empleados | Alta | S | Pendiente |
+| HU-04 | Listar los empleados | Alta | S | En sprint 02 |
+| HU-05 | Filtrar el listado de empleados | Alta | S | En sprint 02 |
 | HU-06 | Actualizar un empleado | Alta | S | Pendiente |
 | HU-07 | Dar de baja a un empleado | Alta | S | Pendiente |
 | HU-08 | Registrar un contrato de un empleado | Alta | M | Pendiente |
@@ -140,6 +140,8 @@ Como responsable de personal, quiero ver el listado de empleados para conocer la
   nombre, email, cargo y activo.
 - **HU-04-C2:** si no hay empleados, recibo un listado vacío, no un error.
 - **HU-04-C3:** si hay dos empleados activos y uno de baja, el listado sin filtros muestra a los tres.
+- **HU-04-C4:** el listado sin filtros sale ordenado por id, de menor a mayor: si los empleados están
+  guardados en el orden 3, 1, 2, el listado los muestra en el orden 1, 2, 3.
 
 No hay caso de rechazo: el listado sin filtros no recibe ningún dato que pueda ser incorrecto.
 
@@ -161,6 +163,11 @@ quien busco.
 - **HU-05-C4:** si filtro por un cargo no permitido (por ejemplo, "director"), la consulta se rechaza.
 - **HU-05-C5:** puedo usar los dos filtros a la vez: con un desarrollador activo, otro de baja y un
   analista activo, si filtro por cargo "desarrollador" y por activo recibo solo al primero.
+- **HU-05-C6:** si filtro por activo con un valor no válido (por ejemplo, "quizás"), la consulta se
+  rechaza.
+- **HU-05-C7:** el listado filtrado también sale ordenado por id, de menor a mayor: si están guardados,
+  en este orden, un desarrollador con id 3, un analista con id 2 y un desarrollador con id 1, al filtrar
+  por cargo "desarrollador" recibo primero el 1 y después el 3.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
