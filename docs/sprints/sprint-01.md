@@ -94,6 +94,35 @@ guardados con un empleado inactivo.
 - **Criterios:** CA-48, CA-49, CA-50
 - **Hecho cuando:** pasan los tests de esos CA y la suite completa está en verde.
 
+### S1-T08 — Rechazo de números no finitos
+
+- **Qué:** devolver la forma reducida del 422 cuando el cuerpo estándar no se puede enviar porque lleva
+  `NaN`, `Infinity`, `-Infinity` o un número que desborda (P-15), sin cambiar los 422 que sí se envían.
+  CA-57 ya se cumple con el código actual: su test nace en verde y protege ese comportamiento.
+- **Ficheros:** modifica `app/main.py`
+- **Criterios:** CA-53, CA-54, CA-55, CA-56, CA-57
+- **Hecho cuando:** pasan los tests de esos CA y los de S1-T01 a S1-T07.
+
+### S1-T09 — Rechazo de cuerpos que no son UTF-8 sin `Content-Type` JSON
+
+- **Qué:** devolver la forma reducida del 422 también cuando el cuerpo estándar llevaría bytes que no son
+  UTF-8 o no se puede enviar por cualquier otro motivo (P-15, P-17). El 400 de FastAPI no se toca (P-16):
+  CA-59 y CA-60 ya se cumplen con el código actual y sus tests nacen en verde.
+- **Sin CA:** P-17 se comprueba revisando el código en el paso 7. La forma reducida se usa también cuando el
+  envío falla con `RecursionError`, que no es un `ValueError`. Se decide al crear la respuesta estándar,
+  incluida la conversión de los datos recibidos, y no con una comprobación previa.
+- **Ficheros:** modifica `app/main.py`
+- **Criterios:** CA-58, CA-59, CA-60
+- **Hecho cuando:** pasan los tests de esos CA y los de S1-T01 a S1-T08.
+
+### S1-T10 — Rechazo del email que deja de ser válido en minúsculas
+
+- **Qué:** rechazar con el 422 estándar el alta cuyo email, ya pasado a minúsculas, no es válido para
+  `EmailStr` (RN-02), en lugar de fallar con 500 al crear el empleado.
+- **Ficheros:** modifica `app/models.py`
+- **Criterios:** CA-61
+- **Hecho cuando:** pasa el test de ese CA y la suite completa está en verde.
+
 ### Cobertura
 
 | CA | Cambio | Historia | Tarea |
@@ -150,6 +179,15 @@ guardados con un empleado inactivo.
 | CA-50 | Nuevo | HU-03-C3 | S1-T07 |
 | CA-51 | Nuevo | HU-01-C3 | S1-T06 |
 | CA-52 | Nuevo | HU-01-C3 | S1-T06 |
+| CA-53 | Nuevo | HU-01-C5 | S1-T08 |
+| CA-54 | Nuevo | HU-01-C3, HU-01-C4 | S1-T08 |
+| CA-55 | Nuevo | HU-01-C5 | S1-T08 |
+| CA-56 | Nuevo | HU-01-C5 | S1-T08 |
+| CA-57 | Nuevo | HU-01-C1 | S1-T08 |
+| CA-58 | Nuevo | HU-01-C5 | S1-T09 |
+| CA-59 | Nuevo | HU-01-C5 | S1-T09 |
+| CA-60 | Nuevo | HU-01-C5 | S1-T09 |
+| CA-61 | Nuevo | HU-01-C3 | S1-T10 |
 
 ## Cierre
 

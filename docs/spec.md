@@ -1,6 +1,6 @@
 # SPEC — Directorio de empleados
 
-**Versión:** 1.4
+**Versión:** 1.6
 **Estado:** Aprobada (2026-12-27)
 **Última actualización:** 2026-12-27
 
@@ -40,6 +40,7 @@ También queda fuera proteger el fichero de datos ante un corte de luz (RN-13).
 | Cargo | Puesto del empleado: `desarrollador`, `analista`, `manager` o `soporte` |
 | Carácter de espaciado | Todo carácter para el que `str.isspace()` de Python es verdadero: espacio, tabulador, salto de línea, retorno de carro, espacio de no separación (U+00A0) y los demás que cumplen esa condición |
 | Texto no codificable | Texto que no se puede codificar en UTF-8 porque contiene un sustituto Unicode suelto (U+D800 a U+DFFF), por ejemplo el escape JSON `\ud800`. Una pareja válida, como `\ud83d\ude00`, forma un solo carácter y sí se puede codificar |
+| Número no finito | `NaN`, `Infinity`, `-Infinity` o un número que desborda, como `1e999`, escritos sin comillas en el JSON. No son JSON estándar, pero Python los acepta al leerlo. Entre comillas son texto normal |
 | Fichero de datos | Fichero JSON indicado por `storage.RUTA_DB` |
 | Arrancar | Inicio de la aplicación, antes de atender peticiones |
 
@@ -55,7 +56,8 @@ También queda fuera proteger el fichero de datos ante un corte de luz (RN-13).
 | `cargo` | enum (str) | Sí | — | Exactamente `desarrollador`, `analista`, `manager` o `soporte` | Puesto |
 | `activo` | bool | Sí (generado) | `true` en el alta (RN-03) | — | Si está activo o de baja |
 
-Un email es válido si lo acepta `EmailStr` de Pydantic, sin más reglas que la de RN-12. En el alta se guarda el email que
+Un email es válido si lo acepta `EmailStr` de Pydantic, sin más reglas que la de RN-12 y, solo en el alta, la
+de seguir siendo válido en minúsculas (RN-02). En el alta se guarda el email que
 devuelve `EmailStr`, pasado entero a minúsculas (RN-02, P-09). Al cargar el fichero, `EmailStr` solo decide
 si el email es válido: se conserva el texto del fichero, no el que devuelve `EmailStr` (RN-09).
 
@@ -77,14 +79,16 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
 
   | Código | Cuándo | Cuerpo |
   |--------|--------|--------|
-  | 422 | Falta un campo obligatorio o su valor no cumple la sección 4 | Formato estándar de FastAPI; si llevara texto no codificable, la forma reducida de abajo |
+  | 400 | El cuerpo llega con un `Content-Type` JSON, pero FastAPI no puede decodificarlo, por ejemplo `{"nombre":"\xff"}`, donde `\xff` es un solo byte (RN-14, P-16), o no puede leerlo porque tiene demasiados niveles (P-17) | `{"detail": "There was an error parsing the body"}`, el que da FastAPI |
+  | 422 | Falta un campo obligatorio, su valor no cumple la sección 4 o el cuerpo no es un objeto JSON enviado con un `Content-Type` JSON (RN-14) | Formato estándar de FastAPI; si ese cuerpo no se puede enviar, la forma reducida de abajo |
   | 409 | Ya hay un empleado con ese email (RN-02) | `{"detail": "Ya existe un empleado con ese email"}` |
   | 500 | No se puede escribir el fichero de datos (RN-13) | El que da FastAPI por defecto, sin mensaje propio (P-11) |
 
-- **Forma reducida del 422** (P-10): el formato estándar incluye los datos recibidos (`input`), y una
-  respuesta con texto no codificable no se puede enviar. Si el cuerpo estándar llevara ese texto, cada
-  elemento de `detail` tiene exactamente `loc`, `msg` y `type`, sin `input` ni ningún otro campo, y
-  ninguno de los tres contiene texto no codificable. En los demás casos, el 422 no cambia.
+- **Forma reducida del 422** (P-15): el formato estándar incluye los datos recibidos (`input`), y hay
+  datos que no se pueden enviar en una respuesta JSON en UTF-8: texto no codificable, números no finitos
+  y bytes que no son UTF-8. Si el cuerpo estándar no se puede enviar, por estos datos o por cualquier otro
+  motivo, cada elemento de `detail` tiene exactamente `loc`, `msg` y `type`, sin `input` ni ningún otro
+  campo, y ninguno de los tres contiene esos datos. En los demás casos, el 422 no cambia.
 
 ### 5.2 `GET /empleados/{id}` — Consultar un empleado
 
@@ -103,7 +107,9 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   empleados de baja, o 1 si el directorio está vacío. Un `id` nunca se reutiliza.
 - **RN-02 (email único):** no puede haber dos empleados con el mismo email, sin distinguir mayúsculas
   y minúsculas, aunque uno esté de baja. En el alta, el email se pasa entero a minúsculas, y así se
-  guarda y se devuelve (P-02). De los emails cargados del fichero se compara el texto tal cual está
+  guarda y se devuelve (P-02). Si al pasarlo a minúsculas deja de ser válido, el alta se rechaza con 422 y
+  no guarda nada (RN-06): algunas letras, como `İ` (U+0130), ocupan más bytes en minúscula, y el email
+  puede superar así los 254 bytes en UTF-8 que admite `EmailStr`. De los emails cargados del fichero se compara el texto tal cual está
   guardado, sin distinguir mayúsculas y minúsculas (P-14).
 - **RN-03 (activo en el alta):** todo empleado queda con `activo=true` al darlo de alta.
 - **RN-04 (nombre):** en el alta se quitan todos los caracteres de espaciado del principio y del final
@@ -131,7 +137,7 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   dos empleados con el mismo `id`, la API no arranca, avisa con un error que indica la ruta del
   fichero y no lo modifica (P-07).
 - **RN-12 (texto no codificable):** si el `nombre`, el `email` o el `cargo` de un alta contienen texto no
-  codificable, el alta se rechaza con 422 (P-10) y no guarda nada (RN-06). Se comprueba el texto tal como
+  codificable, el alta se rechaza con 422 (P-15) y no guarda nada (RN-06). Se comprueba el texto tal como
   se recibe, antes de cualquier transformación: `"\"Eva \ud800\" <eva@empresa.com>"`, con el nombre entre
   comillas, también se rechaza como `email`, aunque `EmailStr` lo acepte y descarte el nombre (P-09). En
   los datos que se ignoran (RN-05), ese texto también se ignora y no provoca por sí solo el rechazo.
@@ -143,6 +149,14 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   y su `id` sigue libre para la siguiente alta. Si el guardado usa un fichero temporal, DEBE borrarlo
   cuando falla con un error; solo puede quedar si el proceso se interrumpe, y uno abandonado no impide
   los guardados siguientes.
+- **RN-14 (números no finitos y cuerpos que no son JSON):** si el `nombre`, el `email` o el `cargo` de un
+  alta son un número no finito o una lista u objeto que lo contiene, o si el cuerpo entero es un número no
+  finito o una lista que lo contiene, el alta se rechaza con 422 (P-15). En los datos que se ignoran
+  (RN-05), ese número también se ignora y no provoca por sí solo el rechazo. Un alta sin `Content-Type`
+  JSON se rechaza con 422, sean o no UTF-8 sus bytes (P-15). Con `Content-Type` JSON se deja lo que hace
+  FastAPI (P-16): si no puede decodificar el cuerpo, 400; si lo decodifica pero no es JSON, 422; si lo
+  decodifica y es JSON, aunque esté en UTF-16 o UTF-32, se valida como cualquier otra alta. En todos los
+  casos de rechazo no se guarda nada (RN-06).
 
 ## 7. Criterios de aceptación
 
@@ -160,6 +174,12 @@ Datos de ejemplo que usan los criterios:
 - Si no se dice otra cosa, el directorio empieza vacío.
 - `\ud800` es el escape JSON de seis caracteres, escrito así en el cuerpo de la petición. En CA-51, `\"`
   es el escape JSON de las comillas.
+- `NaN`, `Infinity`, `-Infinity` y `1e999` se escriben en el cuerpo sin comillas. En CA-58 y CA-59, `\xff`
+  y `\xfe` son un solo byte cada uno, con ese valor hexadecimal, y el resto del cuerpo es ASCII.
+- Si no se dice otra cosa, el cuerpo se envía con `Content-Type: application/json`.
+- "El email largo" de CA-61 tiene, en este orden: 20 letras `İ` (U+0130), `@`, tres grupos de 63 letras `a`
+  seguidos cada uno de un punto, y `com`. En Python: `"\u0130" * 20 + "@" + ("a" * 63 + ".") * 3 + "com"`.
+  Ocupa 236 bytes en UTF-8 y, en minúsculas, 256; el máximo es 254.
 - "El guardado falla" significa que, mientras dura la petición, el sistema solo deja escribir los primeros
   50 bytes de cualquier fichero y después da un error de escritura, como con el disco lleno. Al terminar
   la petición se puede volver a escribir. El código de la respuesta, 500 (P-11), solo se comprueba en
@@ -195,12 +215,21 @@ Datos de ejemplo que usan los criterios:
 | CA-42 | `POST /empleados` · RN-06, RN-12 · P-01 · HU-01-C6 | he dado de alta a Ana | envío el alta de Eva con `nombre="Eva \ud800"` | recibo 422 y no se guarda nada |
 | CA-43 | `POST /empleados` · RN-06, RN-12 · P-01 · HU-01-C3 | he dado de alta a Ana | envío el alta de Eva con `email="eva\ud800@empresa.com"` | recibo 422 y no se guarda nada |
 | CA-44 | `POST /empleados` · RN-06, RN-12 · P-01 · HU-01-C4 | he dado de alta a Ana | envío el alta de Eva con `cargo="manager\ud800"` | recibo 422 y no se guarda nada |
-| CA-45 | `POST /empleados` · RN-12 · P-10 · HU-01-C3, HU-01-C4, HU-01-C6 | el directorio está vacío | envío el alta de Eva con el `nombre` de CA-42, el `email` de CA-43 o el `cargo` de CA-44 (un caso por campo) | recibo 422 y `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, y `loc` es `["body", "<campo>"]` |
-| CA-46 | `POST /empleados` · RN-06, RN-12 · P-10 · HU-01-C5 | el directorio está vacío | envío el alta de Eva sin `cargo` y con un campo desconocido `apodo="\ud800"` | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "cargo"]` y no se guarda nada |
+| CA-45 | `POST /empleados` · RN-12 · P-15 · HU-01-C3, HU-01-C4, HU-01-C6 | el directorio está vacío | envío el alta de Eva con el `nombre` de CA-42, el `email` de CA-43 o el `cargo` de CA-44 (un caso por campo) | recibo 422 y `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, y `loc` es `["body", "<campo>"]` |
+| CA-46 | `POST /empleados` · RN-06, RN-12 · P-15 · HU-01-C5 | el directorio está vacío | envío el alta de Eva sin `cargo` y con un campo desconocido `apodo="\ud800"` | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "cargo"]` y no se guarda nada |
 | CA-47 | `POST /empleados` · RN-05, RN-12 · P-04 · HU-01-C1 | el directorio está vacío | envío el alta de Ana con un campo desconocido `apodo="\ud800"` | recibo 201 y el cuerpo es exactamente el de Ana |
 | CA-49 | `POST /empleados` · RN-08, RN-13 · P-11 · HU-01-C6 | la API ha arrancado con Ana, Luis y Marta guardados | envío el alta de Eva y el guardado falla; después pido `GET /empleados/4` y repito el alta de Eva sin que falle el guardado | recibo 500, después 404 con `{"detail": "Empleado no encontrado"}` y, por último, 201 con `id=4` |
 | CA-51 | `POST /empleados` · RN-06, RN-12 · P-01 · HU-01-C3 | el directorio está vacío | envío el alta de Eva con `email="\"Eva \ud800\" <eva@empresa.com>"` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "email"]` y no se guarda nada |
-| CA-52 | `POST /empleados` · P-01, P-10 · HU-01-C3 | el directorio está vacío | envío el alta de Ana con `email="ana-empresa"` | recibo 422, `detail` tiene un solo elemento e incluye `input="ana-empresa"` |
+| CA-52 | `POST /empleados` · P-01, P-15 · HU-01-C3 | el directorio está vacío | envío el alta de Ana con `email="ana-empresa"` | recibo 422, `detail` tiene un solo elemento e incluye `input="ana-empresa"` |
+| CA-53 | `POST /empleados` · RN-06, RN-14 · P-15 · HU-01-C5 | el directorio está vacío | envío el alta de Eva con `nombre` `NaN`, `Infinity`, `-Infinity`, `1e999` o `[NaN]` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "nombre"]` y no se guarda nada |
+| CA-54 | `POST /empleados` · RN-06, RN-14 · P-15 · HU-01-C3, HU-01-C4 | el directorio está vacío | envío el alta de Eva con `email` o `cargo` `NaN` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "<campo>"]` y no se guarda nada |
+| CA-55 | `POST /empleados` · RN-06, RN-14 · P-15 · HU-01-C5 | el directorio está vacío | envío `NaN` o `[NaN]` como cuerpo entero (un caso por cuerpo) | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body"]` y no se guarda nada |
+| CA-56 | `POST /empleados` · RN-06, RN-14 · P-15 · HU-01-C5 | el directorio está vacío | envío el alta de Eva sin `nombre` y con un campo desconocido `puntos` `NaN` | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "nombre"]` y no se guarda nada |
+| CA-57 | `POST /empleados` · RN-05, RN-14 · P-04 · HU-01-C1 | el directorio está vacío | envío el alta de Ana con un campo desconocido `puntos` `NaN` | recibo 201 y el cuerpo es exactamente el de Ana |
+| CA-58 | `POST /empleados` · RN-06, RN-14 · P-15 · HU-01-C5 | el directorio está vacío | envío el cuerpo `\xff\xfe` sin `Content-Type`, `{"nombre":"\xff"}` sin `Content-Type` o `\xff` con `Content-Type: text/plain` (un caso por cuerpo) | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body"]` y no se guarda nada |
+| CA-59 | `POST /empleados` · RN-06, RN-14 · P-16 · HU-01-C5 | el directorio está vacío | envío el cuerpo `{"nombre":"\xff"}` con `Content-Type: application/json` | recibo 400 con `{"detail": "There was an error parsing the body"}` y no se guarda nada |
+| CA-60 | `POST /empleados` · RN-06, RN-14 · P-15 · HU-01-C5 | el directorio está vacío | envío el alta completa de Ana sin `Content-Type` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body"]`, incluye `input` y no se guarda nada |
+| CA-61 | `POST /empleados` · RN-02, RN-06 · P-01 · HU-01-C3 | el directorio está vacío | envío el alta de Ana con el email largo | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "email"]`, su `input` es el email enviado y no se guarda nada |
 
 ### Consulta de un empleado
 
@@ -256,7 +285,7 @@ Datos de ejemplo que usan los criterios:
 ## 9. Preguntas abiertas
 
 Las marcadas las decidió el humano el 2026-12-27: la suposición queda aprobada como está escrita, salvo
-en P-02, P-03 y P-12 a P-14, que llevan su decisión. No queda ninguna sin marcar.
+en P-02, P-03, P-12 a P-14 y P-16, que llevan su decisión. No queda ninguna sin marcar.
 
 - [x] **P-01 (códigos y mensajes de error):** los criterios dicen "se rechaza" o "se me indica" sin
   fijar el código. Suposición: 422 con el formato estándar de FastAPI si los datos no son válidos; 409
@@ -287,11 +316,11 @@ en P-02, P-03 y P-12 a P-14, que llevan su decisión. No queda ninguna sin marca
   devuelve solo `ana@empresa.com`. ¿Qué se hace con ellos en el alta? Suposición: se aceptan y se guarda
   el email que devuelve `EmailStr`, en minúsculas; con él se comprueba si está repetido. Ningún CA
   depende de esta suposición.
-- [x] **P-10 (cuerpo del 422 con texto no codificable):** el 422 estándar repite en `input` el dato
+- [x] **P-10 (cuerpo del 422 con texto no codificable):** *Sustituida por P-15 (sprint 1).* El 422 estándar repite en `input` el dato
   recibido, y con texto no codificable esa respuesta no se puede enviar. ¿Qué cuerpo se devuelve?
   Suposición: la misma lista `detail`, pero con solo `loc`, `msg` y `type` en todos sus elementos. Se
   aplica únicamente cuando el cuerpo estándar llevaría ese texto, también si procede de un campo ignorado
-  y el alta se rechaza por otro motivo (CA-46). Dependen de ella CA-45, CA-46 y CA-52.
+  y el alta se rechaza por otro motivo (CA-46). Dependían de ella CA-45, CA-46 y CA-52, que ahora citan P-15.
 - [x] **P-11 (fallo al guardar):** ¿qué responde la API si no puede escribir el fichero de datos, por
   ejemplo con el disco lleno? Suposición: 500 con el cuerpo que da FastAPI por defecto, sin mensaje
   propio. Depende de ella CA-49, que solo comprueba el código.
@@ -306,6 +335,22 @@ en P-02, P-03 y P-12 a P-14, que llevan su decisión. No queda ninguna sin marca
   guardado, tal cual, sin distinguir mayúsculas y minúsculas y sin extraer el email que devolvería
   `EmailStr`. `Ana <ana@empresa.com>` en el fichero no cuenta como repetido de `ana@empresa.com`. Sin CA
   propio.
+- [x] **P-15 (cuerpo del 422 que no se puede enviar):** sustituye a P-10, que solo trataba el texto no
+  codificable. Los números no finitos y los bytes que no son UTF-8 tampoco se pueden enviar en `input`.
+  ¿Qué cuerpo se devuelve? Suposición: la forma reducida de P-10 (`detail` con solo `loc`, `msg` y `type`
+  en todos sus elementos) siempre que el cuerpo estándar no se pueda enviar, y solo entonces, también si el
+  dato procede de un campo ignorado y el alta se rechaza por otro motivo. Lo que P-10 decidía para el texto
+  no codificable no cambia. Dependen de P-15 CA-45, CA-46, CA-52 a CA-56, CA-58 y CA-60.
+- [x] **P-16 (cuerpo que no es UTF-8 con `Content-Type` JSON):** ¿se rechaza siempre y con el mismo código?
+  Decisión: no, se deja lo que hace FastAPI. Si no puede decodificar el cuerpo
+  (`{"nombre":"\xff"}`), 400 con `There was an error parsing the body`, en inglés. Si lo decodifica pero no
+  es JSON (`\xff\xfe`), el 422 estándar. Si lo decodifica y es JSON, se valida como cualquier otra alta: una
+  correcta en UTF-16 o UTF-32 se acepta con 201, y los bytes `\xed\xa0\x80` en el `nombre`, que se leen como
+  un sustituto suelto, dan 422 por RN-12. Completa P-01. Depende de ella CA-59.
+- [x] **P-17 (JSON con demasiados niveles):** un alta no válida con cientos o miles de listas u objetos
+  anidados podría dar también un 422 que no se puede enviar. ¿Entra en la regla? Suposición: sí, P-15 vale
+  para cualquier motivo; si FastAPI no llega a leer el cuerpo, se deja su 400, como en P-16. Sin CA propio,
+  porque el límite de niveles depende de la versión de Python: se comprueba revisando el código en el paso 7.
 
 ## 10. Historial de cambios
 
@@ -316,3 +361,5 @@ en P-02, P-03 y P-12 a P-14, que llevan su decisión. No queda ninguna sin marca
 | 1.2 | 2026-12-27 | Sprint 01 (HU-01, HU-02, HU-03): correcciones de la revisión del plan. RN-07 exceptúa la unicidad del email, la sección 4 define email válido y P-03 define el espaciado. El humano aprueba P-08. Se abre P-09 | Nuevos: CA-39 (HU-02), CA-40 y CA-41 (HU-03). Modificados respecto a la 1.1: CA-30 (HU-03), que sigue siendo Nuevo en el sprint. Eliminados: ninguno |
 | 1.3 | 2026-12-27 | Sprint 01 (HU-01, HU-02, HU-03): correcciones del KO-1 y de los avisos del `qa-tester`. Se crean RN-12 (texto no codificable) y RN-13 (guardado seguro), y se completan RN-02 y RN-07. El humano decide P-12, P-13 y P-14. Se abren P-10 y P-11 | Nuevos: CA-42…CA-47 y CA-49 (HU-01), CA-48 y CA-50 (HU-03). Modificados: ninguno. Eliminados: ninguno |
 | 1.4 | 2026-12-27 | Sprint 01 (HU-01, HU-03): correcciones de la segunda revisión del plan. Se corrige el ejemplo de RN-12, RN-13 distingue el fallo de la interrupción y deja fuera el corte de luz, y RN-07 y P-13 precisan el texto no codificable en el fichero. El humano aprueba P-10 y P-11 | Nuevos: CA-51 y CA-52 (HU-01). Modificados respecto a la 1.3: CA-49 (HU-01), que sigue siendo Nuevo en el sprint. Eliminados: ninguno |
+| 1.5 | 2026-12-27 | Sprint 01 (HU-01): se reabre la spec por dos errores que encontró el `desarrollador`: el alta daba 500 con números no finitos y con cuerpos que no son UTF-8 enviados sin `Content-Type` JSON. Se crea RN-14, P-15 sustituye a P-10 y se abren P-15, P-16 y P-17 | Nuevos: CA-53…CA-59 (HU-01). Modificados: ninguno. Eliminados: ninguno |
+| 1.6 | 2026-12-27 | Sprint 01 (HU-01): correcciones de la tercera revisión del plan. RN-14 y P-16 describen lo que hace FastAPI con cada cuerpo, también en UTF-16 y UTF-32; RN-14 incluye las listas con números no finitos como cuerpo entero, y RN-02 rechaza el email que deja de ser válido en minúsculas, que daba 500. El humano aprueba P-15, P-16 y P-17 | Nuevos: CA-60 y CA-61 (HU-01). Modificados respecto a la 1.5: CA-45, CA-46 y CA-52 (HU-01), solo la referencia a P-15, y CA-55 (HU-01), con el caso `[NaN]`; los cuatro siguen siendo Nuevos en el sprint. Eliminados: ninguno |
