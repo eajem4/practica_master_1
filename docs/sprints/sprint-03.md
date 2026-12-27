@@ -1,8 +1,8 @@
 # Sprint 03
 
-**Estado:** Aprobado
+**Estado:** Cerrado
 **Inicio:** 2026-12-27
-**Cierre:** —
+**Cierre:** 2026-12-27
 
 ## Objetivo
 
@@ -13,8 +13,8 @@ historial.
 
 | ID | Historia | Tamaño | Resultado |
 |----|----------|--------|-----------|
-| HU-06 | Actualizar un empleado | M | — |
-| HU-07 | Dar de baja a un empleado | S | — |
+| HU-06 | Actualizar un empleado | M | Terminada |
+| HU-07 | Dar de baja a un empleado | S | Terminada |
 
 El detalle y los criterios están en `docs/backlog.md`. Con ellas se completa el criterio 3 de la rúbrica.
 
@@ -129,9 +129,32 @@ ampliarlas:
 ## Cierre
 
 <!-- La rellena el product-owner en modo cerrar -->
-- **Historias terminadas:**
-- **Vuelven al backlog, y por qué:**
+- **Historias terminadas:** HU-06 y HU-07. Objetivo cumplido. También están resueltos los tres pendientes de
+  la spec, de HU-05.
+- **Vuelven al backlog, y por qué:** ninguna.
 - **Resultados de los informes (tests, mypy, qa-tester, criticator):**
-- **Deuda técnica:**
-- **Qué ha funcionado:**
-- **Qué cambiar en el próximo sprint:**
+  - **Tests y mypy:** 132 casos en verde (41 nuevos y 91 anteriores) y `mypy app` sin errores, según el
+    `qa-tester`.
+  - **`qa-tester` (única auditoría, spec v3.1):** OK: 30 CA OK (CA-75 a CA-104), 0 KO y 0 WARNING nuevos. Sin
+    regresión, sin cambios en los tests anteriores y con `db/empleados.json` intacto. Comprobó a mano que
+    actualizar con un email que otro empleado tiene en mayúsculas en el fichero se rechaza (409). No tiene test
+    propio en la actualización; el `criticator` ve suficiente CA-36, porque el alta comparte la comprobación.
+  - **`criticator` (`final`):** APTO, sin BLOQUEANTES ni riesgos de rúbrica. Dio dos incoherencias (I1 e I2) y
+    dos sugerencias (S1 y S2), y el humano aceptó las cuatro:
+    - **I1:** el backlog no recogía la respuesta de la actualización y de la baja (P-27). Se han añadido
+      HU-06-C15 y HU-07-C5, que ya comprueban CA-78, CA-96 y CA-101.
+    - **I2:** faltan referencias en la spec. Quedan en "Pendientes de la spec" para el sprint 04.
+    - **S1:** `README.md` avisa ahora de que no se use `--workers`. Corregido por encargo del humano.
+    - **S2:** se han quitado de "Pendientes de la spec" los tres puntos ya hechos.
+  - **Rúbrica:** completos los criterios 1 y 3. Del 5 falta la prueba del registro de contrato (HU-08). El 2 y
+    el 4 están pendientes (HU-08 a HU-10).
+- **Deuda técnica:** las referencias de I2, en "Pendientes de la spec" de `docs/backlog.md`, y los dos "Ajustes
+  pendientes" del sprint 01, sin cambios (W-2 y `disallow_untyped_defs`).
+- **Qué ha funcionado:** (propuestas; las revisa el humano)
+  - Probar en una copia temporal la spec y los tests con implementaciones correctas e incorrectas.
+  - Llevar al backlog las decisiones del humano en el momento (P-28 a P-30).
+  - Comparar las respuestas de la API antes y después del refactor.
+  - Segundo sprint seguido con una sola auditoría y sin KO.
+- **Qué cambiar en el próximo sprint:** (propuesta; el humano decide si pasa a `AGENTS.md`)
+  - Llevar las `P-xx` al backlog también cuando solo concretan una respuesta visible para el usuario, como P-27.
+    Su omisión ha dado un hallazgo en dos sprints seguidos.

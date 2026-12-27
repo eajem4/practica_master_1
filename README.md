@@ -38,7 +38,7 @@ La API queda en <http://127.0.0.1:8000>, y la documentación interactiva, en
 <http://127.0.0.1:8000/docs>.
 
 Arráncala con un solo proceso, sin `--workers`: cada proceso tendría su propia copia de los datos y
-podrían repetirse ids o perderse altas.
+podrían repetirse ids o perderse cambios.
 
 ### Dar de alta a un empleado: `POST /empleados`
 
