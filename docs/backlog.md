@@ -6,9 +6,9 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 
 | ID | Historia | Prioridad | Tamaño | Estado |
 |----|----------|-----------|--------|--------|
-| HU-01 | Dar de alta a un empleado | Alta | M | Pendiente |
-| HU-02 | Consultar un empleado | Alta | S | Pendiente |
-| HU-03 | Recuperar los datos al arrancar | Alta | S | Pendiente |
+| HU-01 | Dar de alta a un empleado | Alta | M | En sprint 01 |
+| HU-02 | Consultar un empleado | Alta | S | En sprint 01 |
+| HU-03 | Recuperar los datos al arrancar | Alta | S | En sprint 01 |
 | HU-04 | Listar los empleados | Alta | S | Pendiente |
 | HU-05 | Filtrar el listado de empleados | Alta | S | Pendiente |
 | HU-06 | Actualizar un empleado | Alta | S | Pendiente |
