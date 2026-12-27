@@ -1,8 +1,8 @@
 # Sprint 04
 
-**Estado:** Aprobado
+**Estado:** Cerrado
 **Inicio:** 2026-12-27
-**Cierre:** —
+**Cierre:** 2026-12-27
 
 ## Objetivo
 
@@ -13,9 +13,9 @@ vencidos, sin perderlos al volver a arrancar la API.
 
 | ID | Historia | Tamaño | Resultado |
 |----|----------|--------|-----------|
-| HU-08 | Registrar un contrato de un empleado | M | — |
-| HU-09 | Listar los contratos de un empleado | S | — |
-| HU-10 | Ver solo los contratos vencidos | S | — |
+| HU-08 | Registrar un contrato de un empleado | M | Terminada |
+| HU-09 | Listar los contratos de un empleado | S | Terminada |
+| HU-10 | Ver solo los contratos vencidos | S | Terminada |
 
 El detalle y los criterios están en `docs/backlog.md`. El humano aprobó el sprint el 2026-12-27 e incluyó HU-10.
 Con las tres historias se completan los criterios 2, 4 y 5 de la rúbrica, y con ellos toda la rúbrica.
@@ -223,9 +223,32 @@ deben empezar en rojo.
 ## Cierre
 
 <!-- La rellena el product-owner en modo cerrar -->
-- **Historias terminadas:**
-- **Vuelven al backlog, y por qué:**
+- **Historias terminadas:** HU-08, HU-09 y HU-10. Objetivo cumplido. También están resueltos los tres pendientes
+  de la spec. Es el último sprint: no queda ninguna historia pendiente en el backlog.
+- **Vuelven al backlog, y por qué:** ninguna.
+- **Ajustes hechos, y desfase con "Fuera del sprint":** esa sección dice que el humano no ha pedido los "Ajustes
+  pendientes". Era cierto al planificar, pero los pidió después, durante el sprint, y están hechos en el commit
+  `dd49cad`: los `Raises` de `guardar` y `crear_empleado` (W-2) y `disallow_untyped_defs` en `mypy.ini`. La sección
+  se deja como se aprobó y el cambio queda anotado aquí (hallazgo I1 del `criticator`).
 - **Resultados de los informes (tests, mypy, qa-tester, criticator):**
-- **Deuda técnica:**
-- **Qué ha funcionado:**
-- **Qué cambiar en el próximo sprint:**
+  - **Tests y mypy:** 228 tests en verde (96 nuevos y 132 anteriores) y `mypy app` sin errores, según el
+    `qa-tester`.
+  - **`qa-tester` (spec v4.2):** OK con avisos, 0 KO y sin regresiones: en OK los 63 CA nuevos (CA-105 a CA-167) y
+    los 16 modificados solo en la referencia. Dos WARNING de estilo, que se dejan como están:
+    - Variables locales sin anotación de tipo en `app/storage.py` y `app/models.py`, como en sprints anteriores. La
+      norma no aclara si las incluye.
+    - Líneas de más de 79 caracteres en los tests. El límite solo obliga a `app/`.
+  - **`criticator` (`final`):** APTO, sin BLOQUEANTES ni riesgos de rúbrica. `README.md` coincide con la spec y el
+    código. Dio dos detalles:
+    - **I1:** el desfase anotado arriba.
+    - **S1:** `mypy.ini` no figuraba en las zonas de escritura de `AGENTS.md`. El humano lo ha añadido a la fila del
+      `desarrollador` durante el cierre.
+  - **Rúbrica:** completos los cinco criterios, y cubierto todo el enunciado.
+- **Deuda técnica:** ninguna en el backlog. No se ha probado con Python 3.13 (solo con 3.14.4) ni en Windows.
+- **Qué ha funcionado:** (propuestas; las revisa el humano)
+  - Llevar al backlog P-31 a P-39 antes de la revisión del plan: destapó tres criterios sin CA.
+  - Revisar el plan antes de aprobar la spec: el `criticator` encontró una contradicción entre RN-20 y P-38.
+  - Ningún KO ni vuelta atrás en los pasos 7 y 8.
+- **Qué cambiar en el próximo sprint:** (propuesta; el humano decide si pasa a `AGENTS.md`)
+  - Si el humano pide un ajuste con un sprint abierto, anotarlo en ese momento en el fichero del sprint, y si crea
+    un fichero nuevo, darle dueño en las zonas de escritura. Habría evitado I1 y S1.

@@ -13,9 +13,9 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-05 | Filtrar el listado de empleados | Alta | S | Terminada (sprint 02) |
 | HU-06 | Actualizar un empleado | Alta | M | Terminada (sprint 03) |
 | HU-07 | Dar de baja a un empleado | Alta | S | Terminada (sprint 03) |
-| HU-08 | Registrar un contrato de un empleado | Alta | M | En sprint 04 |
-| HU-09 | Listar los contratos de un empleado | Alta | S | En sprint 04 |
-| HU-10 | Ver solo los contratos vencidos | Alta | S | En sprint 04 |
+| HU-08 | Registrar un contrato de un empleado | Alta | M | Terminada (sprint 04) |
+| HU-09 | Listar los contratos de un empleado | Alta | S | Terminada (sprint 04) |
+| HU-10 | Ver solo los contratos vencidos | Alta | S | Terminada (sprint 04) |
 
 Estados: Pendiente, En sprint NN, Terminada (sprint NN), Descartada.
 
@@ -26,48 +26,15 @@ El orden de la tabla es el orden propuesto. Todas son `Alta` porque todas las pi
 Cambios que no alteran el comportamiento de la API. No son historias: siguen la norma "Ajuste" de
 `AGENTS.md` y se hacen cuando los pida el humano.
 
-- **Documentar un error de guardado** (aviso W-2 del `qa-tester`, sprint 01): los `Raises` de `guardar`
-  y `crear_empleado`, en `app/storage.py`, no mencionan el `ValueError` del caso P-22 de la spec.
-- **Avisar de las funciones sin tipos** (sprint 01): activar `disallow_untyped_defs` en la
-  configuración de mypy, porque hoy `mypy app` no avisa de ellas. En el sprint 03 volvió a pasar: el
-  `refactorizador` encontró 9 errores que `mypy app` no mostraba y `--strict` sí.
+Ninguno. Los dos que había (W-2 y `disallow_untyped_defs`) se hicieron durante el sprint 04.
 
 ## Pendientes de la spec
 
 Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
 usuario no gana nada nuevo, ni ajustes, porque tocan la spec o los tests. Los lleva a la spec el `arquitecto`.
 
-El humano aceptó estos el 2026-12-27, al cerrar el sprint 03, para que se corrijan en el sprint 04 (hallazgo
-I2 del `criticator`). Solo cambian referencias, no los criterios ni sus tests:
-
-- **P-11** debe citar también CA-95 y CA-102, y **P-15**, también CA-94.
-- **CA-89 a CA-93** deben citar P-27.
-- **CA-78** debe citar también HU-06-C15, y **CA-96 y CA-101**, HU-07-C5.
-
-El 2026-12-27, durante el sprint 04, el humano aceptó P-31 a P-39 como están escritas en la spec v4.0. Lo que
-ninguna historia recogía se añadió como criterios nuevos. Los CA de la tabla deben citarlos:
-
-| Criterio nuevo | Origen | CA que lo cubre |
-|----------------|--------|-----------------|
-| HU-08-C21 | P-31 | CA-111, CA-112 |
-| HU-08-C22 | P-32 | CA-113 |
-| HU-08-C23 | P-32, RN-22 | **Ninguno**: ningún CA envía varios datos no válidos ni el tipo no válido sin fecha de fin |
-| HU-08-C24 | P-33 | CA-119 |
-| HU-08-C25 | P-33 | CA-118, CA-119 |
-| HU-08-C26 | P-34 | CA-117 |
-| HU-08-C27 | P-35 | CA-124, CA-125 |
-| HU-08-C28 | P-35 | CA-126 |
-| HU-08-C29 | P-35 | **Ninguno** |
-| HU-08-C30 | P-38 | CA-137, CA-138, CA-139. En parte: no comprueban que el fichero quede intacto |
-| HU-08-C31 | P-38 | CA-135, CA-146 |
-| HU-09-C6 | P-36 | CA-145 |
-| HU-10-C10 | P-36 | **Ninguno**: CA-145 solo prueba un dato desconocido, no el filtro no válido |
-| HU-10-C11 | P-37 | CA-151, CA-152 |
-| HU-10-C12 | P-39 | CA-158 (caso vacío) |
-| HU-10-C13 | P-39 | CA-159 |
-| HU-10-C14 | P-39 | CA-160 |
-
-Cada criterio necesita al menos un CA, así que faltan los de HU-08-C23, HU-08-C29 y HU-10-C10.
+Ninguno. La spec v4.2 recoge las referencias pendientes del sprint 03 y cita en sus CA todos los criterios
+añadidos durante el sprint 04.
 
 ## Cobertura del enunciado
 

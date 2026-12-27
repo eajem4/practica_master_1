@@ -135,7 +135,7 @@ Cada agente escribe **solo** en su zona. Lo que no aparece en su fila, no lo toc
 | product-owner | `docs/backlog.md`, `docs/sprints/sprint-NN.md` (salvo la sección "Tareas") |
 | arquitecto | `docs/spec.md`, sección "Tareas" de `docs/sprints/sprint-NN.md`, `requirements.txt` |
 | tester | `tests/` |
-| desarrollador | `app/`, `requirements.txt` |
+| desarrollador | `app/`, `requirements.txt`, `mypy.ini` |
 | refactorizador | `app/` |
 | qa-tester, criticator | ningún sitio |
 | solo el humano | `README.md`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `.claude/` |
