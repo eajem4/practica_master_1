@@ -9,8 +9,8 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-01 | Dar de alta a un empleado | Alta | M | Terminada (sprint 01) |
 | HU-02 | Consultar un empleado | Alta | S | Terminada (sprint 01) |
 | HU-03 | Recuperar los datos al arrancar | Alta | S | Terminada (sprint 01) |
-| HU-04 | Listar los empleados | Alta | S | En sprint 02 |
-| HU-05 | Filtrar el listado de empleados | Alta | S | En sprint 02 |
+| HU-04 | Listar los empleados | Alta | S | Terminada (sprint 02) |
+| HU-05 | Filtrar el listado de empleados | Alta | S | Terminada (sprint 02) |
 | HU-06 | Actualizar un empleado | Alta | S | Pendiente |
 | HU-07 | Dar de baja a un empleado | Alta | S | Pendiente |
 | HU-08 | Registrar un contrato de un empleado | Alta | M | Pendiente |
@@ -30,6 +30,22 @@ Cambios que no alteran el comportamiento de la API. No son historias: siguen la 
   y `crear_empleado`, en `app/storage.py`, no mencionan el `ValueError` del caso P-22 de la spec.
 - **Avisar de las funciones sin tipos** (sprint 01): activar `disallow_untyped_defs` en la
   configuración de mypy, porque hoy `mypy app` no avisa de ellas.
+
+## Pendientes de la spec
+
+Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
+usuario no gana nada nuevo, ni ajustes, porque tocan CA o tests. El humano los aceptó el 2026-12-27 para el
+sprint 03: al planificarlo se incluyen en su encargo, y el `arquitecto` los lleva a la spec.
+
+- **Referencia de CA-75** (hallazgo I1 del `criticator`, sprint 02): que cite HU-05-C8 en lugar de solo
+  HU-05. Cambia la referencia, no el criterio ni su test.
+- **CA y test para P-24** (sugerencia S1 del `criticator`, sprint 02): si un filtro se repite, vale el
+  último valor.
+- **CA y test para P-25** (sugerencia S1 del `criticator`, sprint 02): formas equivalentes de `activo`,
+  como `1` y `0`.
+
+Los dos últimos protegen un comportamiento que ya existe, pero que depende de FastAPI y Pydantic, cuyas
+versiones no se fijan. Sus tests deberían nacer en verde.
 
 ## Cobertura del enunciado
 
@@ -143,7 +159,7 @@ Como responsable de personal, quiero ver el listado de empleados para conocer la
 - **HU-04-C4:** el listado sin filtros sale ordenado por id, de menor a mayor: si los empleados están
   guardados en el orden 3, 1, 2, el listado los muestra en el orden 1, 2, 3.
 
-No hay caso de rechazo: el listado sin filtros no recibe ningún dato que pueda ser incorrecto.
+El único caso de rechazo, incluir en la consulta un dato distinto de cargo y activo, está en HU-05-C8.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
@@ -168,10 +184,14 @@ quien busco.
 - **HU-05-C7:** el listado filtrado también sale ordenado por id, de menor a mayor: si están guardados,
   en este orden, un desarrollador con id 3, un analista con id 2 y un desarrollador con id 1, al filtrar
   por cargo "desarrollador" recibo primero el 1 y después el 3.
+- **HU-05-C8:** si la consulta incluye un dato distinto de cargo y activo (por ejemplo, "puesto"), se
+  rechaza, aunque los filtros sean correctos.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
 **Dudas:** ninguna. Necesita HU-04 terminada o en el mismo sprint.
+**Nota (sprint 02):** C8 se añadió al cerrar el sprint. Recoge lo que el humano ya había decidido en P-26 y
+comprueba CA-75.
 
 ### HU-06 — Actualizar un empleado
 

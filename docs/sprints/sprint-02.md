@@ -1,8 +1,8 @@
 # Sprint 02
 
-**Estado:** Aprobado
+**Estado:** Cerrado
 **Inicio:** 2026-12-27
-**Cierre:** —
+**Cierre:** 2026-12-27
 
 ## Objetivo
 
@@ -13,8 +13,8 @@ los dos a la vez.
 
 | ID | Historia | Tamaño | Resultado |
 |----|----------|--------|-----------|
-| HU-04 | Listar los empleados | S | — |
-| HU-05 | Filtrar el listado de empleados | S | — |
+| HU-04 | Listar los empleados | S | Terminada |
+| HU-05 | Filtrar el listado de empleados | S | Terminada |
 
 El detalle y los criterios están en `docs/backlog.md`.
 
@@ -76,9 +76,28 @@ un empleado inactivo.
 ## Cierre
 
 <!-- La rellena el product-owner en modo cerrar -->
-- **Historias terminadas:**
-- **Vuelven al backlog, y por qué:**
+- **Historias terminadas:** HU-04 y HU-05. Objetivo cumplido.
+- **Vuelven al backlog, y por qué:** ninguna.
 - **Resultados de los informes (tests, mypy, qa-tester, criticator):**
-- **Deuda técnica:**
-- **Qué ha funcionado:**
-- **Qué cambiar en el próximo sprint:**
+  - **Tests y mypy:** 91 casos en verde (16 nuevos y 75 del sprint 1) y `mypy app` sin errores, según el
+    `qa-tester`.
+  - **`qa-tester` (única auditoría, spec v2.1):** OK: 14 CA OK (CA-62 a CA-75), 0 KO y 0 WARNING. Sin
+    regresión, sin cambios en los tests anteriores y con `db/empleados.json` intacto. Comprobó a mano P-24 y
+    P-25, que no tienen test.
+  - **`criticator` (`final`):** APTO, sin BLOQUEANTES ni riesgos de rúbrica. Dio una incoherencia (I1) y una
+    sugerencia (S1), y el humano aceptó las dos recomendaciones:
+    - **I1:** el backlog no recogía el rechazo de datos desconocidos en la consulta (P-26, CA-75). Se ha
+      añadido HU-05-C8 y corregido HU-04. Falta que CA-75 cite HU-05-C8.
+    - **S1:** P-24 y P-25 no tienen CA ni test. Queda anotado para el sprint 03.
+  - **Rúbrica:** cubierto el criterio 1. Del 3 faltan `PUT` (HU-06) y `DELETE` (HU-07); del 5, la prueba del
+    registro de contrato (HU-08). El 2 y el 4 están pendientes (HU-08 a HU-10).
+- **Deuda técnica:** los tres "Pendientes de la spec" de `docs/backlog.md` (referencia de CA-75, y CA y test
+  para P-24 y P-25) y los dos "Ajustes pendientes" del sprint 01, sin cambios (W-2 y
+  `disallow_untyped_defs`). Además, el humano aún tiene que aprobar el cambio de RN-07 que necesita HU-08.
+- **Qué ha funcionado:** (propuestas; las revisa el humano)
+  - Probar en una app mínima lo que la spec afirma sobre FastAPI antes de aprobarla.
+  - Decidir las dudas y aplicar las correcciones del `criticator` en un solo cambio de la spec.
+  - La norma "KO o WARNING". Ha bastado una auditoría, sin KO, frente a las tres del sprint 01.
+- **Qué cambiar en el próximo sprint:** (propuesta; el humano decide si pasa a `AGENTS.md`)
+  - Cuando el humano decida una `P-xx` con un comportamiento que ninguna historia recoge, llevarlo también al
+    backlog en ese momento, y no al cerrar.
