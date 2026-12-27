@@ -13,9 +13,9 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-05 | Filtrar el listado de empleados | Alta | S | Terminada (sprint 02) |
 | HU-06 | Actualizar un empleado | Alta | M | Terminada (sprint 03) |
 | HU-07 | Dar de baja a un empleado | Alta | S | Terminada (sprint 03) |
-| HU-08 | Registrar un contrato de un empleado | Alta | M | Pendiente |
-| HU-09 | Listar los contratos de un empleado | Alta | S | Pendiente |
-| HU-10 | Ver solo los contratos vencidos | Alta | S | Pendiente |
+| HU-08 | Registrar un contrato de un empleado | Alta | M | En sprint 04 |
+| HU-09 | Listar los contratos de un empleado | Alta | S | En sprint 04 |
+| HU-10 | Ver solo los contratos vencidos | Alta | S | En sprint 04 |
 
 Estados: Pendiente, En sprint NN, Terminada (sprint NN), Descartada.
 
@@ -78,7 +78,7 @@ Las pruebas no tienen historia propia: la definición de hecho de `AGENTS.md` la
 
 Las dudas se numeran `D-xx`. Mientras una historia tenga dudas, no está preparada. Las opciones
 recomendadas no están decididas: al resolverlas el humano, pasan a ser criterios. El 2026-12-27 el
-humano resolvió D-01 a D-19, que ya son criterios. Quedan abiertas D-20 a D-23, en HU-08, HU-09 y HU-10.
+humano resolvió D-01 a D-23, que ya son criterios. No queda ninguna abierta.
 
 ### HU-01 — Dar de alta a un empleado
 
@@ -301,6 +301,9 @@ relación laboral.
 - **HU-08-C19:** si el registro incluye un id_empleado distinto del empleado para el que se registra,
   no se rechaza: se ignora ese dato. Por ejemplo, si registro un contrato para Ana (id 1) y envío el
   id_empleado 2, el contrato queda guardado para Ana, con id_empleado 1.
+- **HU-08-C20:** si el registro incluye un dato desconocido, no se rechaza: se ignora ese dato. Por
+  ejemplo, si registro para Ana un contrato correcto y envío además el departamento "Ventas", el contrato
+  queda guardado y el departamento no se guarda ni aparece en los datos que recibo.
 
 **Choca con:** RN-07, que en la versión actual exige que la lista de contratos esté vacía: un fichero con
 contratos se trata como dañado y la API no arranca. El humano aprobó cambiarla el 2026-12-27: el fichero de
@@ -308,11 +311,9 @@ datos admitirá contratos si son válidos, y uno con la lista vacía seguirá fu
 la sustituirá por una regla nueva en el sprint de esta historia. Los detalles, como qué hacer con un contrato
 de un empleado que no existe, se decidirán al aprobar esa spec.
 **Datos ya guardados:** los empleados existentes se conservan y empiezan sin contratos (C8).
-**Dudas:** necesita HU-01, ya terminada.
-- **D-20:** ¿qué pasa si el registro incluye un dato desconocido (por ejemplo, "departamento")? P-04 solo
-  habla del alta y la actualización de empleados. Recomendado: se ignora ese dato y no se rechaza, como en ellas.
-
-**Nota (sprint 01):** tiene 19 criterios. Conviene planificarla sola o con HU-09, o dividirla antes.
+**Dudas:** ninguna. Necesita HU-01, ya terminada.
+**Nota (sprint 01, actualizada en el 04):** tiene 20 criterios. El humano decidió hacerla en el
+sprint 04 junto con HU-09 y HU-10, sin dividirla. C20 recoge la decisión del humano sobre D-20.
 
 ### HU-09 — Listar los contratos de un empleado
 
@@ -324,14 +325,15 @@ laboral.
   suyos, con todos sus datos.
 - **HU-09-C2:** si el empleado existe pero no tiene contratos, recibo un listado vacío, no un error.
 - **HU-09-C3:** si el empleado no existe, se me indica que no existe.
+- **HU-09-C4:** los contratos salen ordenados por id_contrato, de menor a mayor: si los de Ana están
+  guardados en el orden 3, 1, 2, los recibo en el orden 1, 2, 3.
+- **HU-09-C5:** si la consulta incluye un dato desconocido (por ejemplo, "tipo"), se rechaza.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
-**Dudas:** necesita HU-08 terminada o en el mismo sprint.
-- **D-21:** ¿en qué orden salen los contratos? Recomendado: por id_contrato, de menor a mayor, con filtro o
-  sin él, como el listado de empleados.
-- **D-22:** ¿qué pasa si la consulta incluye un dato desconocido (por ejemplo, "tipo")? P-26 solo habla del
-  listado de empleados. Recomendado: se rechaza, como en él.
+**Dudas:** ninguna. Necesita HU-08 terminada o en el mismo sprint.
+**Nota (sprint 04):** C4 y C5 recogen las decisiones del humano sobre D-21 y D-22. `vencidos` no es un dato
+desconocido para C5: es el filtro de HU-10, que se hace en el mismo sprint.
 
 ### HU-10 — Ver solo los contratos vencidos
 
@@ -348,9 +350,15 @@ han terminado.
 - **HU-10-C5:** un contrato sin fecha de fin nunca está vencido.
 - **HU-10-C6:** si pido los no vencidos (`vencidos=false`), recibo solo los que no han vencido,
   incluidos los que no tienen fecha de fin; si no uso el filtro, los recibo todos.
+- **HU-10-C7:** con el filtro, los contratos también salen ordenados por id_contrato, de menor a mayor: si
+  Ana tiene guardados, en este orden, el 3 (vencido), el 2 (no vencido) y el 1 (vencido), al pedir los
+  vencidos recibo primero el 1 y después el 3.
+- **HU-10-C8:** si la consulta incluye un dato desconocido (por ejemplo, "tipo"), se rechaza, aunque el
+  filtro de vencidos sea correcto.
+- **HU-10-C9:** si el filtro de vencidos tiene un valor no válido (por ejemplo, "quizás"), la consulta se
+  rechaza.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
-**Dudas:** necesita HU-08 y HU-09 terminadas o en el mismo sprint. También le afectan D-21 y D-22, de HU-09.
-- **D-23:** ¿qué pasa si el filtro de vencidos tiene un valor no válido (por ejemplo, "quizás")? Recomendado:
-  la consulta se rechaza, como al filtrar empleados por activo (HU-05-C6).
+**Dudas:** ninguna. Necesita HU-08 y HU-09 terminadas o en el mismo sprint.
+**Nota (sprint 04):** C7, C8 y C9 recogen las decisiones del humano sobre D-21, D-22 y D-23.
