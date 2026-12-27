@@ -39,7 +39,38 @@ un empleado inactivo.
 
 ## Tareas
 
-<!-- La rellena el arquitecto -->
+### S2-T01 — Listado de empleados
+
+- **Qué:** añadir `GET /empleados`, que devuelve a todos los empleados, activos y de baja, ordenados por id.
+- **Ficheros:** modifica `app/storage.py` y `app/routers/empleados.py`
+- **Criterios:** CA-62, CA-63, CA-64, CA-65
+- **Hecho cuando:** pasan los tests de esos CA y los del sprint 1.
+
+### S2-T02 — Filtros por cargo y por activo
+
+- **Qué:** añadir al listado los filtros opcionales `cargo` y `activo`, que se pueden combinar, y rechazar con
+  422 los valores no válidos.
+- **Ficheros:** modifica `app/storage.py` y `app/routers/empleados.py`
+- **Criterios:** CA-66, CA-67, CA-68, CA-69, CA-70, CA-71, CA-72, CA-73, CA-74
+- **Hecho cuando:** pasan los tests de esos CA y la suite completa está en verde.
+
+### Cobertura
+
+| CA | Cambio | Historia | Tarea |
+|----|--------|----------|-------|
+| CA-62 | Nuevo | HU-04-C1 | S2-T01 |
+| CA-63 | Nuevo | HU-04-C2 | S2-T01 |
+| CA-64 | Nuevo | HU-04-C3 | S2-T01 |
+| CA-65 | Nuevo | HU-04-C4 | S2-T01 |
+| CA-66 | Nuevo | HU-05-C1 | S2-T02 |
+| CA-67 | Nuevo | HU-05-C2 | S2-T02 |
+| CA-68 | Nuevo | HU-05-C2 | S2-T02 |
+| CA-69 | Nuevo | HU-05-C3 | S2-T02 |
+| CA-70 | Nuevo | HU-05-C4 | S2-T02 |
+| CA-71 | Nuevo | HU-05-C5 | S2-T02 |
+| CA-72 | Nuevo | HU-05-C6 | S2-T02 |
+| CA-73 | Nuevo | HU-05-C7 | S2-T02 |
+| CA-74 | Nuevo | HU-05-C4, HU-05-C6 | S2-T02 |
 
 ## Cierre
 
