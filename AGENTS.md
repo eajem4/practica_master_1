@@ -73,6 +73,8 @@ común a todos; el detalle de cada trabajo está en `.claude/agents/`.
 - Todo campo nuevo de `db/empleados.json` es opcional, tiene valor por defecto o incluye una
   migración, y un CA comprueba que se carga un fichero con el formato anterior.
 - **Un cambio de comportamiento entra siempre por la spec, nunca directamente por el código.**
+- Si el humano decide una `P-xx` con un comportamiento que ninguna historia recoge, el `product-owner` lo
+  añade también al backlog en ese momento, sin esperar al cierre.
 - Si el paso 7 u 8 encuentra un problema, se vuelve al agente responsable y se repite hasta el 8.
 - **KO o WARNING:** es KO lo que incumple un CA, puede dañar datos o falla con un uso razonable. Un caso
   artificioso que no afecta a nada de eso es WARNING y no reabre la spec. Los demás motivos de KO del
