@@ -53,6 +53,11 @@ def datos_alta(empleado, **cambios):
     return {campo: empleado[campo] for campo in ("nombre", "email", "cargo")} | cambios
 
 
+def datos_actualizacion(empleado, **cambios):
+    """Cuerpo de la actualización de un empleado de ejemplo, con los cambios indicados."""
+    return sin_campo(empleado, "id") | cambios
+
+
 def sin_campo(datos, campo):
     """Copia de los datos sin el campo indicado."""
     return {clave: valor for clave, valor in datos.items() if clave != campo}
@@ -82,6 +87,15 @@ def enviar_cuerpo(cliente, cuerpo, tipo="application/json"):
     respuesta = cliente.post("/empleados", content=cuerpo, headers=cabeceras)
     assert respuesta.request.headers.get("content-type") == tipo
     return respuesta
+
+
+def enviar_actualizacion(cliente, id_empleado, datos):
+    """Envía un `PUT /empleados/{id}` con lo que no es ASCII como escapes JSON."""
+    return cliente.put(
+        f"/empleados/{id_empleado}",
+        content=json.dumps(datos, ensure_ascii=True),
+        headers={"content-type": "application/json"},
+    )
 
 
 # --- fichero de datos ---
@@ -180,6 +194,18 @@ def comprobar_no_encontrado(cliente, id_empleado):
     respuesta = cliente.get(f"/empleados/{id_empleado}")
     assert respuesta.status_code == 404
     assert respuesta.json() == NO_ENCONTRADO
+
+
+def comprobar_empleado(respuesta, empleado):
+    """Comprueba un 200 cuyo cuerpo es exactamente ese empleado."""
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json() == empleado
+
+
+def comprobar_queda_como_estaba(cliente, empleado, contenido_antes):
+    """Sección 7: la consulta devuelve al mismo empleado y el fichero es idéntico."""
+    comprobar_empleado(cliente.get(f"/empleados/{empleado['id']}"), empleado)
+    assert storage.RUTA_DB.read_bytes() == contenido_antes
 
 
 def comprobar_no_guarda_nada(cliente, id_siguiente, contenido_antes):

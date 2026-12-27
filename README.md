@@ -3,14 +3,16 @@
 API REST, hecha con FastAPI, para administrar los empleados de una empresa y sus contratos laborales.
 Los datos se guardan en un fichero JSON.
 
-Se desarrolla por sprints. Con los sprints 1 y 2 ya se puede:
+Se desarrolla por sprints. Con los sprints 1, 2 y 3 ya se puede:
 
 - dar de alta a un empleado;
 - consultar un empleado por su id;
 - listar los empleados y filtrarlos por cargo, por activo o por los dos a la vez;
+- actualizar los datos de un empleado;
+- dar de baja a un empleado sin borrarlo;
 - recuperar los datos guardados al volver a arrancar la API.
 
-Quedan para los próximos sprints la actualización, la baja y los contratos.
+Quedan para los próximos sprints los contratos.
 El plan completo está en [docs/backlog.md](docs/backlog.md).
 
 ## Instalación
@@ -36,7 +38,7 @@ La API queda en <http://127.0.0.1:8000>, y la documentación interactiva, en
 <http://127.0.0.1:8000/docs>.
 
 Arráncala con un solo proceso, sin `--workers`: cada proceso tendría su propia copia de los datos y
-podrían repetirse ids o perderse altas.
+podrían repetirse ids o perderse cambios.
 
 ### Dar de alta a un empleado: `POST /empleados`
 
@@ -103,21 +105,49 @@ Si ningún empleado cumple los filtros, la lista está vacía. Se rechazan con `
 los filtros vacíos (`?cargo=`) y cualquier otro parámetro (`?puesto=analista`). Si un filtro se repite,
 solo cuenta el último valor.
 
+### Actualizar un empleado: `PUT /empleados/{id}`
+
+```bash
+curl -X PUT http://127.0.0.1:8000/empleados/1 \
+  -H "Content-Type: application/json" \
+  -d '{"nombre": "Ana López", "email": "ana@empresa.com", "cargo": "manager", "activo": true}'
+```
+
+Devuelve, con código `200`, el empleado con los datos nuevos.
+
+Hay que enviar siempre los cuatro datos, aunque no cambien. `nombre`, `email` y `cargo` siguen las mismas
+condiciones que en el alta; el email puede ser el que ya tenía el empleado, pero no el de otro, aunque esté
+de baja. `activo` solo admite `true` o `false`, sin comillas: con `true` se reactiva a un empleado que
+estaba de baja.
+
+El `id` no cambia nunca. Si se envían `id` u otros campos en el cuerpo, se ignoran.
+
+### Dar de baja a un empleado: `DELETE /empleados/{id}`
+
+```bash
+curl -X DELETE http://127.0.0.1:8000/empleados/1
+```
+
+Devuelve, con código `200`, el empleado con `activo` a `false`. No se borra: conserva sus datos y se puede
+seguir consultando. Repetir la baja no da error.
+
 ### Errores
 
 | Código | Cuándo |
 |---|---|
 | `400` | No se puede leer el cuerpo de la petición, por ejemplo porque no está en UTF-8 |
 | `404` | No hay ningún empleado con ese id |
-| `409` | Ya existe un empleado con ese email |
-| `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la consulta no es un número entero, o si el listado recibe un filtro no válido o vacío o un parámetro desconocido |
-| `500` | No se ha podido guardar el alta. Los datos anteriores se conservan |
+| `409` | Ya existe otro empleado con ese email |
+| `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la ruta no es un número entero, o si el listado recibe un filtro no válido o vacío o un parámetro desconocido |
+| `500` | No se ha podido guardar el alta, la actualización o la baja. Los datos anteriores se conservan |
 
-Un alta rechazada no guarda nada.
+Una petición rechazada no guarda nada. Si una actualización tiene varios errores, primero se avisa de los
+datos no válidos, después de que el empleado no existe y por último del email repetido.
 
 ## Datos
 
-Los empleados se guardan en `db/empleados.json` después de cada alta y se cargan al arrancar:
+Los empleados se guardan en `db/empleados.json` después de cada alta, actualización o baja, y se cargan al
+arrancar:
 
 - **Si el fichero no existe**, la API empieza con el directorio vacío y lo crea en la primera alta. La
   carpeta `db/` debe existir.
@@ -126,7 +156,7 @@ Los empleados se guardan en `db/empleados.json` después de cada alta y se carga
 - **Si un guardado falla o la API se cierra a medias**, el fichero nunca queda incompleto. La protección
   no cubre un corte de luz.
 
-Si editas el fichero a mano, hazlo con la API parada: solo se lee al arrancar, y la siguiente alta lo
+Si editas el fichero a mano, hazlo con la API parada: solo se lee al arrancar, y el siguiente cambio lo
 sobrescribe.
 
 ## Pruebas
@@ -136,7 +166,7 @@ sobrescribe.
 .venv/bin/python -m mypy app
 ```
 
-Las pruebas usan un fichero temporal y no tocan `db/empleados.json`. En Windows se omiten las tres que
+Las pruebas usan un fichero temporal y no tocan `db/empleados.json`. En Windows se omiten las cinco que
 simulan un fallo de escritura.
 
 ## Estructura

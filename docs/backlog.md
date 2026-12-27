@@ -11,8 +11,8 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-03 | Recuperar los datos al arrancar | Alta | S | Terminada (sprint 01) |
 | HU-04 | Listar los empleados | Alta | S | Terminada (sprint 02) |
 | HU-05 | Filtrar el listado de empleados | Alta | S | Terminada (sprint 02) |
-| HU-06 | Actualizar un empleado | Alta | S | Pendiente |
-| HU-07 | Dar de baja a un empleado | Alta | S | Pendiente |
+| HU-06 | Actualizar un empleado | Alta | M | Terminada (sprint 03) |
+| HU-07 | Dar de baja a un empleado | Alta | S | Terminada (sprint 03) |
 | HU-08 | Registrar un contrato de un empleado | Alta | M | Pendiente |
 | HU-09 | Listar los contratos de un empleado | Alta | S | Pendiente |
 | HU-10 | Ver solo los contratos vencidos | Alta | S | Pendiente |
@@ -29,23 +29,20 @@ Cambios que no alteran el comportamiento de la API. No son historias: siguen la 
 - **Documentar un error de guardado** (aviso W-2 del `qa-tester`, sprint 01): los `Raises` de `guardar`
   y `crear_empleado`, en `app/storage.py`, no mencionan el `ValueError` del caso P-22 de la spec.
 - **Avisar de las funciones sin tipos** (sprint 01): activar `disallow_untyped_defs` en la
-  configuración de mypy, porque hoy `mypy app` no avisa de ellas.
+  configuración de mypy, porque hoy `mypy app` no avisa de ellas. En el sprint 03 volvió a pasar: el
+  `refactorizador` encontró 9 errores que `mypy app` no mostraba y `--strict` sí.
 
 ## Pendientes de la spec
 
 Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
-usuario no gana nada nuevo, ni ajustes, porque tocan CA o tests. El humano los aceptó el 2026-12-27 para el
-sprint 03: al planificarlo se incluyen en su encargo, y el `arquitecto` los lleva a la spec.
+usuario no gana nada nuevo, ni ajustes, porque tocan la spec o los tests. Los lleva a la spec el `arquitecto`.
 
-- **Referencia de CA-75** (hallazgo I1 del `criticator`, sprint 02): que cite HU-05-C8 en lugar de solo
-  HU-05. Cambia la referencia, no el criterio ni su test.
-- **CA y test para P-24** (sugerencia S1 del `criticator`, sprint 02): si un filtro se repite, vale el
-  último valor.
-- **CA y test para P-25** (sugerencia S1 del `criticator`, sprint 02): formas equivalentes de `activo`,
-  como `1` y `0`.
+El humano aceptó estos el 2026-12-27, al cerrar el sprint 03, para que se corrijan en el sprint 04 (hallazgo
+I2 del `criticator`). Solo cambian referencias, no los criterios ni sus tests:
 
-Los dos últimos protegen un comportamiento que ya existe, pero que depende de FastAPI y Pydantic, cuyas
-versiones no se fijan. Sus tests deberían nacer en verde.
+- **P-11** debe citar también CA-95 y CA-102, y **P-15**, también CA-94.
+- **CA-89 a CA-93** deben citar P-27.
+- **CA-78** debe citar también HU-06-C15, y **CA-96 y CA-101**, HU-07-C5.
 
 ## Cobertura del enunciado
 
@@ -81,7 +78,7 @@ Las pruebas no tienen historia propia: la definición de hecho de `AGENTS.md` la
 
 Las dudas se numeran `D-xx`. Mientras una historia tenga dudas, no está preparada. Las opciones
 recomendadas no están decididas: al resolverlas el humano, pasan a ser criterios. El 2026-12-27 el
-humano resolvió D-01 a D-18, que ya son criterios; no queda ninguna duda abierta.
+humano resolvió D-01 a D-19, que ya son criterios. Quedan abiertas D-20 a D-23, en HU-08, HU-09 y HU-10.
 
 ### HU-01 — Dar de alta a un empleado
 
@@ -186,12 +183,18 @@ quien busco.
   por cargo "desarrollador" recibo primero el 1 y después el 3.
 - **HU-05-C8:** si la consulta incluye un dato distinto de cargo y activo (por ejemplo, "puesto"), se
   rechaza, aunque los filtros sean correctos.
+- **HU-05-C9:** si la consulta repite un filtro, solo cuenta el último valor: si envío cargo "analista" y
+  después cargo "soporte", recibo solo a los de soporte.
+- **HU-05-C10:** al filtrar por activo también valen las formas equivalentes de P-25: con "1" recibo solo a
+  los activos y con "0", solo a los que están de baja.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
 **Dudas:** ninguna. Necesita HU-04 terminada o en el mismo sprint.
 **Nota (sprint 02):** C8 se añadió al cerrar el sprint. Recoge lo que el humano ya había decidido en P-26 y
 comprueba CA-75.
+**Nota (sprint 03):** C9 y C10 se añadieron al planificar. Recogen lo que el humano ya aprobó en P-24 y P-25, y
+la API ya lo cumplía; la historia sigue terminada. Desde el sprint 03 los comprueban CA-76 y CA-77.
 
 ### HU-06 — Actualizar un empleado
 
@@ -217,10 +220,28 @@ al día.
 - **HU-06-C10:** si la actualización incluye un id, no se rechaza: se ignora ese dato y el empleado
   conserva el suyo. Por ejemplo, si actualizo a Ana, que tiene el id 1, y envío el id 7, se guardan
   los demás cambios y Ana sigue con el 1.
+- **HU-06-C11:** si la actualización incluye un dato desconocido, no se rechaza: se ignora ese dato, como
+  en el alta. Por ejemplo, si actualizo a Ana, que es "desarrollador", y envío el cargo "manager" y el
+  apodo "Anita", junto con los demás datos obligatorios, Ana queda como "manager" y el apodo no se guarda
+  ni aparece al consultarla.
+- **HU-06-C12:** si coinciden varios errores, se me avisa solo del primero en este orden: datos no válidos,
+  empleado que no existe y email repetido. Por ejemplo, si actualizo un empleado que no existe con el email
+  de Ana, se me indica que no existe; si además falta "activo", se me avisa de que los datos no son válidos.
+- **HU-06-C13:** "activo" solo admite verdadero o falso: si Marta está de baja y la envío con el texto "true"
+  o con el número 1, el cambio se rechaza y Marta queda como estaba.
+- **HU-06-C14:** como excepción a C6, si el fichero de datos ya traía a Ana y a Luis con el mismo email y
+  actualizo a Ana sin cambiar el suyo, el cambio se rechaza por email repetido y Ana queda como estaba.
+- **HU-06-C15:** al actualizar recibo los datos completos del empleado, tal como quedan guardados: si cambio
+  el cargo de Ana a "manager", recibo su id, nombre, email, cargo "manager" y activo, sin tener que
+  consultarla después.
 
 **Choca con:** nada
 **Datos ya guardados:** solo cambia el empleado indicado; los demás quedan igual.
-**Dudas:** ninguna. Necesita HU-01 y HU-02 terminadas o en el mismo sprint.
+**Dudas:** ninguna. Necesita HU-01 y HU-02, ya terminadas.
+**Nota (sprint 03):** pasa de `S` a `M`, como HU-01: tiene 15 criterios y repite las validaciones del alta.
+C11 recoge la decisión del humano sobre D-19 al aprobar el sprint. C12, C13 y C14 se añadieron con el sprint
+ya aprobado: recogen lo que el humano decidió en P-28, P-29 y P-30 al revisar la spec. C15 se añadió al cerrar:
+recoge P-27, que el humano ya había aprobado, y lo comprueba CA-78.
 
 ### HU-07 — Dar de baja a un empleado
 
@@ -233,10 +254,14 @@ historial.
 - **HU-07-C2:** si el empleado no existe, se me indica y no cambia nada.
 - **HU-07-C3:** si paro la API después de la baja y la vuelvo a arrancar, Ana sigue de baja.
 - **HU-07-C4:** si doy de baja a Ana cuando ya está de baja, se acepta sin error y sigue de baja.
+- **HU-07-C5:** al dar de baja recibo los datos completos del empleado, tal como quedan guardados: si doy de
+  baja a Ana, recibo su id, nombre, email y cargo de siempre, y activo en falso; si ya estaba de baja, también.
 
 **Choca con:** nada
 **Datos ya guardados:** no se borra ningún empleado; solo cambia "activo" en el indicado.
 **Dudas:** ninguna. Necesita HU-01 y HU-02 terminadas o en el mismo sprint.
+**Nota (sprint 03):** C5 se añadió al cerrar el sprint. Recoge P-27, que el humano ya había aprobado, y lo
+comprueban CA-96 y CA-101.
 
 ### HU-08 — Registrar un contrato de un empleado
 
@@ -278,10 +303,15 @@ relación laboral.
   id_empleado 2, el contrato queda guardado para Ana, con id_empleado 1.
 
 **Choca con:** RN-07, que en la versión actual exige que la lista de contratos esté vacía: un fichero con
-contratos se trata como dañado y la API no arranca. Hay que cambiarla para cumplir C7; falta que el
-humano lo apruebe antes de planificar la historia.
+contratos se trata como dañado y la API no arranca. El humano aprobó cambiarla el 2026-12-27: el fichero de
+datos admitirá contratos si son válidos, y uno con la lista vacía seguirá funcionando igual. El `arquitecto`
+la sustituirá por una regla nueva en el sprint de esta historia. Los detalles, como qué hacer con un contrato
+de un empleado que no existe, se decidirán al aprobar esa spec.
 **Datos ya guardados:** los empleados existentes se conservan y empiezan sin contratos (C8).
-**Dudas:** ninguna. Necesita HU-01 terminada o en el mismo sprint.
+**Dudas:** necesita HU-01, ya terminada.
+- **D-20:** ¿qué pasa si el registro incluye un dato desconocido (por ejemplo, "departamento")? P-04 solo
+  habla del alta y la actualización de empleados. Recomendado: se ignora ese dato y no se rechaza, como en ellas.
+
 **Nota (sprint 01):** tiene 19 criterios. Conviene planificarla sola o con HU-09, o dividirla antes.
 
 ### HU-09 — Listar los contratos de un empleado
@@ -297,7 +327,11 @@ laboral.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
-**Dudas:** ninguna. Necesita HU-08 terminada o en el mismo sprint.
+**Dudas:** necesita HU-08 terminada o en el mismo sprint.
+- **D-21:** ¿en qué orden salen los contratos? Recomendado: por id_contrato, de menor a mayor, con filtro o
+  sin él, como el listado de empleados.
+- **D-22:** ¿qué pasa si la consulta incluye un dato desconocido (por ejemplo, "tipo")? P-26 solo habla del
+  listado de empleados. Recomendado: se rechaza, como en él.
 
 ### HU-10 — Ver solo los contratos vencidos
 
@@ -317,4 +351,6 @@ han terminado.
 
 **Choca con:** nada
 **Datos ya guardados:** no afecta; solo consulta.
-**Dudas:** ninguna. Necesita HU-08 y HU-09 terminadas o en el mismo sprint.
+**Dudas:** necesita HU-08 y HU-09 terminadas o en el mismo sprint. También le afectan D-21 y D-22, de HU-09.
+- **D-23:** ¿qué pasa si el filtro de vencidos tiene un valor no válido (por ejemplo, "quizás")? Recomendado:
+  la consulta se rechaza, como al filtrar empleados por activo (HU-05-C6).

@@ -8,7 +8,13 @@ import json
 import os
 from pathlib import Path
 
-from app.models import Cargo, Empleado, EmpleadoCrear, FicheroDatos
+from app.models import (
+    Cargo,
+    Empleado,
+    EmpleadoActualizar,
+    EmpleadoCrear,
+    FicheroDatos,
+)
 
 RUTA_DB: Path = Path("db/empleados.json")
 
@@ -104,18 +110,89 @@ def crear_empleado(datos: EmpleadoCrear) -> Empleado:
     return empleado
 
 
-def existe_email(email: str) -> bool:
+def actualizar_empleado(
+    id_empleado: int, datos: EmpleadoActualizar
+) -> Empleado:
+    """Sustituye los datos de un empleado, salvo el id, y los guarda.
+
+    No comprueba si el empleado existe ni si el email está repetido: lo
+    hace antes quien la llama, con `obtener_empleado` y `existe_email`.
+
+    Args:
+        id_empleado: Id de un empleado del directorio.
+        datos: Datos nuevos, ya validados.
+
+    Returns:
+        El empleado con los datos nuevos.
+
+    Raises:
+        OSError: Si no se puede escribir el fichero. El empleado no cambia.
+    """
+    return sustituir_empleado(Empleado(id=id_empleado, **datos.model_dump()))
+
+
+def dar_de_baja(id_empleado: int) -> Empleado:
+    """Deja de baja a un empleado, sin borrarlo, y lo guarda.
+
+    Si ya estaba de baja, sigue igual.
+
+    Args:
+        id_empleado: Id del empleado.
+
+    Returns:
+        El empleado con `activo=False`.
+
+    Raises:
+        KeyError: Si no hay ningún empleado con ese id.
+        OSError: Si no se puede escribir el fichero. El empleado no cambia.
+    """
+    # Copia sin validar: los demás campos se conservan tal cual (RN-19).
+    return sustituir_empleado(
+        empleados[id_empleado].model_copy(update={"activo": False})
+    )
+
+
+def sustituir_empleado(nuevo: Empleado) -> Empleado:
+    """Pone un empleado en el lugar del que tiene su mismo id y lo guarda.
+
+    El orden de los empleados en el fichero no cambia.
+
+    Args:
+        nuevo: Empleado ya modificado, con el id de uno del directorio.
+
+    Returns:
+        El mismo empleado que recibe.
+
+    Raises:
+        OSError: Si no se puede escribir el fichero. El directorio en
+            memoria no cambia.
+    """
+    # Primero el fichero: si falla, el cambio no queda solo en memoria.
+    guardar(
+        [
+            nuevo if empleado.id == nuevo.id else empleado
+            for empleado in empleados.values()
+        ]
+    )
+    empleados[nuevo.id] = nuevo
+    return nuevo
+
+
+def existe_email(email: str, id_excluido: int | None = None) -> bool:
     """Indica si algún empleado, activo o de baja, tiene ese email.
 
     Args:
         email: Email que se busca, sin distinguir mayúsculas y minúsculas.
+        id_excluido: Id del empleado que no se tiene en cuenta, o `None`
+            para buscar entre todos.
 
     Returns:
-        `True` si ya hay un empleado con ese email.
+        `True` si ya hay un empleado con ese email, sin contar el excluido.
     """
     return any(
         empleado.email.lower() == email.lower()
         for empleado in empleados.values()
+        if empleado.id != id_excluido
     )
 
 
