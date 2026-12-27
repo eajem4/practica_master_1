@@ -1,7 +1,7 @@
 # SPEC — Directorio de empleados
 
-**Versión:** 2.0
-**Estado:** Borrador (sprint 02)
+**Versión:** 2.1
+**Estado:** Aprobada (2026-12-27)
 **Última actualización:** 2026-12-27
 
 ## 1. Objetivo
@@ -105,7 +105,8 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
 
 ### 5.3 `GET /empleados` — Listar los empleados
 
-- **Entrada:** dos filtros opcionales en la consulta (query params). Cualquier otro parámetro se ignora (P-26).
+- **Entrada:** dos filtros opcionales en la consulta (query params). Con cualquier otro parámetro, la consulta
+  se rechaza (RN-17, P-26).
 
   | Parámetro | Tipo | Obligatorio | Por defecto | Restricciones |
   |-----------|------|-------------|-------------|---------------|
@@ -119,6 +120,7 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
   | Código | Cuándo | Cuerpo |
   |--------|--------|--------|
   | 422 | `cargo` o `activo` tienen un valor no admitido (RN-17), también si está vacío (P-23) | Formato estándar de FastAPI (P-01) |
+  | 422 | La consulta lleva un parámetro distinto de `cargo` y `activo` (RN-17, P-26) | Formato estándar de FastAPI (P-01), con `loc` `["query", "<parámetro>"]` |
 
 ## 6. Reglas de negocio
 
@@ -217,7 +219,9 @@ si el email es válido: se conserva el texto del fichero, no el que devuelve `Em
 - **RN-17 (filtros del listado):** con `cargo`, el listado contiene solo a los empleados con ese cargo,
   activos y de baja; con `activo`, solo a los activos (`true`) o solo a los de baja (`false`); con los dos,
   solo a los que cumplen ambos. Que ninguno los cumpla no es un error. Si el valor de algún filtro no es
-  válido, la consulta entera se rechaza con 422, aunque el otro filtro sea correcto.
+  válido, la consulta entera se rechaza con 422, aunque el otro filtro sea correcto. También se rechaza
+  entera con 422 si lleva un parámetro distinto de `cargo` y `activo`, aunque los filtros sean correctos
+  (P-26).
 
 ## 7. Criterios de aceptación
 
@@ -313,15 +317,16 @@ Datos de ejemplo que usan los criterios:
 | CA-63 | `GET /empleados` · RN-16 · HU-04-C2 | el directorio está vacío | pido `GET /empleados` | recibo 200 y el cuerpo es `[]` |
 | CA-64 | `GET /empleados` · RN-16 · HU-04-C3 | la API ha arrancado con Ana, Luis y Marta guardados, en ese orden (Marta, de baja) | pido `GET /empleados` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>, <Marta>]` |
 | CA-65 | `GET /empleados` · RN-16 · HU-04-C4 | la API ha arrancado con Marta (`id=3`), Ana (`id=1`) y Luis (`id=2`) guardados, en ese orden | pido `GET /empleados` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>, <Marta>]` |
-| CA-66 | `GET /empleados` · RN-17 · HU-05-C1 | he dado de alta a Ana, a Luis y a Eva, esta con `cargo="desarrollador"` | pido `GET /empleados?cargo=desarrollador` | recibo 200 y una lista con exactamente dos empleados, con `id` 1 y 3 |
+| CA-66 | `GET /empleados` · RN-17 · HU-05-C1 | he dado de alta a Ana, a Luis y a Eva, esta con `cargo="desarrollador"` | pido `GET /empleados?cargo=desarrollador` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Eva>]`, con Eva con `id=3`, `cargo="desarrollador"` y `activo=true` |
 | CA-67 | `GET /empleados` · RN-17 · HU-05-C2 | la API ha arrancado con Ana, Luis y Marta guardados, en ese orden | pido `GET /empleados?activo=true` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>]` |
 | CA-68 | `GET /empleados` · RN-17 · HU-05-C2 | la API ha arrancado con Ana, Luis y Marta guardados, en ese orden | pido `GET /empleados?activo=false` | recibo 200 y el cuerpo es exactamente `[<Marta>]` |
 | CA-69 | `GET /empleados` · RN-17 · HU-05-C3 | he dado de alta a Ana y a Luis | pido `GET /empleados?cargo=manager` | recibo 200 y el cuerpo es `[]` |
 | CA-70 | `GET /empleados` · RN-17 · P-01 · HU-05-C4 | he dado de alta a Ana | pido `GET /empleados?cargo=director` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "cargo"]` |
 | CA-71 | `GET /empleados` · RN-17 · HU-05-C5 | la API ha arrancado con Ana, Luis y Marta guardados, en ese orden, y Marta con `cargo="desarrollador"` | pido `GET /empleados?cargo=desarrollador&activo=true` | recibo 200 y el cuerpo es exactamente `[<Ana>]` |
-| CA-72 | `GET /empleados` · RN-17 · P-01, P-25 · HU-05-C6 | he dado de alta a Ana | pido `GET /empleados?activo=quizás` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "activo"]` |
-| CA-73 | `GET /empleados` · RN-16, RN-17 · HU-05-C7 | la API ha arrancado con Marta (`id=3`), Luis (`id=2`) y Ana (`id=1`) guardados, en ese orden, y Marta con `cargo="desarrollador"` | pido `GET /empleados?cargo=desarrollador` | recibo 200 y una lista con exactamente dos empleados, con `id` 1 y 3, en ese orden |
+| CA-72 | `GET /empleados` · RN-17 · P-01 · HU-05-C6 | he dado de alta a Ana | pido `GET /empleados?activo=quizás` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "activo"]` |
+| CA-73 | `GET /empleados` · RN-16, RN-17 · HU-05-C7 | la API ha arrancado con Marta (`id=3`), Luis (`id=2`) y Ana (`id=1`) guardados, en ese orden, y Marta con `cargo="desarrollador"` | pido `GET /empleados?cargo=desarrollador` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Marta>]`, con Marta con `cargo="desarrollador"` |
 | CA-74 | `GET /empleados` · RN-17 · P-01, P-23 · HU-05-C4, HU-05-C6 | he dado de alta a Ana | pido `GET /empleados?cargo=` y `GET /empleados?activo=` (un caso por filtro) | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "<filtro>"]` |
+| CA-75 | `GET /empleados` · RN-17 · P-01, P-26 · HU-05 | he dado de alta a Ana | pido `GET /empleados?puesto=analista` y `GET /empleados?cargo=analista&puesto=x` (un caso por consulta) | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "puesto"]` |
 
 ### Arranque
 
@@ -367,8 +372,7 @@ Datos de ejemplo que usan los criterios:
 ## 9. Preguntas abiertas
 
 Las marcadas las decidió el humano el 2026-12-27: la suposición queda aprobada como está escrita, salvo
-en P-02, P-03, P-12 a P-14, P-16 y P-18 a P-22, que llevan su decisión. P-23 a P-26 (sprint 2) están
-pendientes de que las decida el humano.
+en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22 y P-26, que llevan su decisión. No queda ninguna pendiente.
 
 - [x] **P-01 (códigos y mensajes de error):** los criterios dicen "se rechaza" o "se me indica" sin
   fijar el código. Suposición: 422 con el formato estándar de FastAPI si los datos no son válidos; 409
@@ -464,20 +468,23 @@ pendientes de que las decida el humano.
   4300 cifras, todas 9, porque el siguiente tendría 4301; es un ejemplo, no contrato. Solo con altas de la
   API no se llega a ese `id`. Es la única excepción al 500 de RN-15. Precisa P-11 y P-18. Sin CA propio, por
   el mismo motivo que P-21: se comprueba en el paso 7.
-- [ ] **P-23 (filtro vacío):** ¿qué se responde a `GET /empleados?cargo=` o `?activo=`? Suposición: se rechaza
+- [x] **P-23 (filtro vacío):** ¿qué se responde a `GET /empleados?cargo=` o `?activo=`? Suposición: se rechaza
   con el 422 estándar de FastAPI, como cualquier otro valor no válido (HU-05-C4 y HU-05-C6). Para no filtrar,
   no se envía el parámetro. Depende de ella CA-74.
-- [ ] **P-24 (filtro repetido):** ¿qué se hace con `GET /empleados?cargo=analista&cargo=soporte`? Suposición:
+- [x] **P-24 (filtro repetido):** ¿qué se hace con `GET /empleados?cargo=analista&cargo=soporte`? Suposición:
   se usa solo el último valor (`soporte`) y los anteriores se ignoran, aunque no sean válidos, que es lo que
   hace FastAPI. No se pueden pedir varios cargos a la vez. Sin CA propio.
-- [ ] **P-25 (valores de `activo` en la consulta):** ¿qué valores se admiten además de `true` y `false`?
+- [x] **P-25 (valores de `activo` en la consulta):** ¿qué valores se admiten además de `true` y `false`?
   Suposición: los que Pydantic convierte en booleano, sin distinguir mayúsculas y minúsculas: `true`, `1`,
   `t`, `yes`, `y` y `on` para los activos, y `false`, `0`, `f`, `no`, `n` y `off` para los de baja. Cualquier
-  otro, como `quizás` o `sí`, da 422. Depende de ella CA-72. Las formas equivalentes no tienen CA propio,
-  como en P-12.
-- [ ] **P-26 (parámetros desconocidos en la consulta):** ¿qué se hace con un parámetro distinto de `cargo` y
-  `activo`, por ejemplo `?puesto=analista`? Suposición: se ignora sin error, como los campos desconocidos
-  del alta (P-04), y el listado sale sin ese filtro. Sin CA propio.
+  otro, como `quizás` o `sí`, da 422. Ningún CA depende de ella: el rechazo de `quizás` lo fija HU-05-C6.
+  Las formas equivalentes no tienen CA propio, como en P-12.
+- [x] **P-26 (parámetros desconocidos en la consulta):** ¿qué se hace en `GET /empleados` con un parámetro
+  distinto de `cargo` y `activo`, por ejemplo `?puesto=analista`? Decisión: se rechaza la consulta entera con
+  el 422 estándar de FastAPI (P-01), con `loc` `["query", "<parámetro>"]`, aunque los filtros sean correctos.
+  También es desconocido un nombre mal escrito o con mayúsculas, como `carg` o `Cargo`. Solo afecta a
+  `GET /empleados`: P-04 no cambia, así que los campos desconocidos del alta se siguen ignorando, y la
+  consulta por id sigue igual. Depende de ella CA-75.
 
 ## 10. Historial de cambios
 
@@ -493,3 +500,4 @@ pendientes de que las decida el humano.
 | 1.7 | 2026-12-27 | Sprint 01 (HU-01, HU-03): correcciones del KO-2 y de los avisos W-7, W-8 y W-9 del `qa-tester`. Se documenta el comportamiento actual, sin cambiar código ni tests. Se crea RN-15 (límites de lectura) y se precisan RN-02, RN-05, RN-07, RN-11, RN-14, el glosario y los errores de la sección 5.1. El humano decide P-18, P-19 y P-20 | Nuevos: ninguno. Modificados: ninguno. Eliminados: ninguno |
 | 1.8 | 2026-12-27 | Sprint 01 (HU-01, HU-02, HU-03): se documentan dos casos límite del comportamiento actual, sin cambiar código ni tests: el 422 al consultar un `id` que supera un límite de lectura y el 500 del alta cuyo `id` no se puede escribir. Se precisan RN-01, RN-06, RN-13, RN-15, P-05, P-11, P-18, P-19 y los errores de las secciones 5.1 y 5.2. El humano decide P-21 y P-22 | Nuevos: ninguno. Modificados: ninguno. Eliminados: ninguno |
 | 2.0 | 2026-12-27 | Sprint 02: listado de empleados (HU-04) y filtros por cargo y por activo (HU-05), con el endpoint de la sección 5.3. Se crean RN-16 y RN-17 y se abren P-23 a P-26 | Nuevos: CA-62…CA-65 (HU-04), CA-66…CA-74 (HU-05). Modificados: ninguno. Eliminados: ninguno |
+| 2.1 | 2026-12-27 | Sprint 02 (HU-05): correcciones de la revisión del plan. El humano aprueba P-23, P-24 y P-25 y decide P-26: un parámetro desconocido en `GET /empleados` se rechaza con 422, en lugar de ignorarse. Cambian con ella RN-17 y la sección 5.3. El humano aprueba la spec | Nuevos: CA-75 (HU-05). Modificados respecto a la 2.0: CA-66 y CA-73 (HU-05), con el cuerpo exacto, y CA-72 (HU-05), solo la referencia a P-25, que se quita; los tres siguen siendo Nuevos en el sprint. Eliminados: ninguno |

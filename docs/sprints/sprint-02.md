@@ -49,9 +49,9 @@ un empleado inactivo.
 ### S2-T02 — Filtros por cargo y por activo
 
 - **Qué:** añadir al listado los filtros opcionales `cargo` y `activo`, que se pueden combinar, y rechazar con
-  422 los valores no válidos.
-- **Ficheros:** modifica `app/storage.py` y `app/routers/empleados.py`
-- **Criterios:** CA-66, CA-67, CA-68, CA-69, CA-70, CA-71, CA-72, CA-73, CA-74
+  422 los valores no válidos y los parámetros desconocidos.
+- **Ficheros:** modifica `app/storage.py`, `app/routers/empleados.py` y, si hace falta, `app/models.py`
+- **Criterios:** CA-66, CA-67, CA-68, CA-69, CA-70, CA-71, CA-72, CA-73, CA-74, CA-75
 - **Hecho cuando:** pasan los tests de esos CA y la suite completa está en verde.
 
 ### Cobertura
@@ -71,6 +71,7 @@ un empleado inactivo.
 | CA-72 | Nuevo | HU-05-C6 | S2-T02 |
 | CA-73 | Nuevo | HU-05-C7 | S2-T02 |
 | CA-74 | Nuevo | HU-05-C4, HU-05-C6 | S2-T02 |
+| CA-75 | Nuevo | HU-05 (P-26) | S2-T02 |
 
 ## Cierre
 
