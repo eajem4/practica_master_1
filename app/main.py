@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import storage
-from app.routers import empleados
+from app.routers import contratos, empleados
 
 
 @asynccontextmanager
@@ -28,6 +28,7 @@ async def arrancar(app: FastAPI) -> AsyncIterator[None]:
 
 app: FastAPI = FastAPI(title="Directorio de empleados", lifespan=arrancar)
 app.include_router(empleados.router)
+app.include_router(contratos.router)
 
 
 @app.exception_handler(RequestValidationError)

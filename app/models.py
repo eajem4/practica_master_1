@@ -1,5 +1,7 @@
-"""Modelos de datos del directorio de empleados y del fichero JSON."""
+"""Modelos de datos de empleados y contratos y del fichero JSON."""
 
+import re
+from datetime import date
 from enum import Enum
 from typing import Any
 
@@ -9,6 +11,7 @@ from pydantic import (
     EmailStr,
     Field,
     StrictBool,
+    ValidationInfo,
     ValidatorFunctionWrapHandler,
     field_validator,
     validate_email,
@@ -222,15 +225,63 @@ class FiltrosEmpleados(BaseModel):
     )
 
 
-class FicheroDatos(BaseModel):
-    """Contenido del fichero de datos.
+class TipoContrato(str, Enum):
+    indefinido = "indefinido"
+    temporal = "temporal"
+    practicas = "prácticas"
 
-    En esta versión, la lista de contratos está siempre vacía.
-    """
+
+class ContratoCrear(BaseModel):
+    fecha_inicio: date
+    salario_anual: float = Field(strict=True, gt=0, allow_inf_nan=False)
+    tipo: TipoContrato
+    fecha_fin: date | None = Field(default=None, validate_default=True)
+
+    @field_validator("fecha_inicio", "fecha_fin", mode="before")
+    @classmethod
+    def leer_fecha(cls, valor):
+        if valor is None or isinstance(valor, date):
+            return valor
+        if not isinstance(valor, str) or not re.fullmatch(
+            "[0-9]{4}-[0-9]{2}-[0-9]{2}", valor
+        ):
+            raise ValueError("La fecha debe ser un texto AAAA-MM-DD")
+        return date.fromisoformat(valor)
+
+    @field_validator("fecha_fin")
+    @classmethod
+    def comprobar_fecha_fin(cls, valor, info: ValidationInfo):
+        tipo = info.data.get("tipo")
+        inicio = info.data.get("fecha_inicio")
+        if valor is None:
+            if tipo in (TipoContrato.temporal, TipoContrato.practicas):
+                raise ValueError(
+                    "La fecha de fin es obligatoria con este tipo de contrato"
+                )
+        elif inicio is not None and valor < inicio:
+            raise ValueError(
+                "La fecha de fin no puede ser anterior a la de inicio"
+            )
+        return valor
+
+
+class Contrato(ContratoCrear):
+    id_contrato: int = Field(gt=0)
+    id_empleado: int
+
+
+class FiltrosContratos(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    vencidos: bool | None = None
+
+
+class FicheroDatos(BaseModel):
+    """Contenido del fichero de datos."""
 
     empleados: list[Empleado] = Field(
         description="Empleados del directorio, activos y de baja"
     )
-    contratos: list[Any] = Field(
-        max_length=0, description="Contratos laborales; siempre vacía"
+    contratos: list[Contrato] = Field(
+        description="Contratos laborales de esos empleados"
     )

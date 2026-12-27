@@ -1,4 +1,4 @@
-"""Directorio de empleados en memoria, guardado en un fichero JSON.
+"""Empleados y contratos en memoria, guardados en un fichero JSON.
 
 `RUTA_DB` se consulta en cada carga y en cada guardado, así que puede
 sustituirse por otra ruta, como hacen los tests.
@@ -6,10 +6,12 @@ sustituirse por otra ruta, como hacen los tests.
 
 import json
 import os
+from datetime import date
 from pathlib import Path
 
 from app.models import (
     Cargo,
+    Contrato,
     Empleado,
     EmpleadoActualizar,
     EmpleadoCrear,
@@ -19,11 +21,16 @@ from app.models import (
 RUTA_DB: Path = Path("db/empleados.json")
 
 empleados: dict[int, Empleado] = {}
+contratos: dict[int, Contrato] = {}
 
 
 def reset() -> None:
-    """Vacía el directorio en memoria, sin tocar el fichero de datos."""
+    """Vacía el directorio en memoria, sin tocar el fichero de datos.
+
+    Quita los empleados y los contratos.
+    """
     empleados.clear()
+    contratos.clear()
 
 
 def cargar() -> None:
@@ -34,11 +41,12 @@ def cargar() -> None:
 
     Raises:
         ValueError: Si el fichero no es un JSON válido, no cumple el
-            formato de `FicheroDatos` o repite algún id. El directorio en
-            memoria no cambia.
+            formato de `FicheroDatos`, repite algún id o tiene un contrato
+            de un empleado que no existe. El directorio en memoria no
+            cambia.
     """
     if not RUTA_DB.exists():
-        empleados.clear()
+        reset()
         return
     try:
         # Estricta: no convierte tipos, como "1" en 1 o "true" en True.
@@ -48,14 +56,27 @@ def cargar() -> None:
     except ValueError as error:
         raise ValueError(f"Fichero de datos dañado: {RUTA_DB}") from error
     cargados = {empleado.id: empleado for empleado in datos.empleados}
-    if len(cargados) != len(datos.empleados):
+    contratos_cargados = {
+        contrato.id_contrato: contrato for contrato in datos.contratos
+    }
+    if (
+        len(cargados) != len(datos.empleados)
+        or len(contratos_cargados) != len(datos.contratos)
+        or any(
+            contrato.id_empleado not in cargados
+            for contrato in datos.contratos
+        )
+    ):
         raise ValueError(f"Fichero de datos dañado: {RUTA_DB}")
-    empleados.clear()
+    reset()
     empleados.update(cargados)
+    contratos.update(contratos_cargados)
 
 
-def guardar(lista_empleados: list[Empleado]) -> None:
-    """Escribe en el fichero de datos la lista de empleados completa.
+def guardar(
+    lista_empleados: list[Empleado], lista_contratos: list[Contrato]
+) -> None:
+    """Escribe en el fichero de datos las dos listas completas.
 
     Escribe primero un fichero temporal y después sustituye con él el de
     datos. Así, si el guardado falla o el proceso se interrumpe, el fichero
@@ -63,6 +84,7 @@ def guardar(lista_empleados: list[Empleado]) -> None:
 
     Args:
         lista_empleados: Todos los empleados que debe contener el fichero.
+        lista_contratos: Todos los contratos que debe contener el fichero.
 
     Raises:
         OSError: Si no se puede escribir el fichero. El de datos no cambia
@@ -72,7 +94,9 @@ def guardar(lista_empleados: list[Empleado]) -> None:
         "empleados": [
             empleado.model_dump(mode="json") for empleado in lista_empleados
         ],
-        "contratos": [],
+        "contratos": [
+            contrato.model_dump(mode="json") for contrato in lista_contratos
+        ],
     }
     texto = json.dumps(contenido, ensure_ascii=False, indent=2)
     # En la misma carpeta: `os.replace` solo sustituye el fichero de una vez
@@ -105,7 +129,7 @@ def crear_empleado(datos: EmpleadoCrear) -> Empleado:
     nuevo_id = max(empleados, default=0) + 1
     empleado = Empleado(id=nuevo_id, activo=True, **datos.model_dump())
     # Primero el fichero: si falla, el alta no queda solo en memoria.
-    guardar([*empleados.values(), empleado])
+    guardar([*empleados.values(), empleado], list(contratos.values()))
     empleados[nuevo_id] = empleado
     return empleado
 
@@ -172,7 +196,8 @@ def sustituir_empleado(nuevo: Empleado) -> Empleado:
         [
             nuevo if empleado.id == nuevo.id else empleado
             for empleado in empleados.values()
-        ]
+        ],
+        list(contratos.values()),
     )
     empleados[nuevo.id] = nuevo
     return nuevo
@@ -230,3 +255,37 @@ def listar_empleados(
         and (activo is None or empleado.activo == activo)
     ]
     return sorted(encontrados, key=lambda empleado: empleado.id)
+
+
+def crear_contrato(id_empleado, datos):
+    nuevo_id = max(contratos, default=0) + 1
+    contrato = Contrato(
+        id_contrato=nuevo_id, id_empleado=id_empleado, **datos.model_dump()
+    )
+    guardar(list(empleados.values()), [*contratos.values(), contrato])
+    contratos[nuevo_id] = contrato
+    return contrato
+
+
+def hoy():
+    return date.today()
+
+
+def listar_contratos(id_empleado, vencidos):
+    encontrados = [
+        contrato
+        for contrato in contratos.values()
+        if contrato.id_empleado == id_empleado
+    ]
+    if vencidos is not None:
+        fecha_hoy = hoy()
+        encontrados = [
+            contrato
+            for contrato in encontrados
+            if vencidos
+            == (
+                contrato.fecha_fin is not None
+                and contrato.fecha_fin < fecha_hoy
+            )
+        ]
+    return sorted(encontrados, key=lambda contrato: contrato.id_contrato)
