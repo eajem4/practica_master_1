@@ -14,7 +14,15 @@ from pydantic import (
 )
 
 
-def es_codificable(texto):
+def es_codificable(texto: str) -> bool:
+    """Indica si un texto se puede codificar en UTF-8.
+
+    Args:
+        texto: Texto que se comprueba.
+
+    Returns:
+        `False` si contiene sustitutos sueltos, como `\\ud800`.
+    """
     try:
         texto.encode("utf-8")
     except UnicodeEncodeError:
@@ -54,7 +62,22 @@ class EmpleadoCrear(BaseModel):
 
     @field_validator("nombre", "email", "cargo", mode="before")
     @classmethod
-    def rechazar_texto_no_codificable(cls, valor):
+    def rechazar_texto_no_codificable(cls, valor: Any) -> Any:
+        """Rechaza el texto que no se puede codificar en UTF-8.
+
+        Se ejecuta antes que las demás validaciones (`mode="before"`) para
+        revisar el texto tal como se recibe: `EmailStr` podría descartar
+        la parte no codificable y aceptar el resto (RN-12).
+
+        Args:
+            valor: Valor recibido en el alta, de cualquier tipo.
+
+        Returns:
+            El mismo valor, sin cambios.
+
+        Raises:
+            ValueError: Si es un texto no codificable en UTF-8.
+        """
         if isinstance(valor, str) and not es_codificable(valor):
             raise ValueError("El texto no se puede codificar en UTF-8")
         return valor
@@ -93,6 +116,8 @@ class EmpleadoCrear(BaseModel):
             ValueError: Si en minúsculas deja de ser un email válido.
         """
         minusculas = valor.lower()
+        # Se valida otra vez: algunas letras, como "İ", ocupan más bytes en
+        # minúscula y el email puede superar la longitud máxima (RN-02).
         validate_email(minusculas)
         return minusculas
 

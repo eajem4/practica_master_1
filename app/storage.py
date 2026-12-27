@@ -51,11 +51,16 @@ def cargar() -> None:
 def guardar(lista_empleados: list[Empleado]) -> None:
     """Escribe en el fichero de datos la lista de empleados completa.
 
+    Escribe primero un fichero temporal y después sustituye con él el de
+    datos. Así, si el guardado falla o el proceso se interrumpe, el fichero
+    de datos nunca queda a medias (RN-13).
+
     Args:
         lista_empleados: Todos los empleados que debe contener el fichero.
 
     Raises:
-        OSError: Si no se puede escribir el fichero.
+        OSError: Si no se puede escribir el fichero. El de datos no cambia
+            y el temporal se borra.
     """
     contenido = {
         "empleados": [
@@ -64,6 +69,8 @@ def guardar(lista_empleados: list[Empleado]) -> None:
         "contratos": [],
     }
     texto = json.dumps(contenido, ensure_ascii=False, indent=2)
+    # En la misma carpeta: `os.replace` solo sustituye el fichero de una vez
+    # si los dos están en el mismo sistema de ficheros.
     temporal = RUTA_DB.with_name(f"{RUTA_DB.name}.tmp")
     try:
         temporal.write_text(texto, encoding="utf-8")
