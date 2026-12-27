@@ -1,0 +1,188 @@
+"""Modelos de datos del directorio de empleados y del fichero JSON."""
+
+from enum import Enum
+from typing import Any
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+    validate_email,
+)
+
+
+def es_codificable(texto: str) -> bool:
+    """Indica si un texto se puede codificar en UTF-8.
+
+    Args:
+        texto: Texto que se comprueba.
+
+    Returns:
+        `False` si contiene sustitutos sueltos, como `\\ud800`.
+    """
+    try:
+        texto.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+class Cargo(str, Enum):
+    """Puestos que puede ocupar un empleado."""
+
+    desarrollador = "desarrollador"
+    analista = "analista"
+    manager = "manager"
+    soporte = "soporte"
+
+
+class EmpleadoCrear(BaseModel):
+    """Datos necesarios para dar de alta a un empleado."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "nombre": "Ana López",
+                "email": "ana@empresa.com",
+                "cargo": "desarrollador",
+            }
+        }
+    )
+
+    nombre: str = Field(
+        description="Nombre; se guarda sin espaciado al principio ni al final"
+    )
+    email: EmailStr = Field(
+        description="Correo electrónico único; se guarda en minúsculas"
+    )
+    cargo: Cargo = Field(description="Puesto del empleado")
+
+    @field_validator("nombre", "email", "cargo", mode="before")
+    @classmethod
+    def rechazar_texto_no_codificable(cls, valor: Any) -> Any:
+        """Rechaza el texto que no se puede codificar en UTF-8.
+
+        Se ejecuta antes que las demás validaciones (`mode="before"`) para
+        revisar el texto tal como se recibe: `EmailStr` podría descartar
+        la parte no codificable y aceptar el resto (RN-12).
+
+        Args:
+            valor: Valor recibido en el alta, de cualquier tipo.
+
+        Returns:
+            El mismo valor, sin cambios.
+
+        Raises:
+            ValueError: Si es un texto no codificable en UTF-8.
+        """
+        if isinstance(valor, str) and not es_codificable(valor):
+            raise ValueError("El texto no se puede codificar en UTF-8")
+        return valor
+
+    @field_validator("nombre")
+    @classmethod
+    def recortar_nombre(cls, valor: str) -> str:
+        """Quita el espaciado del principio y del final del nombre.
+
+        Args:
+            valor: Nombre recibido en el alta.
+
+        Returns:
+            El nombre recortado; el espaciado interior no cambia.
+
+        Raises:
+            ValueError: Si el nombre queda vacío al recortarlo.
+        """
+        recortado = valor.strip()
+        if not recortado:
+            raise ValueError("El nombre no puede estar vacío")
+        return recortado
+
+    @field_validator("email")
+    @classmethod
+    def pasar_email_a_minusculas(cls, valor: str) -> str:
+        """Pasa el email entero a minúsculas, no solo el dominio.
+
+        Args:
+            valor: Email ya validado por `EmailStr`.
+
+        Returns:
+            El email en minúsculas.
+
+        Raises:
+            ValueError: Si en minúsculas deja de ser un email válido.
+        """
+        minusculas = valor.lower()
+        # Se valida otra vez: algunas letras, como "İ", ocupan más bytes en
+        # minúscula y el email puede superar la longitud máxima (RN-02).
+        validate_email(minusculas)
+        return minusculas
+
+
+class Empleado(BaseModel):
+    """Empleado registrado en el directorio, activo o de baja."""
+
+    id: int = Field(gt=0, description="Identificador que asigna el sistema")
+    nombre: str = Field(description="Nombre del empleado")
+    email: EmailStr = Field(description="Correo electrónico")
+    cargo: Cargo = Field(description="Puesto del empleado")
+    activo: bool = Field(
+        description="`true` si está activo, `false` si está de baja"
+    )
+
+    @field_validator("nombre")
+    @classmethod
+    def comprobar_nombre(cls, valor: str) -> str:
+        """Comprueba que el nombre no está vacío, sin recortarlo.
+
+        Args:
+            valor: Nombre del empleado.
+
+        Returns:
+            El mismo nombre, sin cambios.
+
+        Raises:
+            ValueError: Si el nombre está vacío o solo tiene espaciado.
+        """
+        if not valor.strip():
+            raise ValueError("El nombre no puede estar vacío")
+        return valor
+
+    @field_validator("email", mode="wrap")
+    @classmethod
+    def validar_email_sin_transformarlo(
+        cls, valor: Any, validar: ValidatorFunctionWrapHandler
+    ) -> Any:
+        """Valida el email, pero conserva el texto original.
+
+        `EmailStr` puede devolver un texto distinto del recibido. Al cargar
+        el fichero solo debe decidir si el email es válido (P-08), así que
+        se descarta lo que devuelve.
+
+        Args:
+            valor: Email tal como se ha recibido.
+            validar: Validación de `EmailStr`, que lanza un error si el
+                email no es válido.
+
+        Returns:
+            El mismo email, sin cambios.
+        """
+        validar(valor)
+        return valor
+
+
+class FicheroDatos(BaseModel):
+    """Contenido del fichero de datos.
+
+    En esta versión, la lista de contratos está siempre vacía.
+    """
+
+    empleados: list[Empleado] = Field(
+        description="Empleados del directorio, activos y de baja"
+    )
+    contratos: list[Any] = Field(
+        max_length=0, description="Contratos laborales; siempre vacía"
+    )

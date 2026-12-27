@@ -1,0 +1,128 @@
+# Directorio de empleados
+
+API REST, hecha con FastAPI, para administrar los empleados de una empresa y sus contratos laborales.
+Los datos se guardan en un fichero JSON.
+
+Se desarrolla por sprints. Con el sprint 1 ya se puede:
+
+- dar de alta a un empleado;
+- consultar un empleado por su id;
+- recuperar los datos guardados al volver a arrancar la API.
+
+Quedan para los próximos sprints el listado con filtros, la actualización, la baja y los contratos.
+El plan completo está en [docs/backlog.md](docs/backlog.md).
+
+## Instalación
+
+Hace falta Python 3.13 o 3.14. Desde la carpeta del proyecto:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+En Windows, usa `.venv\Scripts\python` en lugar de `.venv/bin/python` en todas las órdenes.
+
+## Uso
+
+Arranca la API desde la carpeta del proyecto:
+
+```bash
+.venv/bin/python -m uvicorn app.main:app --reload
+```
+
+La API queda en <http://127.0.0.1:8000>, y la documentación interactiva, en
+<http://127.0.0.1:8000/docs>.
+
+Arráncala con un solo proceso, sin `--workers`: cada proceso tendría su propia copia de los datos y
+podrían repetirse ids o perderse altas.
+
+### Dar de alta a un empleado: `POST /empleados`
+
+```bash
+curl -X POST http://127.0.0.1:8000/empleados \
+  -H "Content-Type: application/json" \
+  -d '{"nombre": "Ana López", "email": "ana@empresa.com", "cargo": "desarrollador"}'
+```
+
+Respuesta, con código `201`:
+
+```json
+{
+  "id": 1,
+  "nombre": "Ana López",
+  "email": "ana@empresa.com",
+  "cargo": "desarrollador",
+  "activo": true
+}
+```
+
+Los tres campos son obligatorios:
+
+| Campo | Condiciones |
+|---|---|
+| `nombre` | No puede estar vacío. Se guarda sin espacios al principio ni al final |
+| `email` | Debe ser válido y no estar repetido, sin distinguir mayúsculas. Se guarda en minúsculas |
+| `cargo` | `desarrollador`, `analista`, `manager` o `soporte` |
+
+El sistema asigna el `id`, y todo empleado empieza activo. Si se envían `id`, `activo` u otros campos,
+se ignoran.
+
+### Consultar un empleado: `GET /empleados/{id}`
+
+```bash
+curl http://127.0.0.1:8000/empleados/1
+```
+
+Devuelve los datos del empleado con código `200`, esté activo o de baja.
+
+### Errores
+
+| Código | Cuándo |
+|---|---|
+| `400` | No se puede leer el cuerpo de la petición, por ejemplo porque no está en UTF-8 |
+| `404` | No hay ningún empleado con ese id |
+| `409` | Ya existe un empleado con ese email |
+| `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la consulta no es un número entero |
+| `500` | No se ha podido guardar el alta. Los datos anteriores se conservan |
+
+Un alta rechazada no guarda nada.
+
+## Datos
+
+Los empleados se guardan en `db/empleados.json` después de cada alta y se cargan al arrancar:
+
+- **Si el fichero no existe**, la API empieza con el directorio vacío y lo crea en la primera alta. La
+  carpeta `db/` debe existir.
+- **Si el fichero está dañado**, la API no arranca, muestra `Fichero de datos dañado` con su ruta y no lo
+  modifica. Hay que corregirlo o restaurar una copia.
+- **Si un guardado falla o la API se cierra a medias**, el fichero nunca queda incompleto. La protección
+  no cubre un corte de luz.
+
+Si editas el fichero a mano, hazlo con la API parada: solo se lee al arrancar, y la siguiente alta lo
+sobrescribe.
+
+## Pruebas
+
+```bash
+.venv/bin/python -m pytest -v
+.venv/bin/python -m mypy app
+```
+
+Las pruebas usan un fichero temporal y no tocan `db/empleados.json`. En Windows se omiten las tres que
+simulan un fallo de escritura.
+
+## Estructura
+
+| Ruta | Contenido |
+|---|---|
+| `app/main.py` | Arranque de la API y respuesta a los datos no válidos |
+| `app/models.py` | Modelos de datos y validaciones |
+| `app/routers/empleados.py` | Endpoints de empleados |
+| `app/storage.py` | Carga y guardado de los datos |
+| `db/empleados.json` | Datos guardados |
+| `tests/` | Pruebas |
+| `docs/` | Enunciado, backlog, especificación y sprints |
+
+El comportamiento exacto de la API está en [docs/spec.md](docs/spec.md), y la forma de trabajar del
+proyecto, en [AGENTS.md](AGENTS.md).
