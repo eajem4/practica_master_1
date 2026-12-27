@@ -14,7 +14,9 @@ Se desarrolla por sprints. Con los sprints 1 a 4 se puede:
 - listar los contratos de un empleado, todos o solo los vencidos;
 - recuperar los datos guardados al volver a arrancar la API.
 
-Con ellos se cubre todo lo que pide el enunciado. El plan completo está en [docs/backlog.md](docs/backlog.md).
+Con ellos se cubre todo lo que pide el enunciado: ver
+[Correspondencia con la rúbrica](#correspondencia-con-la-rúbrica). Se ha desarrollado con agile, SDD y TDD, como se
+explica en [Metodología](#metodología). El plan completo está en [docs/backlog.md](docs/backlog.md).
 
 ## Instalación
 
@@ -251,3 +253,100 @@ simulan un fallo de escritura.
 
 El comportamiento exacto de la API está en [docs/spec.md](docs/spec.md), y la forma de trabajar del
 proyecto, en [AGENTS.md](AGENTS.md).
+
+## Correspondencia con la rúbrica
+
+| Criterio | Dónde se cumple | Pruebas que lo demuestran, entre otras |
+|---|---|---|
+| 1. Modelo Empleado: campos, y rechazo de email inválido y cargo fuera del enum | `app/models.py` | `test_ca01_alta_devuelve_201_y_el_empleado`, `test_ca03_04_05_06_07_08_09_35_alta_no_valida_da_422_y_no_guarda` |
+| 2. Modelo Contrato y relación con un empleado existente | `app/models.py`, `app/routers/contratos.py` | `test_ca105_registro_devuelve_201_y_el_contrato`, `test_ca111_registro_para_un_id_inexistente_da_404_y_no_guarda` |
+| 3. Endpoints de empleados: `POST`, `GET` lista, `GET` por id, `PUT` y `DELETE` | `app/routers/empleados.py` | `test_ca62_listado_devuelve_a_todos_los_dados_de_alta`, `test_ca22_39_id_inexistente_da_404`, `test_ca78_actualizacion_devuelve_y_conserva_los_datos_nuevos`, `test_ca96_baja_deja_al_empleado_inactivo_y_consultable` |
+| 4. Endpoints de contratos, con filtro `vencidos=true` | `app/routers/contratos.py` | `test_ca140_listado_solo_contiene_los_contratos_del_empleado`, `test_ca147_148_153_154_155_156_160_161_filtro_vencidos` |
+| 5. Pruebas con pytest y `TestClient` | `tests/` | 228 pruebas, todas en verde. Las cuatro que pide el enunciado: alta correcta (`test_ca01_…`), validación rechazada (`test_ca03_04_…`), listado con filtros (`test_ca71_filtros_combinados`) y registro de contrato (`test_ca105_…`) |
+
+La persistencia en JSON, que también pide el enunciado, está en `app/storage.py`. La comprueban, por ejemplo,
+`test_ca10_alta_se_conserva_al_volver_a_arrancar` y `test_ca108_contratos_se_conservan_al_volver_a_arrancar`.
+
+## Decisiones donde el enunciado no era claro
+
+| Duda | Decisión | Motivo |
+|---|---|---|
+| ¿`id` entero o UUID? | Entero, correlativo desde 1 | El enunciado admite los dos, y es más fácil de leer y de probar |
+| ¿Se puede repetir un email? | No: se responde `409`. No se distinguen mayúsculas | El email identifica a una persona |
+| ¿Qué se envía en `PUT`? | Los cuatro datos, también `activo` | `PUT` reemplaza el recurso completo, y así se puede reactivar a un empleado |
+| ¿Cuándo es obligatoria `fecha_fin`? | Con `temporal` y `prácticas`; es opcional con `indefinido` | Un contrato indefinido no tiene por qué tener fin |
+| ¿Se puede registrar un contrato a un empleado de baja? | No: se responde `409`. Sus contratos anteriores se conservan | Primero hay que reactivarlo |
+| ¿Cuándo está vencido un contrato? | Cuando su `fecha_fin` es anterior a hoy | El último día todavía está en vigor |
+| ¿`prácticas` lleva tilde? | Sí | Es como lo escribe el enunciado |
+| ¿Dónde van los ficheros? | El código, en el paquete `app/`, y los datos, en `db/empleados.json` | El enunciado recomienda una estructura; se respeta la división y se separan código, datos y pruebas |
+
+El resto de las decisiones está en la sección 9 de [docs/spec.md](docs/spec.md).
+
+## Metodología
+
+La práctica se ha realizado desde el principio con tres metodologías que se complementan: **agile** decide qué se
+hace en cada momento, **SDD** define con exactitud qué debe hacer y **TDD** comprueba que lo hace.
+
+### Agile: trabajo por sprints
+
+El enunciado se convirtió en diez historias de usuario, recogidas en [docs/backlog.md](docs/backlog.md), y se
+repartió en cuatro sprints. Cada uno terminó con una versión que funciona:
+
+| Sprint | Objetivo | Historias | Pruebas acumuladas |
+|---|---|---|---|
+| [1](docs/sprints/sprint-01.md) | Dar de alta empleados, consultarlos y recuperarlos al arrancar | HU-01 a HU-03 | 75 |
+| [2](docs/sprints/sprint-02.md) | Listar y filtrar empleados | HU-04 y HU-05 | 91 |
+| [3](docs/sprints/sprint-03.md) | Actualizar y dar de baja empleados | HU-06 y HU-07 | 132 |
+| [4](docs/sprints/sprint-04.md) | Registrar y consultar contratos | HU-08 a HU-10 | 228 |
+
+Antes hubo un sprint 0, con el esqueleto vacío del proyecto. Cada sprint se cerró con una revisión de lo que había
+funcionado y de lo que convenía cambiar. Por ejemplo, en el sprint 1 la especificación se reabrió varias veces por
+casos límite; de ahí salió una norma para distinguir los fallos reales de los casos artificiosos, y los tres
+sprints siguientes se cerraron sin ningún fallo grave en la revisión de calidad.
+
+Es un proceso inspirado en Scrum, no Scrum completo: no hay plazos fijos ni reuniones, porque es un trabajo
+individual.
+
+### SDD: primero la especificación
+
+SDD significa desarrollo guiado por especificación. En cada sprint, antes de programar, se amplió
+[docs/spec.md](docs/spec.md) con lo que la API debía hacer: datos, respuestas, errores y criterios de aceptación.
+Un cambio de comportamiento entra siempre por la especificación, nunca directamente por el código.
+
+Cada requisito se puede seguir de principio a fin. Por ejemplo, el alta de un empleado:
+
+```text
+HU-01 (historia) → CA-01 (criterio de aceptación) → S1-T01 (tarea) → test_ca01_… (prueba) → app/ (código)
+```
+
+### TDD: la prueba antes que el código
+
+TDD significa desarrollo guiado por pruebas. Cada sprint siguió sus tres fases, que se pueden ver en el historial
+de git:
+
+1. **Rojo:** se escriben las pruebas de los criterios nuevos y fallan, porque la función aún no existe.
+2. **Verde:** se programa lo necesario para que pasen, sin romper las anteriores.
+3. **Refactor:** se mejora el código, con tipos y documentación, sin cambiar lo que hace.
+
+El nombre de cada prueba empieza por los criterios que comprueba.
+
+### Subagentes
+
+El trabajo lo hicieron siete subagentes de Claude Code, cada uno con una función y con permiso para escribir solo en
+su parte. Se lanzaron a mano, uno a uno, y el autor revisó y aprobó cada paso antes de seguir:
+
+| Subagente | Función |
+|---|---|
+| `product-owner` | Convierte el enunciado en historias, y planifica y cierra cada sprint |
+| `arquitecto` | Escribe la especificación y las tareas |
+| `tester` | Escribe las pruebas antes que el código |
+| `desarrollador` | Programa hasta que pasan |
+| `refactorizador` | Mejora el código sin cambiar su comportamiento |
+| `qa-tester` | Comprueba que el código cumple la especificación |
+| `criticator` | Comprueba que el resultado es lo que se pidió |
+
+Quien construye no se evalúa a sí mismo: los dos últimos solo revisan. Un ejemplo de su utilidad: en el sprint 1, el
+`qa-tester` descubrió que un alta con ciertos caracteres no válidos podía vaciar el fichero de datos, y se corrigió
+antes de cerrar el sprint.
+
+Las normas del equipo están en [AGENTS.md](AGENTS.md), y las de cada subagente, en `.claude/agents/`.

@@ -1,156 +1,178 @@
-# AGENTS.md — API de directorio de empleados con FastAPI
+# AGENTS.md — Employee directory API with FastAPI
 
-API que administra los empleados de una empresa y sus contratos laborales. La construye, **por
-sprints**, un equipo de subagentes que trabajan **en secuencia** y se lanzan a mano.
+An API that manages a company's employees and their employment contracts. It is built, **in
+sprints**, by a team of subagents that work **in sequence** and are launched by hand.
 
-Si las instrucciones de un agente contradicen este fichero, **manda este fichero**. Aquí está lo
-común a todos; el detalle de cada trabajo está en `.claude/agents/`.
+If an agent's instructions contradict this file, **this file wins**. What is common to everyone is
+here; the detail of each job is in `.claude/agents/`.
 
-## Entorno
+## Language
 
-- Python 3.13 o 3.14.
-- Todo se instala en el entorno virtual `.venv`. **Nunca** con `pip` global, con `sudo` ni fuera de
-  `.venv`. Lo crea el humano: `python3 -m venv .venv`.
-- Cada orden se ejecuta en una shell nueva, así que **no basta con activar el venv**: usa siempre la
-  ruta `.venv/bin/python` (en Windows, `.venv\Scripts\python`).
-- `requirements.txt` tiene lo necesario para **ejecutar y probar** la API: `fastapi`,
-  `uvicorn[standard]`, `pytest`, `httpx2`, `mypy`, `pydantic` y `email-validator`.
-- Una dependencia nueva se instala en `.venv` y se añade a mano a `requirements.txt`, sin volcar
-  `pip freeze`. **No fijes versiones**: solo el nombre del paquete.
+These instructions are in English, but **the project is in Spanish**: documents, code names,
+docstrings, test names, API messages, reports and replies to the human, including those of the main
+session. Agents recognise each other's work by fixed words; use them exactly, never translated:
 
-| Acción | Orden |
+| What | Fixed words |
 |---|---|
-| Instalar | `.venv/bin/python -m pip install -r requirements.txt` |
-| Arrancar la API | `.venv/bin/python -m uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs |
-| Tests | `.venv/bin/python -m pytest -v` (no `pytest` a secas: podría no encontrar `app`) |
-| Comprobar tipos | `.venv/bin/python -m mypy app` |
+| Modes | `backlog`, `planificar`, `cerrar` (product-owner); `plan`, `final` (criticator) |
+| Sprint states | `Propuesto`, `Aprobado`, `Cerrado` |
+| Story states | `Pendiente`, `En sprint NN`, `Terminada (sprint NN)`, `Descartada` |
+| Spec states | `Borrador (sprint NN)`, `Aprobada` |
+| CA changes | `Nuevo`, `Modificado`, `Eliminado` (plural: Nuevos, Modificados, Eliminados) |
+| Verdicts | `OK`, `KO`, `WARNING` (qa-tester); `APTO`, `APTO CON RIESGOS`, `NO APTO` (criticator) |
+| Severities | `BLOQUEANTE`, `RIESGO RÚBRICA`, `INCOHERENCIA`, `SUGERENCIA` (criticator) |
+| Other | `Ajuste`, `último sprint`, and the section titles and table headers of `docs/` |
+
+`HU` is a user story, `CA` an acceptance criterion, `RN` a business rule and `P` a decision or open
+question.
+
+## Environment
+
+- Python 3.13 or 3.14.
+- Everything is installed in the `.venv` virtual environment. **Never** with global `pip`, with
+  `sudo` or outside `.venv`. The human creates it: `python3 -m venv .venv`.
+- Each command runs in a new shell, so **activating the venv is not enough**: always use the path
+  `.venv/bin/python` (on Windows, `.venv\Scripts\python`).
+- `requirements.txt` has what is needed to **run and test** the API: `fastapi`,
+  `uvicorn[standard]`, `pytest`, `httpx2`, `mypy`, `pydantic` and `email-validator`.
+- A new dependency is installed in `.venv` and added by hand to `requirements.txt`, without dumping
+  `pip freeze`. **Do not pin versions**: only the package name.
+
+| Action | Command |
+|---|---|
+| Install | `.venv/bin/python -m pip install -r requirements.txt` |
+| Start the API | `.venv/bin/python -m uvicorn app.main:app --reload` → http://127.0.0.1:8000/docs |
+| Tests | `.venv/bin/python -m pytest -v` (not plain `pytest`: it might not find `app`) |
+| Check types | `.venv/bin/python -m mypy app` |
 
 ## Sprints
 
-- **Agile:** el trabajo avanza en sprints pequeños, y cada uno termina con algo que funciona. **SDD:**
-  se especifica antes de programar. **TDD:** el test se escribe antes que el código.
-- El **sprint 0** es el esqueleto vacío que crea la skill `arquitectura-skill`: sin historias, CA ni
-  tests. Después **no se regenera nada**: se trabaja siempre sobre lo que hay.
-- Las historias salen de `docs/PA01_act1.md`: todo lo que pide debe estar en el backlog. La spec **no
-  se adelanta**: solo crece con las historias del sprint en curso.
-- La rúbrica se cubre entre todos los sprints. Lo que siga pendiente en el backlog no es un
-  BLOQUEANTE, salvo en el sprint que el humano señale como **último**.
-- El humano indica el número de sprint al lanzar cada agente. Si falta, el agente lo pide y para.
-- Solo se trabaja en las historias del sprint; lo que surja por el camino va al backlog.
-- **Ajuste:** cambio suelto que pide el humano y que no altera el comportamiento de la API. No lleva
-  número de sprint, CA ni tests nuevos: lo hace el `desarrollador`, lo revisa el `qa-tester` y el humano
-  hace el commit. Si cambia rutas, campos, códigos o mensajes, no es un ajuste y entra por la spec.
-- El paso 2 solo empieza con el sprint en estado `Aprobado`, y el paso 4, con la spec en estado
-  `Aprobada`. Aprueba siempre el humano; el `product-owner` y el `arquitecto` solo lo anotan.
+- **Agile:** work advances in small sprints, and each one ends with something that works. **SDD:**
+  specify before programming. **TDD:** the test is written before the code.
+- **Sprint 0** is the empty skeleton created by the `arquitectura-skill` skill: no stories, CAs or
+  tests. After that, **nothing is regenerated**: work always builds on what is there.
+- Stories come from `docs/PA01_act1.md`: everything it asks for must be in the backlog. The spec **does
+  not get ahead**: it only grows with the stories of the current sprint.
+- The rubric is covered across all the sprints. Whatever is still pending in the backlog is not a
+  BLOQUEANTE, except in the sprint the human marks as the **last** one (`último sprint`).
+- The human states the sprint number when launching each agent. If it is missing, the agent asks for
+  it and stops.
+- **`Ajuste`:** a one-off change requested by the human that does not alter the API's behaviour. It has
+  no sprint number, CAs or new tests: the `desarrollador` makes it, the `qa-tester` reviews it and the
+  human commits it. If it changes routes, fields, codes or messages, it is not an `Ajuste` and goes in
+  through the spec.
+- Work only on the sprint's stories; anything that comes up along the way goes to the backlog.
+- Step 2 only starts with the sprint in state `Aprobado`, and step 4 with the spec in state
+  `Aprobada`. The human always approves; the `product-owner` and the `arquitecto` only record it.
 
-### Documentos
+### Documents
 
-| Fichero | Contenido |
+| File | Contents |
 |---|---|
-| `docs/backlog.md` | Todas las historias `HU-xx`, con sus criterios `HU-xx-C1`, prioridad y estado |
-| `docs/sprints/sprint-NN.md` | Encargo del sprint: objetivo, historias elegidas, tareas y cierre |
-| `docs/spec.md` | Especificación **única y acumulativa**: describe toda la API, no solo el sprint |
-| `docs/PA01_act1.md` | Enunciado y rúbrica: origen de las historias. No lo modifica nadie |
+| `docs/backlog.md` | All the `HU-xx` stories, with their `HU-xx-C1` criteria, priority and state |
+| `docs/sprints/sprint-NN.md` | Brief for the sprint: goal, chosen stories, tasks and closing |
+| `docs/spec.md` | **Single, cumulative** specification: it describes the whole API, not just the sprint |
+| `docs/PA01_act1.md` | Assignment and rubric: origin of the stories. Nobody modifies it |
 
-### Trazabilidad
+### Traceability
 
-`HU-xx-C1` → `CA-xx` (spec) → `S1-T01` (tarea) → test → código.
+`HU-xx-C1` → `CA-xx` (spec) → `S1-T01` (task) → test → code.
 
-- Los ID (`HU`, `CA`, `RN`, `P`) **nunca se reutilizan**. El primero libre es el siguiente al mayor
-  de `docs/spec.md`, historial incluido (para `HU`, de `docs/backlog.md`). Si no hay ninguno, es el 01.
-- Las tareas se numeran por sprint: `S1-T01`, `S1-T02`…
-- Cada criterio de cada historia del sprint tiene al menos un CA.
-- `docs/spec.md` se **edita**, no se reescribe. Cada sprint sube la versión y añade una fila al
-  historial, con los CA **Nuevos**, **Modificados** y **Eliminados** y la historia de la que vienen.
+- IDs (`HU`, `CA`, `RN`, `P`) are **never reused**. The first free one follows the highest in
+  `docs/spec.md`, history included (for `HU`, in `docs/backlog.md`). If there is none, it is 01.
+- Tasks are numbered per sprint: `S1-T01`, `S1-T02`…
+- Each criterion of each story in the sprint has at least one CA.
+- `docs/spec.md` is **edited**, not rewritten. Each sprint raises the version and adds a row to the
+  history, with the **Nuevos**, **Modificados** and **Eliminados** CAs and the story they come from.
 
-### Compatibilidad y cambios
+### Compatibility and changes
 
-- **Regresión:** desde el sprint 2, los tests de los CA que el sprint no modifica ni elimina siguen
-  siempre en verde.
-- Si una historia contradice una `P-xx` o `RN-xx`, la antigua no se borra: se marca como sustituida y
-  se crea una nueva, aprobada por el humano.
-- Si una historia cambia algo que evalúa la rúbrica, se avisa al humano antes de seguir.
-- Todo campo nuevo de `db/empleados.json` es opcional, tiene valor por defecto o incluye una
-  migración, y un CA comprueba que se carga un fichero con el formato anterior.
-- **Un cambio de comportamiento entra siempre por la spec, nunca directamente por el código.**
-- Si el humano decide una `P-xx` con un comportamiento que ninguna historia recoge, aunque solo concrete una
-  respuesta que ve el usuario, el `product-owner` lo añade también al backlog en ese momento, sin esperar
-  al cierre.
-- Si el paso 7 u 8 encuentra un problema, se vuelve al agente responsable y se repite hasta el 8.
-- **KO o WARNING:** es KO lo que incumple un CA, puede dañar datos o falla con un uso razonable. Un caso
-  artificioso que no afecta a nada de eso es WARNING y no reabre la spec. Los demás motivos de KO del
-  `qa-tester` (tests, mypy y normas obligatorias) siguen igual.
-- Los hallazgos de una misma auditoría se corrigen juntos, en un solo cambio de la spec.
-- Si cambia una spec ya aprobada, el `arquitecto` la devuelve a `Borrador (sprint NN)` y sube su
-  versión; la revisa el `criticator` (`plan`), la aprueba el humano y se sigue desde el paso 4.
-- Un error de un sprint cerrado entra en el backlog con prioridad `Alta`; si es urgente, se abre un
-  sprint solo con él. El sprint cerrado no se reabre.
+- **Regression:** from sprint 2 on, the tests of the CAs that the sprint neither modifies nor removes
+  always stay green.
+- If a story contradicts a `P-xx` or `RN-xx`, the old one is not deleted: it is marked as replaced and
+  a new one is created, approved by the human.
+- If a story changes something the rubric assesses, the human is warned before continuing.
+- Every new field in `db/empleados.json` is optional, has a default value or includes a migration,
+  and a CA checks that a file in the previous format loads.
+- **A change in behaviour always enters through the spec, never directly through the code.**
+- If the human decides a `P-xx` with a behaviour that no story covers, even if it only specifies a
+  response the user sees, the `product-owner` also adds it to the backlog at that moment, without
+  waiting for the closing.
+- If step 7 or 8 finds a problem, go back to the agent responsible and repeat up to step 8.
+- **KO or WARNING:** KO is whatever breaks a CA, can damage data or fails under reasonable use. A
+  contrived case that affects none of that is a WARNING and does not reopen the spec. The
+  `qa-tester`'s other reasons for KO (tests, mypy and mandatory rules) stay the same.
+- The findings of a single audit are corrected together, in one change to the spec.
+- If an already approved spec changes, the `arquitecto` returns it to `Borrador (sprint NN)` and raises
+  its version; the `criticator` (`plan`) reviews it, the human approves it and work resumes from step 4.
+- An error in a closed sprint enters the backlog with priority `Alta`; if it is urgent, a sprint is
+  opened just for it. The closed sprint is not reopened.
 
-### Definición de hecho
+### Definition of done
 
-Una historia está terminada solo si cumple todo esto; no hay historias terminadas a medias:
+A story is finished only if it meets all of this; there are no half-finished stories:
 
-- [ ] Todos sus criterios tienen CA, y todos sus CA tienen test.
-- [ ] La suite completa está en verde y `mypy app` no da errores.
-- [ ] El `qa-tester` no da ningún KO y el `criticator`, ningún BLOQUEANTE.
-- [ ] `README.md` describe el comportamiento nuevo.
+- [ ] All its criteria have a CA, and all its CAs have a test.
+- [ ] The full suite is green and `mypy app` reports no errors.
+- [ ] The `qa-tester` reports no KO and the `criticator` no BLOQUEANTE.
+- [ ] `README.md` describes the new behaviour.
 
 ### Git
 
-- Los agentes solo leen git (`status`, `diff`, `log`). Todo lo que lo modifica, y las subidas a
-  GitHub, es del humano. Ramas, commits y cierre del sprint: skill `git-sprints`.
-- Los agentes comparan con la etiqueta del sprint anterior, `cierre-NN` (la del sprint 0 es
-  `cierre-00`), así que no se mueve ni se borra.
+- Agents only read git (`status`, `diff`, `log`). Everything that modifies it, and pushes to GitHub,
+  belongs to the human. Branches, commits and closing the sprint: `git-sprints` skill.
+- Agents compare against the previous sprint's tag, `cierre-NN` (sprint 0's is `cierre-00`), so it is
+  never moved or deleted.
 
-## Flujo de trabajo
+## Workflow
 
-Es **secuencial y manual**: el humano lanza cada agente y revisa su salida antes de pasar al
-siguiente. Ningún agente lanza a otro.
+It is **sequential and manual**: the human launches each agent and reviews its output before moving on
+to the next. No agent launches another.
 
-| Paso | Agente | Lee | Produce | Condición de salida |
+| Step | Agent | Reads | Produces | Exit condition |
 |---|---|---|---|---|
-| 0 | `product-owner` (`backlog`) | `docs/PA01_act1.md`, ideas del humano, backlog, spec | `docs/backlog.md` | Hay al menos una historia preparada, sin dudas abiertas |
-| 1 | `product-owner` (`planificar`) | backlog, spec, sprint anterior | `docs/backlog.md`, `docs/sprints/sprint-NN.md` | El humano aprueba el objetivo y las historias |
-| 2 | `arquitecto` | sprint, backlog, spec, `app/` | `docs/spec.md` y sección "Tareas" del sprint | El humano revisa la spec |
-| 3 | `criticator` (`plan`) | sprint, backlog, spec | informe | El humano resuelve los hallazgos y aprueba la spec |
-| 4 | `tester` | spec, sprint, `tests/` | `tests/` | Tests del sprint en rojo y **regresión en verde** |
-| 5 | `desarrollador` | spec, sprint, `tests/` | `app/` | **Todos** los tests pasan (fase verde) |
-| 6 | `refactorizador` | ficheros de `app/` cambiados en el sprint | esos ficheros, tipados y documentados | Tests en verde y `mypy` sin errores |
-| 7 | `qa-tester` | spec, sprint, `app/`, `tests/` | informe OK / KO / WARNING: CA del sprint, regresión y PEP 8 | Sin KO. El humano actualiza `README.md` antes del paso 8 |
-| 8 | `criticator` (`final`) | todo | informe | Sin BLOQUEANTE |
-| 9 | `product-owner` (`cerrar`) | informes de los pasos 7 y 8 | cierre del sprint y backlog al día | El humano une la rama a `main` y la etiqueta |
+| 0 | `product-owner` (`backlog`) | `docs/PA01_act1.md`, the human's ideas, backlog, spec | `docs/backlog.md` | There is at least one ready story, with no open questions |
+| 1 | `product-owner` (`planificar`) | backlog, spec, previous sprint | `docs/backlog.md`, `docs/sprints/sprint-NN.md` | The human approves the goal and the stories |
+| 2 | `arquitecto` | sprint, backlog, spec, `app/` | `docs/spec.md` and the sprint's "Tareas" section | The human reviews the spec |
+| 3 | `criticator` (`plan`) | sprint, backlog, spec | report | The human resolves the findings and approves the spec |
+| 4 | `tester` | spec, sprint, `tests/` | `tests/` | Sprint tests red and **regression green** |
+| 5 | `desarrollador` | spec, sprint, `tests/` | `app/` | **All** tests pass (green phase) |
+| 6 | `refactorizador` | `app/` files changed in the sprint | those files, typed and documented | Tests green and `mypy` without errors |
+| 7 | `qa-tester` | spec, sprint, `app/`, `tests/` | OK / KO / WARNING report: sprint CAs, regression and PEP 8 | No KO. The human updates `README.md` before step 8 |
+| 8 | `criticator` (`final`) | everything | report | No BLOQUEANTE |
+| 9 | `product-owner` (`cerrar`) | reports from steps 7 and 8 | sprint closing and up-to-date backlog | The human merges the branch into `main` and tags it |
 
-- El paso 0 es obligatorio si no hay historias preparadas; si las hay, se empieza en el 1. También se
-  puede lanzar en cualquier momento para apuntar ideas, sin cambiar el sprint abierto.
-- Los agentes no comparten memoria: se comunican por los ficheros de `docs/`. Los informes de los
-  pasos 3, 7 y 8 no se guardan: el humano se los pasa al agente que los necesite.
-- Al cerrar, el humano decide qué lecciones de "Qué cambiar en el próximo sprint" pasan aquí.
+- Step 0 is mandatory if there are no ready stories; if there are, start at step 1. It can also be
+  launched at any time to record ideas, without changing the open sprint.
+- Agents do not share memory: they communicate through the files in `docs/`. The reports from steps 3,
+  7 and 8 are not saved: the human passes them to the agent that needs them.
+- On closing, the human decides which lessons from "Qué cambiar en el próximo sprint" move here.
 
-### Zonas de escritura
+### Write zones
 
-Cada agente escribe **solo** en su zona. Lo que no aparece en su fila, no lo toca:
+Each agent writes **only** in its zone. Whatever is not in its row, it does not touch:
 
-| Quién | Puede escribir en |
+| Who | May write in |
 |---|---|
-| product-owner | `docs/backlog.md`, `docs/sprints/sprint-NN.md` (salvo la sección "Tareas") |
-| arquitecto | `docs/spec.md`, sección "Tareas" de `docs/sprints/sprint-NN.md`, `requirements.txt` |
+| product-owner | `docs/backlog.md`, `docs/sprints/sprint-NN.md` (except the "Tareas" section) |
+| arquitecto | `docs/spec.md`, "Tareas" section of `docs/sprints/sprint-NN.md`, `requirements.txt` |
 | tester | `tests/` |
 | desarrollador | `app/`, `requirements.txt`, `mypy.ini` |
 | refactorizador | `app/` |
-| qa-tester, criticator | ningún sitio |
-| solo el humano | `README.md`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `.claude/` |
+| qa-tester, criticator | nowhere |
+| only the human | `README.md`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `.claude/` |
 
-Antes de ejecutar los tests, cada agente mira `db/empleados.json`: si tiene empleados o contratos,
-para y avisa al humano, porque los tests podrían borrarlos.
+Before running the tests, each agent looks at `db/empleados.json`: if it holds employees or contracts,
+it stops and warns the human, because the tests could delete them.
 
-## Reglas generales
+## General rules
 
-- Idioma: código (nombres) y documentación en español, sin tildes ni ñ en identificadores.
-- Estilo: el código de `app/` sigue la skill `estilo-codigo`, que es obligatoria.
-- Ante una duda, **no la resuelvas inventando**. El `product-owner` pregunta al humano y la historia
-  no está preparada hasta resolverla. El `arquitecto` la anota en la sección 9 de `docs/spec.md` con
-  la opción más simple como suposición, y el humano decide al aprobar. Los demás paran y avisan.
-- No modifiques un test para que pase: si parece incorrecto, para y explícalo. Un test solo cambia si
-  antes ha cambiado su CA en la spec, y lo cambia el `tester`.
-- Al terminar, cada agente devuelve un informe breve: sprint, qué ha creado o cambiado y el resultado
-  de los tests si los ha ejecutado. No da por hecho nada que no haya comprobado.
+- Language: code (names) and documentation in Spanish, without accents or ñ in identifiers.
+- Style: the code in `app/` follows the `estilo-codigo` skill, which is mandatory.
+- When in doubt, **do not resolve it by inventing**. The `product-owner` asks the human, and the story is
+  not ready until it is resolved. The `arquitecto` records it in section 9 of `docs/spec.md` with the
+  simplest option as an assumption, and the human decides on approval. The others stop and say so.
+- Do not modify a test to make it pass: if it seems incorrect, stop and explain it. A test only changes
+  if its CA has changed first in the spec, and the `tester` is the one who changes it.
+- When finished, each agent returns a short report: sprint, what it has created or changed and the
+  result of the tests if it has run them. It takes nothing for granted that it has not checked.

@@ -1,43 +1,47 @@
 ---
 name: spec-template
-description: Plantilla y reglas para escribir o actualizar docs/spec.md en proyectos Python/FastAPI siguiendo SDD con lanzamientos manuales y añadiendo ficheros de entrada a agentes cuando se considere. Úsala siempre que haya que especificar una funcionalidad nueva, modificar una existente o redactar criterios de aceptación antes de implementar.
+description: Template and rules for writing or updating docs/spec.md in Python/FastAPI projects that follow SDD with manual launches, adding input files to agents when appropriate. Use it whenever a new feature has to be specified, an existing one modified, or acceptance criteria written before implementing.
 ---
 
 # Spec Template (SDD · FastAPI)
 
-La spec es la **única fuente de verdad** del proyecto. El desarrollador implementa lo que dice y el QA audita contra ella.
-Regla de oro: **el cambio entra siempre por la spec, nunca por el código.**
+The spec is the project's **single source of truth**. The desarrollador implements what it says and the qa-tester audits against it.
+Golden rule: **a change always enters through the spec, never through the code.**
 
-## Cuándo usar esta skill
+## Language
 
-- Hay que definir una funcionalidad nueva.
-- Un requisito cambia (antes de tocar código).
-- La spec actual está incompleta o ambigua y hay que normalizarla.
+These instructions are in English, but **the spec is written in Spanish**. The section titles, table headers and states of the template below are fixed words that the agents look for: use them exactly as they are, never translated.
 
-## Proceso
+## When to use this skill
 
-1. **Lee el contexto**: `docs/spec.md` si existe, `AGENTS.md` / `CLAUDE.md` y las historias del sprint en curso. Especifica solo esas.
-2. **Detecta huecos**: si falta información que cambia el contrato (campos, validaciones, códigos de error, permisos, persistencia), no inventes requisitos.
-   - Anota la duda en la sección *Preguntas abiertas* con la opción más simple como suposición. El CA que dependa de ella la cita.
-   - Si la duda impide escribir el contrato, no escribas el CA y pregunta al usuario.
-3. **Escribe o actualiza** `docs/spec.md` siguiendo la plantilla de abajo, sin omitir secciones (si una no aplica, escribe `N/A`). Si ya tiene contenido, edita solo lo que cambia.
-4. **Actualiza el historial de cambios** al final de la spec.
-5. **Pasa el checklist** final antes de dar la spec por cerrada.
+- A new feature has to be defined.
+- A requirement changes (before touching code).
+- The current spec is incomplete or ambiguous and has to be normalised.
 
-## Reglas de redacción
+## Process
 
-- Describe **qué** debe hacer el sistema, no **cómo** implementarlo. Nada de código, nombres de funciones internas ni estructura de carpetas (salvo que sea un requisito).
-- Lo que sí es contrato y debe ser exacto: rutas, métodos HTTP, nombres y tipos de campos, obligatoriedad, valores por defecto, restricciones, códigos de estado y cuerpos de error.
-- Los nombres de campos van en `snake_case` y coinciden exactamente con los del JSON.
-- Usa **DEBE** para lo obligatorio y **PUEDE** para lo opcional. Evita "debería", "normalmente", "rápido", "etc.".
-- Cada **criterio de aceptación**:
-  - tiene un ID único y estable: `CA-01`, `CA-02`… (nunca se reutiliza un ID eliminado);
-  - es **atómico** (un solo comportamiento) y **verificable** con un único test de pytest;
-  - usa el formato *Dado / Cuando / Entonces* con valores concretos.
-- Cubre los casos felices **y** los de error (validación 422, no encontrado 404, conflicto 409, etc.).
-- Lo que no se va a hacer se escribe explícitamente en *Fuera de alcance*.
+1. **Read the context**: `docs/spec.md` if it exists, `AGENTS.md` / `CLAUDE.md` and the stories of the current sprint. Specify only those.
+2. **Detect gaps**: if information that changes the contract is missing (fields, validations, error codes, permissions, persistence), **do not invent requirements**.
+   - Record the question in the *Preguntas abiertas* section as an unchecked `P-xx`, with the simplest option chosen as an assumption. The CA that depends on it cites that `P-xx`.
+   - If the question prevents you from writing the contract, do not write the CA: ask the human.
+3. **Write or update** `docs/spec.md` following the template below, without omitting sections (if one does not apply, write `N/A`). If it already has content, edit only what changes.
+4. **Update the change history** at the end of the spec.
+5. **Go through the final checklist** before considering the spec closed.
 
-## Plantilla de `docs/spec.md`
+## Writing rules
+
+- Describe **what** the system must do, not **how** to implement it. No code, internal function names or folder structure (unless it is a requirement).
+- What is part of the contract and must be exact: routes, HTTP methods, field names and types, whether they are mandatory, default values, restrictions, status codes and error bodies.
+- Field names are in `snake_case` and match those in the JSON exactly.
+- Use **DEBE** for what is mandatory and **PUEDE** for what is optional. Avoid "debería", "normalmente", "rápido", "etc.".
+- Each **acceptance criterion**:
+  - has a unique, stable ID: `CA-01`, `CA-02`… (a removed ID is never reused);
+  - is **atomic** (a single behaviour) and **verifiable** with a single pytest test;
+  - uses the *Dado / Cuando / Entonces* format with concrete values.
+- Cover the happy paths **and** the error cases (validation 422, not found 404, conflict 409, etc.).
+- What will not be done is written explicitly in *Fuera de alcance*.
+
+## Template for `docs/spec.md`
 
 ````markdown
 # SPEC — <Nombre del proyecto / funcionalidad>
@@ -114,15 +118,15 @@ Qué problema resuelve y para quién, en 2-4 frases.
 | 1.0 | AAAA-MM-DD | Versión inicial | CA-01…CA-03 |
 ````
 
-## Checklist antes de cerrar la spec
+## Checklist before closing the spec
 
-- [ ] Todas las secciones existen (con `N/A` si no aplica).
-- [ ] Cada endpoint tiene método, ruta, entrada, respuesta OK con código y tabla de errores.
-- [ ] Cada campo tiene tipo, obligatoriedad, valor por defecto y restricciones.
-- [ ] Cada endpoint y cada regla de negocio está cubierto por al menos un CA.
-- [ ] Hay CA para los casos de error, no solo para el caso feliz.
-- [ ] Cada CA es atómico, usa valores concretos y se puede verificar con un solo test.
-- [ ] No hay términos vagos ("rápido", "adecuado", "etc.", "debería").
-- [ ] No hay detalles de implementación que no sean contrato.
-- [ ] Las dudas sin resolver están en *Preguntas abiertas*, con su suposición, y los CA que dependen de ellas las citan.
-- [ ] El historial de cambios está actualizado y los IDs de CA eliminados no se han reutilizado.
+- [ ] All sections exist (with `N/A` if they do not apply).
+- [ ] Each endpoint has a method, route, input, OK response with its code, and an error table.
+- [ ] Each field has a type, whether it is mandatory, a default value and restrictions.
+- [ ] Each endpoint and each business rule is covered by at least one CA.
+- [ ] There are CAs for the error cases, not only for the happy path.
+- [ ] Each CA is atomic, uses concrete values and can be verified with a single test.
+- [ ] There are no vague terms ("rápido", "adecuado", "etc.", "debería").
+- [ ] There are no implementation details that are not part of the contract.
+- [ ] Unresolved questions are in *Preguntas abiertas*, with the assumption chosen, and the CAs that depend on them cite them.
+- [ ] The change history is up to date and the IDs of removed CAs have not been reused.

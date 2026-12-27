@@ -1,32 +1,32 @@
 ---
 name: estilo-codigo
-description: Estilo del código de app/ en este proyecto, por fases (desarrollo y refactor). Úsala siempre que se escriba, refactorice o revise código Python de app/.
+description: Style of the app/ code in this project, by phase (development and refactor). Use it whenever Python code in app/ is written, refactored or reviewed.
 ---
 
-# Estilo de código
+# Code style
 
-Estas normas son parte de `AGENTS.md` y tienen el mismo valor. Se aplican a todo `app/`.
+These rules are part of `AGENTS.md` and carry the same weight. They apply to all of `app/`.
 
-## Fase de desarrollo (desarrollador)
+## Development phase, "Fase de desarrollo" (desarrollador)
 
-El código de esta fase es sencillo a propósito y no está pensado para producción: el
-`refactorizador` lo termina después. El detalle está en `desarrollador.md`.
+The code of this phase is deliberately simple and not meant for production: the `refactorizador`
+finishes it afterwards. The detail is in `desarrollador.md`.
 
-- El estilo sencillo se aplica **solo a las funciones y clases nuevas**. Al modificar código ya
-  refactorizado se conservan sus tipos, docstrings, `Annotated` y `response_model`.
-- Los endpoints llevan `response_model` y `status_code` desde esta fase.
+- The simple style applies **only to new functions and classes**. When modifying already refactored
+  code, its types, docstrings, `Annotated` and `response_model` are kept.
+- Endpoints have `response_model` and `status_code` from this phase on.
 
-## Fase de refactor (refactorizador, estándar final)
+## Refactor phase, "Fase de refactor" (refactorizador, final standard)
 
-- Alcance: los ficheros de `app/` que ha cambiado el sprint, según
-  `git diff --name-only cierre-<sprint anterior> -- app`. Al terminar, todo `app/` cumple estas
-  reglas.
-- Type hints completos en todo `app/`: parámetros, retornos, variables de módulo y auxiliares.
-- Sintaxis moderna: `X | None`, `list[int]`, `dict[int, Empleado]` (nada de `typing.List`/`Optional`).
-- Parámetros de endpoints con `Annotated[...]` y `Query()`/`Path()` cuando aporten validación o
-  descripción.
-- `status_code` con las constantes de `fastapi.status`.
-- Docstrings estilo Google, **en español**, en módulos, clases y funciones públicas.
-- `mypy app` sin errores.
-- Longitud máxima de línea: 79 caracteres en todo `app/`, incluidos docstrings y comentarios.
-- El comportamiento observable **no cambia**: mismos endpoints, mismos códigos, mismo JSON.
+- Scope: the files in `app/` that the sprint has changed, according to
+  `git diff --name-only cierre-<prev> -- app` (`<prev>` is the previous sprint with two digits). When
+  finished, the whole of `app/` meets these rules.
+- Full type hints throughout `app/`: parameters, returns, module variables and helpers.
+- Modern syntax: `X | None`, `list[int]`, `dict[int, Empleado]` (no `typing.List`/`Optional`).
+- Endpoint parameters with `Annotated[...]` and `Query()`/`Path()` when they add validation or a
+  description.
+- `status_code` with the constants from `fastapi.status`.
+- Google-style docstrings, **in Spanish**, in public modules, classes and functions.
+- `mypy app` without errors.
+- Maximum line length: 79 characters throughout `app/`, docstrings and comments included.
+- The observable behaviour **does not change**: same endpoints, same codes, same JSON.

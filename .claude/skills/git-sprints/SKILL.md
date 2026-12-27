@@ -1,23 +1,23 @@
 ---
 name: git-sprints
-description: Uso de git en los sprints de este proyecto - ramas, commits, unión a main y etiquetas de cierre. Úsala cuando el humano pregunte cómo empezar, guardar o cerrar un sprint en git.
+description: Use of git in this project's sprints - branches, commits, merging into main and closing tags. Use it when the human asks how to start, save or close a sprint in git.
 ---
 
-# Git en los sprints
+# Git in the sprints
 
-Estas normas son parte de `AGENTS.md` y tienen el mismo valor. Las órdenes que cambian git las
-ejecuta el humano: explícaselas, no las lances tú.
+These rules are part of `AGENTS.md` and carry the same weight. The commands that change git are run by
+the human: explain them, in Spanish, and do not run them yourself.
 
-- `main` contiene solo sprints terminados y cambios revisados por el humano. No se trabaja
-  directamente en ella, salvo para guardar el esqueleto del sprint 0.
-- Cada sprint tiene su rama, `sprint-NN`, creada desde `main` actualizada.
-- Después de revisar la salida de cada agente que escriba ficheros, el humano hace un commit:
+- `main` contains only finished sprints and changes reviewed by the human. Nobody works directly on it,
+  except to save the sprint 0 skeleton.
+- Each sprint has its own branch, `sprint-NN`, created from an up-to-date `main`.
+- After reviewing the output of each agent that writes files, the human makes a commit:
   `Sprint 1: tests en rojo`.
-- Al terminar el paso 9, en este orden:
-  1. hacer el último commit en la rama;
-  2. unir la rama a `main` con un commit de unión, sin *squash*, por *pull request* o con
+- When step 9 is finished, in this order:
+  1. make the last commit on the branch;
+  2. merge the branch into `main` with a merge commit, no *squash*, through a *pull request* or with
      `git merge --no-ff sprint-NN`;
-  3. etiquetar `main` como `cierre-NN`;
-  4. crear la rama del sprint siguiente desde `main`.
-- La etiqueta del sprint 0 es `cierre-00`. Los agentes comparan con la etiqueta del sprint anterior
-  para saber qué ha cambiado, así que no se mueve ni se borra.
+  3. tag `main` as `cierre-NN`;
+  4. create the next sprint's branch from `main`.
+- The sprint 0 tag is `cierre-00`. Agents compare against the previous sprint's tag to know what has
+  changed, so it is never moved or deleted.
