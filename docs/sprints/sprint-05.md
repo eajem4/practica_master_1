@@ -199,6 +199,15 @@ Los demás CA Nuevos deben empezar en rojo. Dos avisos para el `tester`:
 
 Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S5-T02).
 
+**Casos sueltos** de CA que, en conjunto, empiezan en rojo:
+
+- **CA-209:** el caso `vencidos=false` nace en verde, porque su contrato ya está vencido y hoy tampoco aparece. Los otros
+  dos nacen en rojo.
+- **CA-213:** los cuatro casos nacen en rojo. En el de `vencidos=false`, hoy la marca del fichero se ignora y el listado
+  muestra el indefinido, en lugar de `[]`.
+- **CA-208:** los tres casos nacen en rojo, pero los de registrar y corregir pasan ya en S5-T03, en cuanto se conserva la
+  marca. El de anular pasa en S5-T04.
+
 ### Cobertura
 
 | CA | Cambio | Historia | Tarea |
@@ -295,7 +304,7 @@ Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S
 | CA-210 | Nuevo | HU-13-C7 | S5-T05 |
 | CA-211 | Nuevo | HU-13-C7, HU-13-C14 | S5-T05 |
 | CA-212 | Nuevo | HU-13-C8 | S5-T05 |
-| CA-213 | Nuevo | HU-13-C20 | S5-T05 |
+| CA-213 | Nuevo | HU-13-C6, HU-13-C20 | S5-T05 |
 | CA-214 | Nuevo | HU-13-C12 | S5-T05 |
 | CA-215 | Nuevo | HU-13-C12 | S5-T05 |
 | CA-216 | Nuevo | HU-13-C21 | S5-T05 |
