@@ -180,7 +180,8 @@ exist ("unable to open database file"), there is no data and it continues:
   The search by name is compared in Python with `normalizar_nombre`: SQL's `LIKE` treats accents differently.
 - No copy of the data in memory. Each connection runs `PRAGMA foreign_keys = ON` and is then closed.
 - Interface used by the tests: `storage.RUTA_DB` and `storage.crear_tablas()`, which creates the folder
-  and the tables if they do not exist and never deletes data.
+  and the tables if they do not exist and never deletes data. At startup it is only used if the file does not exist: an existing file with a
+missing table is damaged, so the API does not start and does not modify it.
 - **Exception for sprint 06, the one that changes the storage.** It takes precedence over the rules on
   regression and on not changing tests, here and in the agents. The `tester` may adapt the fixtures and
   helper functions, and the lines that read or write the JSON file, **without changing what each test
