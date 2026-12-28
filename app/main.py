@@ -24,6 +24,8 @@ async def arrancar(app: FastAPI) -> AsyncIterator[None]:
             arranca.
         ValueError: Si el fichero de datos está dañado; la API no arranca.
     """
+    # Si ya existe, no se llama a `crear_tablas`: añadiría las tablas que
+    # falten a un fichero dañado, que no se debe modificar (RN-38).
     if storage.RUTA_DB.exists():
         storage.comprobar_fichero()
     else:

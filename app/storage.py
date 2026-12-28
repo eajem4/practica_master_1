@@ -6,10 +6,12 @@ acceso, así que puede sustituirse por otra ruta, como hacen los tests.
 
 import os
 import sqlite3
+from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from datetime import date
 from itertools import combinations, groupby
 from pathlib import Path
+from typing import Any
 
 from app.models import (
     Cargo,
@@ -25,7 +27,7 @@ from app.models import (
 
 RUTA_DB: Path = Path("db/empleados.db")
 
-TABLAS = (
+TABLAS: tuple[str, ...] = (
     """
     CREATE TABLE IF NOT EXISTS empleados (
         id INTEGER PRIMARY KEY,
@@ -47,20 +49,45 @@ TABLAS = (
     )
     """,
 )
-SELECT_EMPLEADOS = "SELECT id, nombre, email, cargo, activo FROM empleados"
-SELECT_CONTRATOS = (
+SELECT_EMPLEADOS: str = (
+    "SELECT id, nombre, email, cargo, activo FROM empleados"
+)
+SELECT_CONTRATOS: str = (
     "SELECT id_contrato, id_empleado, fecha_inicio, fecha_fin, "
     "salario_anual, tipo, anulado FROM contratos"
 )
-ERRORES_DE_CONTENIDO = (
+# Códigos de SQLite que indican un fichero dañado. Los demás, como un bloqueo
+# o la falta de permiso, indican que no se puede leer (P-50).
+ERRORES_DE_CONTENIDO: tuple[int, ...] = (
     sqlite3.SQLITE_ERROR,
     sqlite3.SQLITE_CORRUPT,
     sqlite3.SQLITE_NOTADB,
 )
 
 
+# El fichero de datos solo se abre con SQLite, nunca con `open()` ni con
+# `read_bytes()`: en Linux, al cerrarlo se soltarían los bloqueos que tuviera
+# sobre él otra conexión de este mismo proceso.
+
+
 @contextmanager
-def conectar(ruta, modo="rw"):
+def conectar(ruta: Path, modo: str = "rw") -> Iterator[sqlite3.Connection]:
+    """Abre una conexión con una base de datos y la cierra al terminar.
+
+    No confirma los cambios: lo hace quien la usa. El modo de diario es el de
+    por defecto, que no deja otros ficheros al terminar (RN-39).
+
+    Args:
+        ruta: Ruta de la base de datos.
+        modo: Modo de apertura de SQLite. Con `rw`, un fichero que se ha
+            borrado es un error; con `rwc`, se crea.
+
+    Yields:
+        La conexión, con las claves ajenas activadas.
+
+    Raises:
+        sqlite3.Error: Si no se puede abrir el fichero.
+    """
     uri = f"{ruta.absolute().as_uri()}?mode={modo}"
     with closing(sqlite3.connect(uri, uri=True)) as conexion:
         conexion.row_factory = sqlite3.Row
@@ -68,7 +95,14 @@ def conectar(ruta, modo="rw"):
         yield conexion
 
 
-def crear_tablas():
+def crear_tablas() -> None:
+    """Crea la carpeta, el fichero de datos y las tablas que falten.
+
+    Nunca borra datos.
+
+    Raises:
+        OSError: Si no se puede crear el fichero o alguna tabla.
+    """
     try:
         if RUTA_DB.exists():
             ejecutar_tablas(RUTA_DB, "rw")
@@ -80,37 +114,90 @@ def crear_tablas():
         ) from error
 
 
-def ejecutar_tablas(ruta, modo):
+def ejecutar_tablas(ruta: Path, modo: str) -> None:
+    """Crea en una base de datos las tablas que falten.
+
+    Args:
+        ruta: Ruta de la base de datos.
+        modo: Modo de apertura, como en `conectar`.
+
+    Raises:
+        sqlite3.Error: Si no se puede abrir o escribir el fichero.
+    """
+    # El segundo `conexion` confirma los cambios o, si hay un error, los
+    # deshace.
     with conectar(ruta, modo) as conexion, conexion:
         for tabla in TABLAS:
             conexion.execute(tabla)
 
 
-def crear_fichero():
+def crear_fichero() -> None:
+    """Crea el fichero de datos, con las tablas vacías, completo o nada.
+
+    Lo prepara con un nombre temporal y le pone el definitivo al final: si
+    el proceso se interrumpe, no queda un fichero a medias (RN-37).
+
+    Raises:
+        OSError: Si no se puede crear la carpeta o el fichero, o si este ya
+            existe.
+        sqlite3.Error: Si no se pueden crear las tablas.
+    """
     RUTA_DB.parent.mkdir(parents=True, exist_ok=True)
     temporal = RUTA_DB.with_name(f"{RUTA_DB.name}.tmp")
     borrar_temporales(temporal)
     try:
         ejecutar_tablas(temporal, "rwc")
+        # Si queda el diario de una base de datos borrada, SQLite metería sus
+        # datos antiguos en la nueva.
         borrar_diario(RUTA_DB)
+        # `os.link` falla si ya hay un fichero de datos; `os.replace` lo
+        # sustituiría sin avisar.
         os.link(temporal, RUTA_DB)
     finally:
         borrar_temporales(temporal)
 
 
-def borrar_temporales(temporal):
+def borrar_temporales(temporal: Path) -> None:
+    """Borra, si existen, el fichero temporal y su diario.
+
+    Args:
+        temporal: Ruta del fichero temporal.
+
+    Raises:
+        OSError: Si alguno existe y no se puede borrar.
+    """
     temporal.unlink(missing_ok=True)
     borrar_diario(temporal)
 
 
-def borrar_diario(ruta):
+def borrar_diario(ruta: Path) -> None:
+    """Borra, si existe, el diario (`-journal`) de una base de datos.
+
+    Args:
+        ruta: Ruta de la base de datos, no la del diario.
+
+    Raises:
+        OSError: Si el diario existe y no se puede borrar.
+    """
     ruta.with_name(f"{ruta.name}-journal").unlink(missing_ok=True)
 
 
-def comprobar_fichero():
+def comprobar_fichero() -> None:
+    """Comprueba el fichero de datos entero, sin cambiar sus datos.
+
+    Solo se usa al arrancar: cada petición valida únicamente las filas que
+    lee (P-53).
+
+    Raises:
+        OSError: Si no se puede leer, por ejemplo porque está bloqueado o
+            falta el permiso.
+        ValueError: Si está dañado, es decir, si no cumple RN-35.
+    """
     danado = f"Fichero de datos dañado: {RUTA_DB}"
     try:
         with conectar(RUTA_DB) as conexion:
+            # Una sola transacción, para que las tres lecturas vean los
+            # mismos datos.
             conexion.execute("BEGIN")
             integridad = conexion.execute("PRAGMA integrity_check").fetchall()
             empleados = [
@@ -122,7 +209,9 @@ def comprobar_fichero():
                 for fila in conexion.execute(SELECT_CONTRATOS)
             ]
     except sqlite3.Error as error:
+        # Un texto que no es UTF-8 da un error sin código, y es un daño.
         codigo = getattr(error, "sqlite_errorcode", sqlite3.SQLITE_ERROR)
+        # SQLite puede dar un código extendido; el básico es su último byte.
         if codigo & 0xFF in ERRORES_DE_CONTENIDO:
             raise ValueError(danado) from error
         raise OSError(
@@ -130,6 +219,8 @@ def comprobar_fichero():
         ) from error
     except ValueError as error:
         raise ValueError(danado) from error
+    # Los ids repetidos y los contratos sin empleado se buscan aquí porque las
+    # tablas pueden no tener las restricciones que los impiden (P-47).
     ids = {empleado.id for empleado in empleados}
     ids_contrato = {contrato.id_contrato for contrato in contratos}
     if (
@@ -141,42 +232,130 @@ def comprobar_fichero():
         raise ValueError(danado)
 
 
-def leer_empleado(fila):
-    datos = dict(fila)
+def leer_empleado(fila: sqlite3.Row) -> Empleado:
+    """Convierte una fila de la tabla `empleados` en un empleado.
+
+    Args:
+        fila: Fila con las columnas de `SELECT_EMPLEADOS`.
+
+    Returns:
+        El empleado, validado sin convertir los tipos de sus datos.
+
+    Raises:
+        ValueError: Si algún dato no es válido.
+    """
+    datos: dict[str, Any] = dict(fila)
     datos["cargo"] = Cargo(datos["cargo"])
     datos["activo"] = leer_booleano(datos["activo"])
     return Empleado.model_validate(datos, strict=True)
 
 
-def leer_contrato(fila):
-    datos = dict(fila)
+def leer_contrato(fila: sqlite3.Row) -> Contrato:
+    """Convierte una fila de la tabla `contratos` en un contrato.
+
+    No comprueba si existe su empleado.
+
+    Args:
+        fila: Fila con las columnas de `SELECT_CONTRATOS`.
+
+    Returns:
+        El contrato, anulado o no, validado como en `leer_empleado`.
+
+    Raises:
+        ValueError: Si algún dato no es válido.
+    """
+    datos: dict[str, Any] = dict(fila)
     datos["tipo"] = TipoContrato(datos["tipo"])
     datos["anulado"] = leer_booleano(datos["anulado"])
     return Contrato.model_validate(datos, strict=True)
 
 
-def leer_booleano(valor):
+def leer_booleano(valor: object) -> bool:
+    """Convierte en booleano el 0 o el 1 con que se guarda en SQLite.
+
+    Args:
+        valor: Valor leído de la base de datos.
+
+    Returns:
+        `True` si es 1 y `False` si es 0.
+
+    Raises:
+        ValueError: Si es cualquier otro valor.
+    """
+    # `type` y no solo la comparación, porque `1.0` y `True` son iguales a 1.
     if type(valor) is not int or valor not in (0, 1):
         raise ValueError("El valor debe ser 0 o 1")
     return valor == 1
 
 
-def consultar(sentencia, valores=()):
+def consultar(
+    sentencia: str, valores: tuple[int | None, ...] = ()
+) -> list[sqlite3.Row]:
+    """Ejecuta una consulta en el fichero de datos.
+
+    Args:
+        sentencia: Sentencia `SELECT`, con un `?` por cada valor.
+        valores: Valores de la consulta, en el mismo orden.
+
+    Returns:
+        Las filas encontradas, sin validar.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+    """
     with conectar(RUTA_DB) as conexion:
         return conexion.execute(sentencia, valores).fetchall()
 
 
-def guardar(sentencia, valores):
+def guardar(sentencia: str, valores: dict[str, Any]) -> None:
+    """Guarda un cambio en el fichero de datos, entero o nada.
+
+    Args:
+        sentencia: Sentencia `INSERT` o `UPDATE`, con un `:nombre` por cada
+            valor.
+        valores: Valores del cambio, por su nombre.
+
+    Raises:
+        OverflowError: Si un entero no cabe en SQLite.
+        sqlite3.Error: Si no se puede escribir el fichero.
+        ValueError: Si el cambio no afecta a ninguna fila.
+    """
+    # La conexión es distinta de la que lee antes los datos: así, un 404 o un
+    # 409 no dependen de que se pueda escribir (P-51). El segundo `conexion`
+    # confirma el cambio o, si hay un error, lo deshace.
     with conectar(RUTA_DB) as conexion, conexion:
         if conexion.execute(sentencia, valores).rowcount == 0:
             raise ValueError("Los datos que se modifican ya no existen")
 
 
-def limitar_id(id_buscado):
+def limitar_id(id_buscado: int) -> int | None:
+    """Prepara un id para buscarlo en la base de datos.
+
+    Args:
+        id_buscado: Id de la petición, que puede ser cualquier entero.
+
+    Returns:
+        El mismo id o, si no cabe en un entero de SQLite, `None`.
+    """
+    # Un entero mayor daría un `OverflowError`. `None` es `NULL`, que no
+    # coincide con ninguna fila: el id no existe (HU-17-C2).
     return id_buscado if -(2**63) <= id_buscado < 2**63 else None
 
 
-def consultar_ids_y_emails():
+def consultar_ids_y_emails() -> list[sqlite3.Row]:
+    """Lee el id y el email de todos los empleados.
+
+    No valida los demás datos: ni el alta ni la actualización los necesitan
+    (P-54).
+
+    Returns:
+        Una fila por empleado, con las columnas `id` y `email`.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si algún id no es un entero o algún email no es un
+            texto.
+    """
     filas = consultar("SELECT id, email FROM empleados")
     if any(
         type(fila["id"]) is not int or type(fila["email"]) is not str
@@ -186,8 +365,17 @@ def consultar_ids_y_emails():
     return filas
 
 
-def consultar_ids_de_contratos():
-    ids = [
+def consultar_ids_de_contratos() -> list[int]:
+    """Lee los ids de todos los contratos, también los anulados.
+
+    Returns:
+        Los ids, sin un orden concreto.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si algún id no es un entero.
+    """
+    ids: list[int] = [
         fila["id_contrato"]
         for fila in consultar("SELECT id_contrato FROM contratos")
     ]
@@ -407,7 +595,16 @@ def crear_contrato(id_empleado: int, datos: ContratoCrear) -> Contrato:
     return contrato
 
 
-def preparar_contrato(contrato):
+def preparar_contrato(contrato: Contrato) -> dict[str, Any]:
+    """Prepara los datos de un contrato para guardarlos.
+
+    Args:
+        contrato: Contrato que se va a guardar.
+
+    Returns:
+        El valor de cada columna de la tabla `contratos`, por su nombre.
+    """
+    # `anulado` se añade aparte porque `Contrato` lo omite si es `False`.
     return contrato.model_dump(mode="json") | {"anulado": contrato.anulado}
 
 
