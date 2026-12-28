@@ -26,6 +26,7 @@ from tests.utilidades import (
     comprobar_422_reducido_del_cuerpo,
     comprobar_empleado,
     comprobar_fichero_danado,
+    comprobar_listado,
     comprobar_no_encontrado,
     comprobar_no_guarda_nada,
     comprobar_queda_como_estaba,
@@ -585,6 +586,163 @@ def test_ca77_filtro_por_activo_admite_1_y_0(cliente_con_guardados, activo, espe
 
     assert respuesta.status_code == 200
     assert respuesta.json() == esperados
+
+
+# --- listado: búsqueda por nombre ---
+
+# La misma ó, escrita con un carácter o con dos: la letra y el signo de la tilde.
+O_COMPUESTA = "\u00f3"
+O_DESCOMPUESTA = "o\u0301"
+
+ANA_COMPUESTA = ANA | {"nombre": f"Ana L{O_COMPUESTA}pez"}
+ANA_DESCOMPUESTA = ANA | {"nombre": f"Ana L{O_DESCOMPUESTA}pez"}
+LUIS_LOPEZ = LUIS | {"nombre": "Juan López"}
+MARTA_LOPEZ = MARTA | {"nombre": "Marta López"}
+
+
+@pytest.mark.parametrize(
+    ("guardados", "consulta", "esperados"),
+    [
+        pytest.param(
+            [ANA, LUIS, MARTA], {"nombre": "lóp"}, [ANA], id="ca244-parte-del-nombre"
+        ),
+        *(
+            pytest.param(
+                [ANA, LUIS, MARTA], {"nombre": nombre}, [ANA], id=f"ca245-{caso}"
+            )
+            for caso, nombre in (
+                ("sin-tilde", "lopez"),
+                ("mayusculas", "LÓPEZ"),
+                ("tal-cual", "López"),
+            )
+        ),
+        pytest.param(
+            [ANA_COMPUESTA, LUIS, MARTA],
+            {"nombre": f"l{O_DESCOMPUESTA}pez"},
+            [ANA_COMPUESTA],
+            id="ca247-guardado-compuesto-y-busqueda-descompuesta",
+        ),
+        pytest.param(
+            [ANA_DESCOMPUESTA, LUIS, MARTA],
+            {"nombre": f"l{O_COMPUESTA}pez"},
+            [ANA_DESCOMPUESTA],
+            id="ca247-guardado-descompuesto-y-busqueda-compuesta",
+        ),
+        pytest.param(
+            [ANA, LUIS_LOPEZ, MARTA],
+            {"nombre": "lopez", "cargo": "analista"},
+            [LUIS_LOPEZ],
+            id="ca248-con-cargo",
+        ),
+        pytest.param(
+            [ANA, LUIS, MARTA_LOPEZ],
+            {"nombre": "lopez", "activo": "true"},
+            [ANA],
+            id="ca249-con-activo",
+        ),
+        pytest.param(
+            [ANA, LUIS, MARTA_LOPEZ],
+            {"nombre": "lopez"},
+            [ANA, MARTA_LOPEZ],
+            id="ca250-activos-y-de-baja",
+        ),
+        pytest.param(
+            [ANA, LUIS, MARTA], {"nombre": "garcía"}, [], id="ca251-sin-coincidencias"
+        ),
+        pytest.param(
+            [ANA, LUIS, MARTA], {"nombre": " lopez "}, [ANA], id="ca253-recorta-extremos"
+        ),
+        pytest.param(
+            [ANA, LUIS, MARTA], {"nombre": "ana lopez"}, [ANA], id="ca254-mismo-orden"
+        ),
+        pytest.param(
+            [ANA, LUIS, MARTA], {"nombre": "lopez ana"}, [], id="ca254-otro-orden"
+        ),
+        pytest.param(
+            [MARTA_LOPEZ, LUIS, ANA],
+            {"nombre": "lopez"},
+            [ANA, MARTA_LOPEZ],
+            id="ca255-ordena-por-id",
+        ),
+    ],
+)
+def test_ca244_245_247_248_249_250_251_253_254_255_busqueda_por_nombre(
+    guardados, consulta, esperados
+):
+    escribir_empleados(*guardados)
+
+    with TestClient(app) as cliente:
+        respuesta = cliente.get("/empleados", params=consulta)
+
+    comprobar_listado(respuesta, esperados)
+
+
+@pytest.mark.parametrize(
+    ("guardado", "buscado", "se_encuentra"),
+    [
+        pytest.param("Eva Lopez", "lópez", True, id="ca246-tilde-solo-en-la-busqueda"),
+        pytest.param("Eva Muñoz", "munoz", True, id="ca259-enie-solo-en-el-nombre"),
+        pytest.param("Luis Munoz", "muñoz", True, id="ca259-enie-solo-en-la-busqueda"),
+        pytest.param("Juan Agüero", "aguero", True, id="ca260-dieresis-en-el-nombre"),
+        pytest.param("Rosa Aguero", "agüero", True, id="ca260-dieresis-en-la-busqueda"),
+        pytest.param("Eva Françoise", "francoise", True, id="ca260-cedilla"),
+        pytest.param("Eva Sørensen", "SØRENSEN", True, id="ca261-misma-letra"),
+        pytest.param("Eva Sørensen", "sorensen", False, id="ca261-o-con-trazo"),
+        pytest.param("Łukasz Gil", "lukasz", False, id="ca261-l-con-trazo"),
+        pytest.param("Eva Weiß", "weiss", True, id="ca279-eszett-en-el-nombre"),
+        pytest.param("Luis Weiss", "weiß", True, id="ca279-eszett-en-la-busqueda"),
+        pytest.param("Ana  López", "ana lopez", False, id="ca280-dos-espacios"),
+    ],
+)
+def test_ca246_259_260_261_279_280_letras_equivalentes(guardado, buscado, se_encuentra):
+    ana = ANA | {"nombre": guardado}
+    escribir_empleados(ana, LUIS, MARTA)
+
+    with TestClient(app) as cliente:
+        respuesta = cliente.get("/empleados", params={"nombre": buscado})
+
+    comprobar_listado(respuesta, [ana] if se_encuentra else [])
+
+
+@pytest.mark.parametrize(
+    ("consulta", "parametro"),
+    [
+        pytest.param({"nombre": ""}, "nombre", id="ca252-vacio"),
+        pytest.param({"nombre": "  "}, "nombre", id="ca252-dos-espacios"),
+        pytest.param({"nombre": "\t"}, "nombre", id="ca252-tabulador"),
+        pytest.param({"nombre": "\u0301"}, "nombre", id="ca252-solo-un-signo"),
+        pytest.param(
+            {"nombre": "lopez", "puesto": "analista"}, "puesto", id="ca258-desconocido"
+        ),
+    ],
+)
+def test_ca252_258_busqueda_no_valida_da_422(cliente_con_guardados, consulta, parametro):
+    respuesta = cliente_con_guardados.get("/empleados", params=consulta)
+
+    comprobar_422_de_un_parametro(respuesta, parametro)
+
+
+def test_ca256_nombre_repetido_usa_el_ultimo_valor(cliente_con_guardados):
+    respuesta = cliente_con_guardados.get(
+        "/empleados", params={"nombre": ["perez", "lopez"]}
+    )
+
+    assert respuesta.request.url.query == b"nombre=perez&nombre=lopez"
+    comprobar_listado(respuesta, [ANA])
+
+
+@pytest.mark.parametrize(
+    ("consulta", "esperados"),
+    [
+        pytest.param({}, [ANA, LUIS, MARTA], id="ca257-sin-filtros"),
+        pytest.param({"cargo": "analista"}, [LUIS], id="ca257-cargo"),
+        pytest.param({"activo": "false"}, [MARTA], id="ca257-activo"),
+    ],
+)
+def test_ca257_listado_sin_nombre_no_cambia(cliente_con_guardados, consulta, esperados):
+    respuesta = cliente_con_guardados.get("/empleados", params=consulta)
+
+    comprobar_listado(respuesta, esperados)
 
 
 # --- actualización ---

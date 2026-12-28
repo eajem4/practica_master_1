@@ -29,6 +29,7 @@ async def arrancar(app: FastAPI) -> AsyncIterator[None]:
 app: FastAPI = FastAPI(title="Directorio de empleados", lifespan=arrancar)
 app.include_router(empleados.router)
 app.include_router(contratos.router)
+app.include_router(contratos.router_contratos)
 
 
 @app.exception_handler(RequestValidationError)

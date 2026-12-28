@@ -68,6 +68,18 @@ TEMPORAL_MARTA = {
     "tipo": "temporal",
 }
 
+# "El temporal de Luis" (sección 7).
+TEMPORAL_LUIS = INDEFINIDO_LUIS | {"fecha_fin": "2026-12-31", "tipo": "temporal"}
+
+# "El solape de Ana" (sección 7), el del temporal y las prácticas de Ana.
+SOLAPE_ANA = {
+    "id_empleado": 1,
+    "id_contrato_menor": 1,
+    "id_contrato_mayor": 3,
+    "primer_dia": "2026-03-01",
+    "ultimo_dia": "2026-06-30",
+}
+
 # Sustituto suelto: no se puede codificar en UTF-8 (glosario de la spec).
 NO_CODIFICABLE = "\ud800"
 
@@ -79,6 +91,8 @@ FICHERO_CORTADO = '{"empleados": [{"id": 1, "nombre": "Ana'
 NO_ENCONTRADO = {"detail": "Empleado no encontrado"}
 EMAIL_REPETIDO = {"detail": "Ya existe un empleado con ese email"}
 EMPLEADO_DE_BAJA = {"detail": "El empleado está de baja"}
+CONTRATO_NO_ENCONTRADO = {"detail": "Contrato no encontrado"}
+CONTRATO_ANULADO = {"detail": "El contrato está anulado"}
 CUERPO_ILEGIBLE = {"detail": "There was an error parsing the body"}
 
 
@@ -157,6 +171,25 @@ def enviar_contrato(cliente, id_empleado, datos):
         content=cuerpo,
         headers={"content-type": "application/json"},
     )
+
+
+def enviar_correccion(cliente, id_contrato, datos):
+    """Envía un `PUT /contratos/{id_contrato}`.
+
+    `datos` es un diccionario, que se envía con lo que no es ASCII como escapes JSON, o
+    un texto o bytes, que se envían tal cual.
+    """
+    cuerpo = json.dumps(datos, ensure_ascii=True) if isinstance(datos, dict) else datos
+    return cliente.put(
+        f"/contratos/{id_contrato}",
+        content=cuerpo,
+        headers={"content-type": "application/json"},
+    )
+
+
+def anulado(contrato):
+    """Ese contrato de ejemplo, anulado: con un séptimo campo, `anulado`."""
+    return contrato | {"anulado": True}
 
 
 # --- arranque y fecha de hoy ---
@@ -343,3 +376,50 @@ def comprobar_fichero_danado(accion):
     with pytest.raises(ValueError) as error:
         accion()
     assert str(error.value) == f"Fichero de datos dañado: {storage.RUTA_DB}"
+
+
+def comprobar_422_de_la_ruta(respuesta):
+    """Comprueba un 422 con un único error, el del `id_contrato` de la ruta."""
+    comprobar_422(respuesta)
+    detalle = respuesta.json()["detail"]
+    assert len(detalle) == 1
+    assert detalle[0]["loc"] == ["path", "id_contrato"]
+
+
+def comprobar_422_de_varios(respuesta, *locs):
+    """Comprueba un 422 con exactamente un error por cada `loc`, en cualquier orden."""
+    comprobar_422(respuesta)
+    recibidos = [error["loc"] for error in respuesta.json()["detail"]]
+    assert sorted(recibidos) == sorted(locs)
+
+
+def comprobar_contrato(respuesta, contrato):
+    """Comprueba un 200 cuyo cuerpo es exactamente ese contrato, sin otros campos."""
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json() == contrato
+
+
+def comprobar_contrato_no_encontrado(respuesta):
+    """Comprueba el 404 de un contrato, que no es el de una ruta que no existe."""
+    assert respuesta.status_code == 404, respuesta.text
+    assert respuesta.json() == CONTRATO_NO_ENCONTRADO
+
+
+def comprobar_contrato_como_estaba(cliente, contrato, contenido_antes):
+    """Sección 7: la consulta devuelve el mismo contrato y el fichero es idéntico."""
+    comprobar_contrato(cliente.get(f"/contratos/{contrato['id_contrato']}"), contrato)
+    assert storage.RUTA_DB.read_bytes() == contenido_antes
+
+
+def corregir_contrato(cliente, contrato, **cambios):
+    """Corrige un contrato con esos cambios; comprueba que se acepta y cómo queda."""
+    respuesta = enviar_correccion(
+        cliente, contrato["id_contrato"], datos_contrato(contrato, **cambios)
+    )
+    comprobar_contrato(respuesta, contrato | cambios)
+
+
+def anular_contrato(cliente, contrato):
+    """Anula un contrato y comprueba que se acepta y que se recibe anulado."""
+    respuesta = cliente.delete(f"/contratos/{contrato['id_contrato']}")
+    comprobar_contrato(respuesta, anulado(contrato))

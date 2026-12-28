@@ -7,6 +7,7 @@ sustituirse por otra ruta, como hacen los tests.
 import json
 import os
 from datetime import date
+from itertools import combinations, groupby
 from pathlib import Path
 
 from app.models import (
@@ -17,6 +18,8 @@ from app.models import (
     EmpleadoActualizar,
     EmpleadoCrear,
     FicheroDatos,
+    Solape,
+    normalizar_nombre,
 )
 
 RUTA_DB: Path = Path("db/empleados.json")
@@ -240,7 +243,7 @@ def obtener_empleado(id_empleado: int) -> Empleado | None:
 
 
 def listar_empleados(
-    cargo: Cargo | None, activo: bool | None
+    cargo: Cargo | None, activo: bool | None, nombre: str | None
 ) -> list[Empleado]:
     """Lista los empleados que cumplen todos los filtros indicados.
 
@@ -248,6 +251,8 @@ def listar_empleados(
         cargo: Cargo que deben tener, o `None` para no filtrar por cargo.
         activo: `True` para los activos, `False` para los de baja o `None`
             para no filtrar por estado.
+        nombre: Texto que debe contener el nombre, ya preparado por
+            `FiltrosEmpleados`, o `None` para no filtrar por nombre.
 
     Returns:
         Los empleados encontrados, ordenados por id de menor a mayor. La
@@ -259,6 +264,7 @@ def listar_empleados(
         for empleado in empleados.values()
         if (cargo is None or empleado.cargo == cargo)
         and (activo is None or empleado.activo == activo)
+        and (nombre is None or nombre in normalizar_nombre(empleado.nombre))
     ]
     return sorted(encontrados, key=lambda empleado: empleado.id)
 
@@ -293,6 +299,93 @@ def crear_contrato(id_empleado: int, datos: ContratoCrear) -> Contrato:
     return contrato
 
 
+def obtener_contrato(id_contrato: int) -> Contrato | None:
+    """Busca un contrato por su id.
+
+    Args:
+        id_contrato: Id del contrato.
+
+    Returns:
+        El contrato, anulado o no, o `None` si no existe.
+    """
+    return contratos.get(id_contrato)
+
+
+def corregir_contrato(id_contrato: int, datos: ContratoCrear) -> Contrato:
+    """Sustituye los datos de un contrato, salvo sus ids, y los guarda.
+
+    No comprueba si el contrato está anulado: lo hace antes quien la llama.
+    Si lo estuviera, dejaría de estarlo.
+
+    Args:
+        id_contrato: Id del contrato.
+        datos: Datos nuevos, ya validados.
+
+    Returns:
+        El contrato con los datos nuevos y el mismo empleado.
+
+    Raises:
+        KeyError: Si no hay ningún contrato con ese id.
+        OSError: Si no se puede escribir el fichero. El contrato no cambia.
+    """
+    return sustituir_contrato(
+        Contrato(
+            id_contrato=id_contrato,
+            id_empleado=contratos[id_contrato].id_empleado,
+            **datos.model_dump(),
+        )
+    )
+
+
+def anular_contrato(id_contrato: int) -> Contrato:
+    """Marca un contrato como anulado, sin borrarlo, y lo guarda.
+
+    Si ya estaba anulado, sigue igual.
+
+    Args:
+        id_contrato: Id del contrato.
+
+    Returns:
+        El contrato con `anulado=True`.
+
+    Raises:
+        KeyError: Si no hay ningún contrato con ese id.
+        OSError: Si no se puede escribir el fichero. El contrato no cambia.
+    """
+    # Copia sin validar: solo cambia la marca y los demás datos, que ya se
+    # validaron, se conservan tal cual (RN-27).
+    return sustituir_contrato(
+        contratos[id_contrato].model_copy(update={"anulado": True})
+    )
+
+
+def sustituir_contrato(nuevo: Contrato) -> Contrato:
+    """Pone un contrato en el lugar del que tiene su mismo id y lo guarda.
+
+    El orden de los contratos en el fichero no cambia.
+
+    Args:
+        nuevo: Contrato ya modificado, con el id de uno registrado.
+
+    Returns:
+        El mismo contrato que recibe.
+
+    Raises:
+        OSError: Si no se puede escribir el fichero. Los contratos en
+            memoria no cambian.
+    """
+    # Primero el fichero: si falla, el cambio no queda solo en memoria.
+    guardar(
+        list(empleados.values()),
+        [
+            nuevo if contrato.id_contrato == nuevo.id_contrato else contrato
+            for contrato in contratos.values()
+        ],
+    )
+    contratos[nuevo.id_contrato] = nuevo
+    return nuevo
+
+
 def hoy() -> date:
     """Devuelve la fecha con la que se decide si un contrato ha vencido.
 
@@ -305,9 +398,9 @@ def hoy() -> date:
 
 
 def listar_contratos(
-    id_empleado: int, vencidos: bool | None
+    id_empleado: int, vencidos: bool | None, anulados: bool
 ) -> list[Contrato]:
-    """Lista los contratos de un empleado, con filtro o sin él.
+    """Lista los contratos de un empleado, anulados o sin anular.
 
     No comprueba si el empleado existe: lo hace antes quien la llama.
 
@@ -316,6 +409,7 @@ def listar_contratos(
         vencidos: `True` para los que terminaron antes de hoy, `False` para
             los demás, también los que no tienen fecha de fin, o `None`
             para no filtrar.
+        anulados: `True` para los anulados, `False` para los demás.
 
     Returns:
         Los contratos encontrados, ordenados por id de menor a mayor. La
@@ -325,6 +419,7 @@ def listar_contratos(
         contrato
         for contrato in contratos.values()
         if contrato.id_empleado == id_empleado
+        and contrato.anulado == anulados
     ]
     # Se compara con `None` porque `vencidos=False` también es un filtro.
     if vencidos is not None:
@@ -339,3 +434,73 @@ def listar_contratos(
             )
         ]
     return sorted(encontrados, key=lambda contrato: contrato.id_contrato)
+
+
+def listar_contratos_por_fin(
+    fin_desde: date, fin_hasta: date, anulados: bool
+) -> list[Contrato]:
+    """Lista los contratos de la empresa que terminan entre dos fechas.
+
+    Los que no tienen fecha de fin no aparecen nunca.
+
+    Args:
+        fin_desde: Primera fecha de fin que se busca, incluida.
+        fin_hasta: Última fecha de fin que se busca, incluida.
+        anulados: `True` para los anulados, `False` para los demás.
+
+    Returns:
+        Los contratos encontrados, de empleados activos y de baja,
+        ordenados por id de menor a mayor. La lista está vacía si no hay
+        ninguno.
+    """
+    encontrados = [
+        contrato
+        for contrato in contratos.values()
+        if contrato.fecha_fin is not None
+        and fin_desde <= contrato.fecha_fin <= fin_hasta
+        and contrato.anulado == anulados
+    ]
+    return sorted(encontrados, key=lambda contrato: contrato.id_contrato)
+
+
+def listar_solapes() -> list[Solape]:
+    """Busca los contratos sin anular de un mismo empleado que se solapan.
+
+    Dos contratos se solapan si tienen algún día en común. La fecha de fin
+    cuenta como día de contrato, y uno sin fecha de fin no termina nunca
+    (RN-34).
+
+    Returns:
+        Un solape por cada pareja de contratos, de empleados activos y de
+        baja, ordenados por el id del empleado, el del contrato menor y el
+        del mayor. La lista está vacía si no hay ninguno.
+    """
+    # Este orden sirve para `groupby`, que solo agrupa elementos seguidos, y
+    # hace que las parejas salgan ya ordenadas, con el id menor primero.
+    sin_anular = sorted(
+        (contrato for contrato in contratos.values() if not contrato.anulado),
+        key=lambda contrato: (contrato.id_empleado, contrato.id_contrato),
+    )
+    solapes: list[Solape] = []
+    for id_empleado, grupo in groupby(
+        sin_anular, key=lambda contrato: contrato.id_empleado
+    ):
+        for menor, mayor in combinations(grupo, 2):
+            primer_dia = max(menor.fecha_inicio, mayor.fecha_inicio)
+            fechas_fin = [
+                contrato.fecha_fin
+                for contrato in (menor, mayor)
+                if contrato.fecha_fin is not None
+            ]
+            ultimo_dia = min(fechas_fin, default=None)
+            if ultimo_dia is None or primer_dia <= ultimo_dia:
+                solapes.append(
+                    Solape(
+                        id_empleado=id_empleado,
+                        id_contrato_menor=menor.id_contrato,
+                        id_contrato_mayor=mayor.id_contrato,
+                        primer_dia=primer_dia,
+                        ultimo_dia=ultimo_dia,
+                    )
+                )
+    return solapes
