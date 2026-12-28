@@ -23,7 +23,7 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-15 | Buscar empleados por nombre | Media | S | Terminada (sprint 05) |
 | HU-16 | Ver los contratos solapados | Baja | M | Terminada (sprint 05) |
 | HU-17 | Guardar los datos en una base de datos SQLite | Alta | M | Terminada (sprint 06) |
-| HU-18 | Guardar los datos en PostgreSQL | Alta | M | En sprint 07 |
+| HU-18 | Guardar los datos en PostgreSQL | Alta | M | Terminada (sprint 07) |
 
 Estados: Pendiente, En sprint NN, Terminada (sprint NN), Descartada.
 
@@ -47,8 +47,8 @@ Ninguno. Ya están hechos:
 Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
 usuario no gana nada nuevo, ni ajustes, porque tocan la spec o los tests. Los lleva a la spec el `arquitecto`.
 
-No queda nada pendiente: la spec v6.3 recoge todas las historias terminadas. Lo que W-7 y W-9 señalaban sobre RN-35 y P-48, en
-el cierre de `docs/sprints/sprint-06.md`, se resuelve con HU-18: el `arquitecto` revisa esas dos reglas una por una.
+No queda nada pendiente: la spec v7.3 recoge todas las historias terminadas. Lo que W-7 y W-9 señalaban en el cierre de
+`docs/sprints/sprint-06.md` era sobre SQLite y ya no se aplica: RN-41 sustituye a RN-35, y P-48 sigue en vigor con PostgreSQL.
 
 ## Cobertura del enunciado
 
@@ -106,7 +106,9 @@ El humano dio el motivo de HU-15 y confirmó el beneficio ("para…") de las dem
   aparta, con PostgreSQL, y es igualmente una decisión suya recogida ahí.
 - **Pruebas (criterio 5):** la rúbrica pide que todas pasen al ejecutar `pytest`. Desde HU-18 hace falta un PostgreSQL en
   marcha con la base de datos de los tests: sin él, la suite no se puede ejecutar. El proyecto no usa Docker ni scripts para
-  prepararlo: lo hace el humano por su cuenta. `README.md` tiene que decir qué hace falta. La versión del enunciado, en la rama `entrega`, no cambia.
+  prepararlo: lo hace el humano por su cuenta. `README.md` explica qué hace falta. El humano ha decidido entregar la rama
+  `postgresql`, así que el riesgo sigue vigente y conviene avisar al evaluador. La versión del enunciado, en la rama `entrega`,
+  no cambia.
 - **Modelo Empleado (criterio 1):** HU-18 rechaza además un nombre con el carácter nulo. Lo que pide la rúbrica no cambia.
 
 ## Detalle
@@ -921,7 +923,8 @@ Seguridad de los tests:
   servidor. Solo se comparan las direcciones: el mismo servidor escrito con otros dos nombres distintos no se detecta. Si falta
   `DATABASE_URL`, no hay nada que comparar y la suite sigue.
 
-**Choca con:** el propio humano pide sustituir o eliminar estas reglas en `docs/criterios-postgresql.md`:
+**Choca con:** nada pendiente: la spec v7.3 ya describe PostgreSQL. Estos eran los choques; el propio humano pidió sustituir o
+eliminar estas reglas en `docs/criterios-postgresql.md`:
 - **RN-35 a RN-40, P-47 a P-54 y los CA sobre el fichero** (cortado, con 0 bytes, sin permisos, bloqueado, con el disco
   lleno): hablan de SQLite. El `arquitecto` decide uno por uno si se elimina, se sustituye por C7 a C11, C14 o C15, o sigue en vigor
   porque trata de los datos y no del fichero. C13 y C14 ya deciden una parte: los datos no válidos y las tablas que no se pueden
@@ -948,7 +951,8 @@ supuestos del `arquitecto`.
 - **Pasan a criterios:** P-57 precisa C13; P-59 es C15 y el fallo al crear las tablas de C7; P-61 precisa C4 y C5, y P-62, C12.
   El texto exacto de los avisos está en P-59.
 - **P-63 no añade criterios:** dice cómo se comprueba, no qué hace la API. Los tests simulan que PostgreSQL está parado. La parada
-  de verdad (C3 y C9) la comprueba el humano una vez, a mano, durante el paso 7.
+  de verdad (C3 y C9) la comprueba el humano una vez, a mano, durante el paso 7. Está hecha: el resultado, y quién comprobó cada
+  parte, está en el cierre de `docs/sprints/sprint-07.md`.
 
 **Fuera de la historia, según el humano:** usuarios y permisos en la API, pool de conexiones, varios procesos, migraciones con
 Alembic, copias de seguridad y despliegue en un servidor.

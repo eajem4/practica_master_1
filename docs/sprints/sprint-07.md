@@ -1,8 +1,8 @@
 # Sprint 07
 
-**Estado:** Aprobado
+**Estado:** Cerrado
 **Inicio:** 2026-12-28
-**Cierre:** —
+**Cierre:** 2026-12-28
 
 El humano aprobó el objetivo y la historia el 2026-12-28, y decidió que es el `último sprint`.
 
@@ -15,7 +15,7 @@ la API seguirá respondiendo igual que hasta ahora.
 
 | ID | Historia | Tamaño | Resultado |
 |----|----------|--------|-----------|
-| HU-18 | Guardar los datos en PostgreSQL | M | — |
+| HU-18 | Guardar los datos en PostgreSQL | M | Terminada |
 
 El detalle y los criterios están en `docs/backlog.md`.
 
@@ -257,9 +257,45 @@ Donde pone "solo la referencia", el CA cita ahora la regla nueva y su comportami
 ## Cierre
 
 <!-- La rellena el product-owner en modo cerrar -->
-- **Historias terminadas:**
-- **Vuelven al backlog, y por qué:**
+- **Historias terminadas:** HU-18. Objetivo cumplido. No queda ninguna historia pendiente en el backlog.
+- **Vuelven al backlog, y por qué:** ninguna.
 - **Resultados de los informes (tests, mypy, qa-tester, criticator):**
-- **Deuda técnica:**
-- **Qué ha funcionado:**
-- **Qué cambiar en el próximo sprint:**
+  - **Tests y mypy:** 506 tests en verde. `mypy app` sin errores en 7 ficheros.
+  - **`qa-tester`:** OK con avisos, 0 KO y 6 WARNING. En OK los 92 CA del sprint: 20 nuevos, 62 modificados y 10 eliminados. Sin
+    hallazgos de PEP 8. Los tests anteriores se adaptaron por la excepción del sprint 07, sin cambiar lo que comprueban de la API.
+  - **`criticator` (`final`):** APTO CON RIESGOS, sin BLOQUEANTE. Los 15 criterios de HU-18 tienen CA, tarea y test, y los 317 CA en
+    vigor tienen test. Sus hallazgos:
+    - **R1 (RIESGO RÚBRICA), sigue vigente:** `pytest` necesita un PostgreSQL preparado: servidor, dos bases de datos y `.env`. Ver
+      "Rama de entrega", más abajo.
+    - **I1:** faltaba el resultado de la prueba a mano. Resuelto: está justo debajo.
+    - **I2:** variables sobrantes en `.env.example`. Resuelto (commit `87afd5b`).
+    - **I3:** "Pendientes de la spec" del backlog, atrasado. Corregido en este cierre.
+    - **S1 y S2:** sin acción.
+  - **Rúbrica:** cubiertos los cinco criterios, con el riesgo R1 en el 5.
+- **Prueba a mano con PostgreSQL parado de verdad (P-63, HU-18-C3 y HU-18-C9):**
+  - **Parado, con la API en marcha:** `GET /empleados` dio 500 (comprobado por la sesión principal) y el alta de "Prueba Dos" dio 500
+    (lo dice el humano). "Prueba Dos" está guardada porque el humano ya la había enviado antes, con PostgreSQL en marcha.
+  - **Al volver PostgreSQL:** la API respondió 200 sin reiniciarla (lo dice el humano). No se fijó en si seguían los datos.
+  - **Al arrancar la API de nuevo después de la parada:** los dos empleados seguían ahí (lo comprobó la sesión principal, no el
+    humano).
+- **Decisión del humano sobre los avisos del `qa-tester`:** ignorar W1 a W4 y W6. No se corrigen ni se anotan como deuda o historias.
+  - **W1:** ningún CA ni test comprueba las claves primarias ni la ajena de la sección 4 de la spec. Existen: la sesión principal las
+    consultó en el servidor.
+  - **W2:** si la conexión se abre y falla `SET lock_timeout`, `conectar()` no la cierra de forma explícita.
+  - **W3:** con varios servidores en la dirección, si el primero acepta y no contesta, se agotan los 5 segundos sin probar el segundo.
+  - **W4:** `crear_tablas()` fallaría sobre una tabla `empleados` sin clave primaria; la API nunca llega ahí.
+  - **W5, resuelto:** `README.md` describía SQLite; ya describe PostgreSQL (commit `c7af98f`).
+  - **W6:** algunos nombres de tests dicen "fichero"; el glosario de la spec lo admite.
+- **Rama de entrega:** el humano decide entregar `postgresql`, la rama principal de esta versión, y no `entrega`, que propuso el
+  `criticator` como alternativa a avisar al evaluador. Por eso conviene avisarle de que `pytest` necesita PostgreSQL; `README.md`
+  explica la preparación. Al escribir este cierre faltan la unión de `sprint-07` a `postgresql` y la etiqueta `cierre-07`, que hará
+  el humano.
+- **Deuda técnica:** ninguna anotada, por la decisión del humano sobre los avisos.
+- **Qué ha funcionado:** (propuestas; las revisa el humano)
+  - El plan pasó una sola vez por el `criticator`, y sus hallazgos se corrigieron juntos en la spec v7.3.
+  - El código no tuvo que volver atrás en los pasos 5 a 8: ningún KO ni BLOQUEANTE.
+- **Qué cambiar en el próximo sprint:** es el `último sprint`; valen si se retoma el proyecto. (propuestas; las revisa el humano)
+  - Numerar sin repetir los pasos de una prueba a mano y decir en cada uno si PostgreSQL está parado o en marcha. Unas instrucciones
+    con dos "punto 2" causaron una confusión.
+  - Decir en cada paso de una prueba a mano qué hay que mirar y anotar, también los datos y no solo el código de respuesta. En esta no
+    se supo si los datos seguían al volver PostgreSQL, y hubo que comprobarlo después.
