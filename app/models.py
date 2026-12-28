@@ -36,6 +36,18 @@ def es_codificable(texto: str) -> bool:
 
 
 def normalizar_nombre(texto: str) -> str:
+    """Prepara un texto para comparar nombres sin tildes ni mayúsculas.
+
+    Separa cada letra de sus signos, quita los signos y pliega las
+    mayúsculas (RN-33). Así, `Ñ` equivale a `n`, y `ß`, a `ss`. El
+    espaciado no cambia.
+
+    Args:
+        texto: Nombre de un empleado o texto que se busca.
+
+    Returns:
+        El texto preparado, que solo sirve para comparar.
+    """
     sin_signos = "".join(
         caracter
         for caracter in unicodedata.normalize("NFD", texto)
@@ -221,7 +233,11 @@ class FiltrosEmpleados(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         json_schema_extra={
-            "example": {"cargo": "desarrollador", "activo": True}
+            "example": {
+                "cargo": "desarrollador",
+                "activo": True,
+                "nombre": "lopez",
+            }
         },
     )
 
@@ -244,6 +260,21 @@ class FiltrosEmpleados(BaseModel):
     @field_validator("nombre")
     @classmethod
     def preparar_nombre(cls, valor: str) -> str:
+        """Prepara el texto que se busca para compararlo con los nombres.
+
+        No se ejecuta si el filtro no se envía.
+
+        Args:
+            valor: Texto recibido en la consulta.
+
+        Returns:
+            El texto normalizado con `normalizar_nombre` y sin espaciado al
+            principio ni al final.
+
+        Raises:
+            ValueError: Si no queda nada, porque el texto está vacío o solo
+                tiene espaciado y signos sueltos.
+        """
         buscado = normalizar_nombre(valor).strip()
         if not buscado:
             raise ValueError("El nombre que se busca no puede estar vacío")
@@ -358,7 +389,7 @@ class ContratoCrear(BaseModel):
 
 
 class Contrato(ContratoCrear):
-    """Contrato registrado, que pertenece a un empleado del directorio."""
+    """Contrato registrado de un empleado del directorio, anulado o no."""
 
     # Ejemplo propio: si no, heredaría el de `ContratoCrear`, sin los ids.
     model_config = ConfigDict(
@@ -378,6 +409,8 @@ class Contrato(ContratoCrear):
         gt=0, description="Identificador que asigna el sistema"
     )
     id_empleado: int = Field(description="Id del empleado contratado")
+    # `exclude_if`: un contrato sin anular conserva sus seis campos, sin
+    # `anulado`, en las respuestas y en el fichero de datos (RN-27).
     anulado: bool = Field(
         default=False,
         exclude_if=lambda valor: not valor,
@@ -394,7 +427,8 @@ class FiltrosContratos(BaseModel):
 
     # `forbid`: un parámetro desconocido se rechaza con 422 (RN-29).
     model_config = ConfigDict(
-        extra="forbid", json_schema_extra={"example": {"vencidos": True}}
+        extra="forbid",
+        json_schema_extra={"example": {"vencidos": True, "anulados": False}},
     )
 
     vencidos: bool | None = Field(
@@ -411,6 +445,13 @@ class FiltrosContratos(BaseModel):
 
 
 class FiltrosFinContratos(BaseModel):
+    """Filtros del listado de contratos que terminan entre dos fechas.
+
+    Las dos fechas son obligatorias y pueden ser la misma. Si no se envía
+    `anulados`, vale `False` y los anulados no aparecen.
+    """
+
+    # `forbid`: un parámetro desconocido se rechaza con 422 (RN-31).
     model_config = ConfigDict(
         extra="forbid",
         json_schema_extra={
@@ -418,6 +459,8 @@ class FiltrosFinContratos(BaseModel):
         },
     )
 
+    # No reordenar: el validador de `fin_hasta` usa el valor ya validado de
+    # `fin_desde`.
     fin_desde: date = Field(
         description="Primera fecha de fin que se busca, como `AAAA-MM-DD`"
     )
@@ -435,11 +478,40 @@ class FiltrosFinContratos(BaseModel):
     @field_validator("fin_desde", "fin_hasta", mode="before")
     @classmethod
     def leer_fecha(cls, valor: Any) -> date | None:
+        """Convierte en fecha un texto con el formato `AAAA-MM-DD`.
+
+        Admite lo mismo que las fechas de un contrato (P-34).
+
+        Args:
+            valor: Valor recibido en la consulta.
+
+        Returns:
+            Lo que devuelve `ContratoCrear.leer_fecha`.
+
+        Raises:
+            ValueError: Si no es un texto con ese formato o la fecha no
+                existe.
+        """
         return ContratoCrear.leer_fecha(valor)
 
     @field_validator("fin_hasta")
     @classmethod
     def comprobar_fin_hasta(cls, valor: date, info: ValidationInfo) -> date:
+        """Comprueba que `fin_hasta` no es anterior a `fin_desde`.
+
+        Si `fin_desde` falta o no es válida, no se compara con ella: ya
+        tiene su propio error (P-43).
+
+        Args:
+            valor: Última fecha de fin que se busca.
+            info: Contiene los campos ya validados.
+
+        Returns:
+            La misma fecha, sin cambios.
+
+        Raises:
+            ValueError: Si es anterior a `fin_desde`.
+        """
         desde = info.data.get("fin_desde")
         if desde is not None and valor < desde:
             raise ValueError("`fin_hasta` no puede ser anterior a `fin_desde`")
@@ -447,6 +519,11 @@ class FiltrosFinContratos(BaseModel):
 
 
 class Solape(BaseModel):
+    """Pareja de contratos sin anular de un empleado que se solapan.
+
+    No se guarda: se calcula en cada consulta.
+    """
+
     id_empleado: int = Field(description="Empleado de los dos contratos")
     id_contrato_menor: int = Field(
         description="Contrato de la pareja con el id más bajo"
@@ -462,6 +539,10 @@ class Solape(BaseModel):
 
 
 class SinFiltros(BaseModel):
+    """Consulta que no admite ningún parámetro."""
+
+    # Un modelo vacío con `forbid` rechaza con 422 cualquier parámetro
+    # (RN-34). Sin él, FastAPI ignoraría los que no conoce.
     model_config = ConfigDict(extra="forbid")
 
 

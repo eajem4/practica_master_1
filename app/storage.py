@@ -300,10 +300,34 @@ def crear_contrato(id_empleado: int, datos: ContratoCrear) -> Contrato:
 
 
 def obtener_contrato(id_contrato: int) -> Contrato | None:
+    """Busca un contrato por su id.
+
+    Args:
+        id_contrato: Id del contrato.
+
+    Returns:
+        El contrato, anulado o no, o `None` si no existe.
+    """
     return contratos.get(id_contrato)
 
 
 def corregir_contrato(id_contrato: int, datos: ContratoCrear) -> Contrato:
+    """Sustituye los datos de un contrato, salvo sus ids, y los guarda.
+
+    No comprueba si el contrato está anulado: lo hace antes quien la llama.
+    Si lo estuviera, dejaría de estarlo.
+
+    Args:
+        id_contrato: Id del contrato.
+        datos: Datos nuevos, ya validados.
+
+    Returns:
+        El contrato con los datos nuevos y el mismo empleado.
+
+    Raises:
+        KeyError: Si no hay ningún contrato con ese id.
+        OSError: Si no se puede escribir el fichero. El contrato no cambia.
+    """
     return sustituir_contrato(
         Contrato(
             id_contrato=id_contrato,
@@ -314,12 +338,43 @@ def corregir_contrato(id_contrato: int, datos: ContratoCrear) -> Contrato:
 
 
 def anular_contrato(id_contrato: int) -> Contrato:
+    """Marca un contrato como anulado, sin borrarlo, y lo guarda.
+
+    Si ya estaba anulado, sigue igual.
+
+    Args:
+        id_contrato: Id del contrato.
+
+    Returns:
+        El contrato con `anulado=True`.
+
+    Raises:
+        KeyError: Si no hay ningún contrato con ese id.
+        OSError: Si no se puede escribir el fichero. El contrato no cambia.
+    """
+    # Copia sin validar: solo cambia la marca y los demás datos, que ya se
+    # validaron, se conservan tal cual (RN-27).
     return sustituir_contrato(
         contratos[id_contrato].model_copy(update={"anulado": True})
     )
 
 
 def sustituir_contrato(nuevo: Contrato) -> Contrato:
+    """Pone un contrato en el lugar del que tiene su mismo id y lo guarda.
+
+    El orden de los contratos en el fichero no cambia.
+
+    Args:
+        nuevo: Contrato ya modificado, con el id de uno registrado.
+
+    Returns:
+        El mismo contrato que recibe.
+
+    Raises:
+        OSError: Si no se puede escribir el fichero. Los contratos en
+            memoria no cambian.
+    """
+    # Primero el fichero: si falla, el cambio no queda solo en memoria.
     guardar(
         list(empleados.values()),
         [
@@ -384,6 +439,20 @@ def listar_contratos(
 def listar_contratos_por_fin(
     fin_desde: date, fin_hasta: date, anulados: bool
 ) -> list[Contrato]:
+    """Lista los contratos de la empresa que terminan entre dos fechas.
+
+    Los que no tienen fecha de fin no aparecen nunca.
+
+    Args:
+        fin_desde: Primera fecha de fin que se busca, incluida.
+        fin_hasta: Última fecha de fin que se busca, incluida.
+        anulados: `True` para los anulados, `False` para los demás.
+
+    Returns:
+        Los contratos encontrados, de empleados activos y de baja,
+        ordenados por id de menor a mayor. La lista está vacía si no hay
+        ninguno.
+    """
     encontrados = [
         contrato
         for contrato in contratos.values()
@@ -395,11 +464,24 @@ def listar_contratos_por_fin(
 
 
 def listar_solapes() -> list[Solape]:
+    """Busca los contratos sin anular de un mismo empleado que se solapan.
+
+    Dos contratos se solapan si tienen algún día en común. La fecha de fin
+    cuenta como día de contrato, y uno sin fecha de fin no termina nunca
+    (RN-34).
+
+    Returns:
+        Un solape por cada pareja de contratos, de empleados activos y de
+        baja, ordenados por el id del empleado, el del contrato menor y el
+        del mayor. La lista está vacía si no hay ninguno.
+    """
+    # Este orden sirve para `groupby`, que solo agrupa elementos seguidos, y
+    # hace que las parejas salgan ya ordenadas, con el id menor primero.
     sin_anular = sorted(
         (contrato for contrato in contratos.values() if not contrato.anulado),
         key=lambda contrato: (contrato.id_empleado, contrato.id_contrato),
     )
-    solapes = []
+    solapes: list[Solape] = []
     for id_empleado, grupo in groupby(
         sin_anular, key=lambda contrato: contrato.id_empleado
     ):
