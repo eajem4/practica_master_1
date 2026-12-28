@@ -9,6 +9,7 @@ from tests.utilidades import (
     ALTA_EVA,
     ANA,
     CONTRATO_ANULADO,
+    CUATRO_CONTRATOS,
     CUERPO_ILEGIBLE,
     EMPLEADO_DE_BAJA,
     INDEFINIDO_LUIS,
@@ -21,6 +22,7 @@ from tests.utilidades import (
     TEMPORAL_ANA,
     TEMPORAL_LUIS,
     TEMPORAL_MARTA,
+    abrir_fichero,
     alta_con_literal,
     anulado,
     anular_contrato,
@@ -47,7 +49,6 @@ from tests.utilidades import (
     enviar_correccion,
     escribir_datos,
     escribir_empleados,
-    escribir_texto,
     fijar_hoy,
     guardado_que_falla,
     leer_fichero,
@@ -57,21 +58,6 @@ from tests.utilidades import (
 
 # El indefinido de Luis, pero de Ana, como en CA-143 y CA-154 a CA-156.
 INDEFINIDO_ANA = INDEFINIDO_LUIS | {"id_empleado": 1}
-
-
-CUATRO_CONTRATOS = [TEMPORAL_ANA, INDEFINIDO_LUIS, PRACTICAS_ANA, TEMPORAL_MARTA]
-
-
-@pytest.fixture
-def cliente_con_contratos():
-    """API arrancada con los cuatro contratos de ejemplo; un fallo se recibe como un 500."""
-    with api_con_contratos(*CUATRO_CONTRATOS) as cliente:
-        yield cliente
-
-
-def arrancar_y_parar():
-    with TestClient(app):
-        pass
 
 
 # --- registro ---
@@ -106,7 +92,6 @@ def test_ca108_contratos_se_conservan_al_volver_a_arrancar():
     escribir_empleados(ANA, LUIS, MARTA)
     with TestClient(app) as cliente:
         registrar_contrato(cliente, TEMPORAL_ANA)
-    storage.reset()
 
     with TestClient(app) as cliente:
         nuevo = registrar_contrato(cliente, INDEFINIDO_LUIS)
@@ -840,7 +825,6 @@ def test_ca175_correccion_se_guarda_en_el_fichero_sin_parar_la_api(cliente_con_c
 def test_ca176_correccion_se_conserva_al_volver_a_arrancar():
     with api_con_contratos(*CUATRO_CONTRATOS) as cliente:
         corregir_contrato(cliente, TEMPORAL_ANA, salario_anual=26000)
-    storage.reset()
 
     with TestClient(app) as cliente:
         respuesta = cliente.get("/contratos/1")
@@ -988,7 +972,7 @@ def test_ca187_correccion_ignora_campos_desconocidos(cliente_con_contratos):
     respuesta = enviar_correccion(cliente_con_contratos, 1, datos)
 
     comprobar_contrato(respuesta, TEMPORAL_ANA_CORREGIDO)
-    assert "departamento" not in storage.RUTA_DB.read_text(encoding="utf-8")
+    assert b"departamento" not in storage.RUTA_DB.read_bytes()
 
 
 def test_ca188_correccion_admite_que_el_contrato_quede_solapado():
@@ -1055,7 +1039,6 @@ def test_ca193_anulacion_se_guarda_en_el_fichero_sin_parar_la_api(cliente_con_co
 def test_ca194_anulacion_se_conserva_al_volver_a_arrancar():
     with api_con_contratos(*CUATRO_CONTRATOS) as cliente:
         anular_contrato(cliente, TEMPORAL_ANA)
-    storage.reset()
 
     with TestClient(app) as cliente:
         respuesta = cliente.get("/contratos/1")
@@ -1165,7 +1148,9 @@ def test_ca204_correccion_ignora_anulado(cliente_con_contratos, marca):
 
     comprobar_contrato(respuesta, esperado)
     comprobar_contrato(cliente_con_contratos.get("/contratos/3"), esperado)
-    assert "anulado" not in storage.RUTA_DB.read_text(encoding="utf-8")
+    with abrir_fichero("ro") as conexion:
+        marcas = conexion.execute("SELECT anulado FROM contratos").fetchall()
+    assert marcas == [(0,)] * 4
 
 
 @pytest.mark.parametrize(
@@ -1564,65 +1549,6 @@ def test_ca277_solapados_usa_los_datos_de_cada_momento():
 # --- arranque ---
 
 
-def test_ca136_arranque_carga_el_formato_anterior_a_los_contratos():
-    escribir_texto(
-        """{
-          "empleados": [
-            {"id": 1, "nombre": "Ana López", "email": "ana@empresa.com",
-             "cargo": "desarrollador", "activo": true},
-            {"id": 2, "nombre": "Luis Pérez", "email": "luis@empresa.com",
-             "cargo": "analista", "activo": true},
-            {"id": 3, "nombre": "Marta Ruiz", "email": "marta@empresa.com",
-             "cargo": "soporte", "activo": false}
-          ],
-          "contratos": []
-        }"""
-    )
-
-    with TestClient(app) as cliente:
-        respuesta = cliente.get("/empleados")
-
-    assert respuesta.status_code == 200
-    assert respuesta.json() == [ANA, LUIS, MARTA]
-
-
-def test_ca167_arranque_admite_un_contrato_sin_la_clave_fecha_fin():
-    with api_con_contratos(sin_campo(INDEFINIDO_LUIS, "fecha_fin")) as cliente:
-        respuesta = cliente.get("/empleados/2/contratos")
-
-    comprobar_listado(respuesta, [INDEFINIDO_LUIS])
-
-
-def test_ca219_arranque_carga_el_formato_anterior_a_las_anulaciones():
-    escribir_texto(
-        """{
-          "empleados": [
-            {"id": 1, "nombre": "Ana López", "email": "ana@empresa.com",
-             "cargo": "desarrollador", "activo": true},
-            {"id": 2, "nombre": "Luis Pérez", "email": "luis@empresa.com",
-             "cargo": "analista", "activo": true},
-            {"id": 3, "nombre": "Marta Ruiz", "email": "marta@empresa.com",
-             "cargo": "soporte", "activo": false}
-          ],
-          "contratos": [
-            {"id_contrato": 1, "id_empleado": 1, "fecha_inicio": "2026-01-01",
-             "fecha_fin": "2026-06-30", "salario_anual": 24000.5, "tipo": "temporal"},
-            {"id_contrato": 2, "id_empleado": 2, "fecha_inicio": "2025-09-01",
-             "fecha_fin": null, "salario_anual": 30000, "tipo": "indefinido"}
-          ]
-        }"""
-    )
-    contenido_antes = storage.RUTA_DB.read_bytes()
-
-    with TestClient(app) as cliente:
-        sin_filtro = cliente.get("/empleados/1/contratos")
-        anulados = cliente.get("/empleados/1/contratos", params={"anulados": "true"})
-
-    comprobar_listado(sin_filtro, [TEMPORAL_ANA])
-    comprobar_listado(anulados, [])
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
-
-
 def test_ca222_marca_false_del_fichero_no_se_ve():
     escribir_datos([ANA], [TEMPORAL_ANA | {"anulado": False}])
 
@@ -1643,16 +1569,18 @@ def test_ca223_marca_false_del_fichero_no_se_vuelve_a_guardar():
 
 # --- fichero dañado ---
 
-EMPLEADO_INEXISTENTE = ([ANA], [TEMPORAL_ANA | {"id_empleado": 4}])
-ID_CONTRATO_REPETIDO = ([ANA, LUIS], [TEMPORAL_ANA, INDEFINIDO_LUIS | {"id_contrato": 1}])
-SALARIO_CERO = ([ANA], [TEMPORAL_ANA | {"salario_anual": 0}])
-
 
 @pytest.mark.parametrize(
     ("empleados", "contratos"),
     [
-        pytest.param(*EMPLEADO_INEXISTENTE, id="ca137-empleado-inexistente"),
-        pytest.param(*ID_CONTRATO_REPETIDO, id="ca138-id-contrato-repetido"),
+        pytest.param(
+            [ANA], [TEMPORAL_ANA | {"id_empleado": 4}], id="ca137-empleado-inexistente"
+        ),
+        pytest.param(
+            [ANA, LUIS],
+            [TEMPORAL_ANA, INDEFINIDO_LUIS | {"id_contrato": 1}],
+            id="ca138-id-contrato-repetido",
+        ),
         pytest.param([ANA], [sin_campo(TEMPORAL_ANA, "tipo")], id="ca139-sin-tipo"),
         pytest.param(
             [ANA],
@@ -1667,65 +1595,35 @@ SALARIO_CERO = ([ANA], [TEMPORAL_ANA | {"salario_anual": 0}])
             [TEMPORAL_ANA | {"fecha_fin": "2025-12-31"}],
             id="ca139-fin-anterior-al-inicio",
         ),
-        pytest.param(*SALARIO_CERO, id="ca139-salario-0"),
-        *(
-            pytest.param(
-                [ANA],
-                [alta_con_literal(TEMPORAL_ANA, "salario_anual", literal)],
-                id=f"ca139-salario-{literal}",
-            )
-            for literal in ("Infinity", "1e999")
+        pytest.param([ANA], [TEMPORAL_ANA | {"salario_anual": 0}], id="ca139-salario-0"),
+        pytest.param(
+            [ANA],
+            [TEMPORAL_ANA | {"salario_anual": float("inf")}],
+            id="ca139-salario-infinito",
         ),
     ],
 )
-def test_ca137_138_139_cargar_contratos_que_incumplen_el_formato(empleados, contratos):
-    escribir_datos(empleados, contratos)
+def test_ca137_138_139_arranque_con_contratos_que_incumplen_el_formato(
+    empleados, contratos
+):
+    escribir_datos(empleados, contratos, sin_restricciones=True)
 
-    comprobar_fichero_danado(storage.cargar)
+    comprobar_fichero_danado()
 
 
 @pytest.mark.parametrize(
-    ("empleados", "contratos"),
+    "marca",
     [
-        pytest.param(*EMPLEADO_INEXISTENTE, id="empleado-inexistente"),
-        pytest.param(*ID_CONTRATO_REPETIDO, id="id-contrato-repetido"),
-        pytest.param(*SALARIO_CERO, id="salario-0"),
+        pytest.param("quizás", id="texto"),
+        pytest.param("true", id="true-como-texto"),
+        pytest.param(2, id="2"),
+        pytest.param(None, id="null"),
     ],
 )
-def test_ca166_contrato_no_valido_impide_arrancar_y_no_modifica_el_fichero(
-    empleados, contratos
-):
-    escribir_datos(empleados, contratos)
-    contenido_antes = storage.RUTA_DB.read_bytes()
+def test_ca220_arranque_con_una_marca_no_valida(marca):
+    escribir_datos([ANA], [TEMPORAL_ANA | {"anulado": marca}], sin_restricciones=True)
 
-    comprobar_fichero_danado(arrancar_y_parar)
-
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
-
-
-MARCAS_NO_VALIDAS = [
-    pytest.param("quizás", id="texto"),
-    pytest.param("true", id="true-como-texto"),
-    pytest.param(1, id="1"),
-    pytest.param(None, id="null"),
-]
-
-
-@pytest.mark.parametrize("marca", MARCAS_NO_VALIDAS)
-def test_ca220_cargar_una_marca_no_valida(marca):
-    escribir_datos([ANA], [TEMPORAL_ANA | {"anulado": marca}])
-
-    comprobar_fichero_danado(storage.cargar)
-
-
-@pytest.mark.parametrize("marca", MARCAS_NO_VALIDAS)
-def test_ca221_marca_no_valida_impide_arrancar_y_no_modifica_el_fichero(marca):
-    escribir_datos([ANA], [TEMPORAL_ANA | {"anulado": marca}])
-    contenido_antes = storage.RUTA_DB.read_bytes()
-
-    comprobar_fichero_danado(arrancar_y_parar)
-
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    comprobar_fichero_danado()
 
 
 @pytest.mark.parametrize(
@@ -1735,7 +1633,7 @@ def test_ca221_marca_no_valida_impide_arrancar_y_no_modifica_el_fichero(marca):
         pytest.param({"id_empleado": 4}, id="ca224-empleado-inexistente"),
     ],
 )
-def test_ca224_cargar_un_anulado_que_incumple_el_formato(cambio):
-    escribir_datos([ANA], [anulado(TEMPORAL_ANA) | cambio])
+def test_ca224_arranque_con_un_anulado_que_incumple_el_formato(cambio):
+    escribir_datos([ANA], [anulado(TEMPORAL_ANA) | cambio], sin_restricciones=True)
 
-    comprobar_fichero_danado(storage.cargar)
+    comprobar_fichero_danado()

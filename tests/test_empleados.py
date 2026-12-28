@@ -12,12 +12,12 @@ from tests.utilidades import (
     EMAIL_LARGO,
     EMAIL_REPETIDO,
     EVA,
-    FICHERO_CORTADO,
     LUIS,
     MARTA,
     NO_CODIFICABLE,
     NO_ENCONTRADO,
     alta_con_literal,
+    cambiar_fichero,
     comprobar_422,
     comprobar_422_de_un_campo,
     comprobar_422_de_un_parametro,
@@ -27,9 +27,11 @@ from tests.utilidades import (
     comprobar_empleado,
     comprobar_fichero_danado,
     comprobar_listado,
+    comprobar_no_arranca,
     comprobar_no_encontrado,
     comprobar_no_guarda_nada,
     comprobar_queda_como_estaba,
+    cortar_fichero,
     dar_de_alta,
     datos_actualizacion,
     datos_alta,
@@ -42,11 +44,6 @@ from tests.utilidades import (
     leer_fichero,
     sin_campo,
 )
-
-
-def arrancar_y_parar():
-    with TestClient(app):
-        pass
 
 
 # --- alta ---
@@ -92,7 +89,6 @@ def test_ca03_04_05_06_07_08_09_35_alta_no_valida_da_422_y_no_guarda(cliente, da
 def test_ca10_alta_se_conserva_al_volver_a_arrancar():
     with TestClient(app) as cliente:
         dar_de_alta(cliente, datos_alta(ANA))
-    storage.reset()
 
     with TestClient(app) as cliente:
         respuesta = cliente.get("/empleados/1")
@@ -391,15 +387,6 @@ def test_ca49_alta_con_guardado_fallido_da_500_y_deja_libre_el_id():
         assert respuesta.status_code == 500
         comprobar_no_encontrado(cliente, 4)
         assert dar_de_alta(cliente, ALTA_EVA)["id"] == 4
-
-
-def test_ca50_guardado_fallido_no_crea_el_fichero(cliente_con_500):
-    storage.RUTA_DB.unlink()
-
-    with guardado_que_falla():
-        cliente_con_500.post("/empleados", json=datos_alta(ANA))
-
-    assert not storage.RUTA_DB.exists()
 
 
 # --- consulta ---
@@ -778,7 +765,6 @@ def test_ca80_actualizacion_se_conserva_al_volver_a_arrancar():
     with TestClient(app) as cliente:
         datos = datos_actualizacion(ANA, cargo="manager")
         assert enviar_actualizacion(cliente, 1, datos).status_code == 200
-    storage.reset()
 
     with TestClient(app) as cliente:
         comprobar_empleado(cliente.get("/empleados/1"), ANA | {"cargo": "manager"})
@@ -951,7 +937,7 @@ def test_ca93_actualizacion_ignora_campos_desconocidos(cliente_con_guardados):
     comprobar_empleado(
         cliente_con_guardados.get("/empleados/1"), ANA | {"cargo": "manager"}
     )
-    assert "apodo" not in storage.RUTA_DB.read_text(encoding="utf-8")
+    assert b"apodo" not in storage.RUTA_DB.read_bytes()
 
 
 def test_ca94_texto_no_codificable_al_actualizar_da_422_reducido(cliente_con_guardados):
@@ -1028,7 +1014,6 @@ def test_ca99_baja_se_conserva_al_volver_a_arrancar():
     escribir_empleados(ANA, LUIS, MARTA)
     with TestClient(app) as cliente:
         assert cliente.delete("/empleados/1").status_code == 200
-    storage.reset()
 
     with TestClient(app) as cliente:
         comprobar_empleado(cliente.get("/empleados/1"), ANA | {"activo": False})
@@ -1077,17 +1062,6 @@ def test_ca24_arranque_recupera_todos_los_empleados():
     assert [respuesta.json() for respuesta in respuestas] == [ANA, LUIS, MARTA]
 
 
-def test_ca25_cargar_otra_vez_no_duplica_empleados():
-    escribir_empleados(ANA, LUIS, MARTA)
-
-    with TestClient(app) as cliente:
-        storage.cargar()
-        dar_de_alta(cliente, ALTA_EVA)
-
-    ids = [empleado["id"] for empleado in leer_fichero()["empleados"]]
-    assert sorted(ids) == [1, 2, 3, 4]
-
-
 def test_ca26_id_sigue_al_mayor_del_fichero():
     escribir_empleados(ANA, LUIS, MARTA | {"id": 5})
 
@@ -1117,7 +1091,7 @@ def test_ca28_arranca_vacia_si_no_existe_el_fichero():
         comprobar_no_encontrado(cliente, 1)
 
 
-def test_ca29_primera_alta_crea_el_fichero():
+def test_ca29_primera_alta_si_no_existia_el_fichero():
     storage.RUTA_DB.unlink()
 
     with TestClient(app) as cliente:
@@ -1147,25 +1121,27 @@ def test_ca37_38_arranque_no_normaliza_los_datos(cambio):
 # --- fichero dañado ---
 
 
-def test_ca30_fichero_cortado_impide_arrancar():
-    escribir_texto(FICHERO_CORTADO)
+@pytest.mark.parametrize(
+    "danar",
+    [
+        pytest.param(cortar_fichero, id="cortado"),
+        pytest.param(
+            lambda: escribir_texto('{"empleados": [], "contratos": []}'), id="json"
+        ),
+    ],
+)
+def test_ca30_fichero_que_no_se_puede_leer_entero_impide_arrancar(danar):
+    escribir_empleados(ANA, LUIS, MARTA)
+    danar()
 
-    comprobar_fichero_danado(arrancar_y_parar)
+    comprobar_no_arranca(ValueError, "Fichero de datos dañado")
 
 
 def test_ca32_arranque_fallido_no_modifica_el_fichero():
-    escribir_texto(FICHERO_CORTADO)
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    escribir_empleados(ANA, LUIS, MARTA)
+    cortar_fichero()
 
-    comprobar_fichero_danado(arrancar_y_parar)
-
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
-
-
-def test_ca31_cargar_fichero_cortado_lanza_value_error():
-    escribir_texto(FICHERO_CORTADO)
-
-    comprobar_fichero_danado(storage.cargar)
+    comprobar_fichero_danado()
 
 
 @pytest.mark.parametrize(
@@ -1176,15 +1152,22 @@ def test_ca31_cargar_fichero_cortado_lanza_value_error():
         pytest.param([ANA | {"nombre": "   "}], id="ca41-nombre-con-espacios"),
     ],
 )
-def test_ca33_34_41_cargar_datos_que_incumplen_el_formato(empleados):
-    escribir_empleados(*empleados)
+def test_ca33_34_41_arranque_con_datos_que_incumplen_el_formato(empleados):
+    escribir_empleados(*empleados, sin_restricciones=True)
 
-    comprobar_fichero_danado(storage.cargar)
+    comprobar_fichero_danado()
 
 
-def test_ca40_cargar_fichero_de_0_bytes_lanza_value_error():
+def test_ca33_arranque_sin_la_columna_email():
+    escribir_empleados(ANA, sin_restricciones=True)
+    cambiar_fichero("ALTER TABLE empleados DROP COLUMN email")
+
+    comprobar_fichero_danado()
+
+
+def test_ca40_arranque_con_un_fichero_de_0_bytes():
     escribir_texto("")
 
-    comprobar_fichero_danado(storage.cargar)
+    comprobar_fichero_danado()
 
     assert storage.RUTA_DB.read_bytes() == b""

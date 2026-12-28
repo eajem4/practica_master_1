@@ -1,8 +1,14 @@
 """Datos de ejemplo (sección 7 de la spec) y funciones auxiliares de los tests."""
 
 import json
-from contextlib import contextmanager
+import sqlite3
+import stat
+import subprocess
+import sys
+import threading
+from contextlib import closing, contextmanager
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -68,6 +74,9 @@ TEMPORAL_MARTA = {
     "tipo": "temporal",
 }
 
+TRES_EMPLEADOS = [ANA, LUIS, MARTA]
+CUATRO_CONTRATOS = [TEMPORAL_ANA, INDEFINIDO_LUIS, PRACTICAS_ANA, TEMPORAL_MARTA]
+
 # "El temporal de Luis" (sección 7).
 TEMPORAL_LUIS = INDEFINIDO_LUIS | {"fecha_fin": "2026-12-31", "tipo": "temporal"}
 
@@ -86,7 +95,19 @@ NO_CODIFICABLE = "\ud800"
 # "El email largo" de CA-61: 236 bytes en UTF-8 y, en minúsculas, 256 (el máximo es 254).
 EMAIL_LARGO = "\u0130" * 20 + "@" + ("a" * 63 + ".") * 3 + "com"
 
-FICHERO_CORTADO = '{"empleados": [{"id": 1, "nombre": "Ana'
+# Columnas de las dos tablas del fichero de datos (sección 4).
+COLUMNAS = {
+    "empleados": ("id", "nombre", "email", "cargo", "activo"),
+    "contratos": (
+        "id_contrato",
+        "id_empleado",
+        "fecha_inicio",
+        "fecha_fin",
+        "salario_anual",
+        "tipo",
+        "anulado",
+    ),
+}
 
 NO_ENCONTRADO = {"detail": "Empleado no encontrado"}
 EMAIL_REPETIDO = {"detail": "Ya existe un empleado con ese email"}
@@ -196,18 +217,12 @@ def anulado(contrato):
 
 
 @contextmanager
-def api_con_contratos(*contratos):
+def api_con_contratos(*contratos, sin_restricciones=False):
     """API arrancada con Ana, Luis y Marta, y con esos contratos en el fichero.
 
-    Un fallo de la API se recibe como un 500. Si el fichero no se puede cargar, el test
-    falla con una aserción que lo dice.
+    Un fallo de la API se recibe como un 500.
     """
-    escribir_datos([ANA, LUIS, MARTA], contratos)
-    try:
-        storage.cargar()
-    except ValueError as error:
-        raise AssertionError(f"un fichero con contratos válidos no carga: {error}") from error
-    storage.reset()
+    escribir_datos(TRES_EMPLEADOS, contratos, sin_restricciones)
     with TestClient(app, raise_server_exceptions=False) as cliente:
         yield cliente
 
@@ -224,36 +239,110 @@ def fijar_hoy(monkeypatch, fecha):
 # --- fichero de datos ---
 
 
-def escribir_empleados(*empleados):
-    """Deja en el fichero de datos esos empleados y ningún contrato."""
-    contenido = {"empleados": list(empleados), "contratos": []}
-    escribir_texto(json.dumps(contenido, ensure_ascii=False))
+@contextmanager
+def abrir_fichero(modo="rw"):
+    """Conexión con el fichero de datos, que tiene que existir; guarda y cierra al salir.
 
-
-def escribir_datos(empleados, contratos):
-    """Deja en el fichero de datos esos empleados y esos contratos.
-
-    Un contrato puede ser un diccionario o un texto JSON, que se escribe tal cual.
+    `modo` es el de las URI de SQLite: `ro`, `rw` o, para crearlo, `rwc`.
     """
-    textos = [
-        contrato if isinstance(contrato, str) else json.dumps(contrato, ensure_ascii=False)
-        for contrato in contratos
-    ]
-    lista_empleados = json.dumps(list(empleados), ensure_ascii=False)
-    escribir_texto(
-        f'{{"empleados": {lista_empleados}, "contratos": [{", ".join(textos)}]}}'
+    uri = f"{storage.RUTA_DB.absolute().as_uri()}?mode={modo}"
+    with closing(sqlite3.connect(uri, uri=True)) as conexion, conexion:
+        yield conexion
+
+
+def crear_tablas_sin_restricciones():
+    """Crea las "tablas sin restricciones" de la sección 7.
+
+    Las columnas no declaran tipo: así SQLite guarda cada valor sin convertirlo.
+    """
+    with abrir_fichero("rwc") as conexion:
+        for tabla, columnas in COLUMNAS.items():
+            conexion.execute(f"CREATE TABLE {tabla} ({', '.join(columnas)})")
+
+
+def escribir_empleados(*empleados, sin_restricciones=False):
+    """Deja en el fichero de datos esos empleados y ningún contrato."""
+    escribir_datos(empleados, [], sin_restricciones)
+
+
+def escribir_datos(empleados, contratos, sin_restricciones=False):
+    """Sustituye el fichero de datos por otro con esas filas, insertadas en ese orden.
+
+    Un dato que falta se guarda como `NULL`, salvo `anulado`, que se guarda como 0. Usa
+    las tablas de `storage.crear_tablas()`, salvo si se piden sin restricciones o si los
+    ids no van de menor a mayor, porque una clave primaria podría reordenar las filas.
+    """
+    ids = [empleado["id"] for empleado in empleados]
+    ids_contrato = [contrato["id_contrato"] for contrato in contratos]
+    en_orden = ids == sorted(ids) and ids_contrato == sorted(ids_contrato)
+    storage.RUTA_DB.unlink(missing_ok=True)
+    if sin_restricciones or not en_orden:
+        crear_tablas_sin_restricciones()
+    else:
+        storage.crear_tablas()
+    with abrir_fichero() as conexion:
+        insertar(conexion, "empleados", empleados)
+        insertar(
+            conexion, "contratos", [{"anulado": False} | contrato for contrato in contratos]
+        )
+
+
+def insertar(conexion, tabla, filas):
+    """Inserta esas filas en la tabla, en ese orden."""
+    columnas = COLUMNAS[tabla]
+    marcas = ", ".join("?" for _ in columnas)
+    conexion.executemany(
+        f"INSERT INTO {tabla} ({', '.join(columnas)}) VALUES ({marcas})",
+        [[fila.get(columna) for columna in columnas] for fila in filas],
     )
 
 
 def escribir_texto(texto):
-    """Deja ese texto, tal cual, en el fichero de datos."""
+    """Deja ese texto, tal cual, en el fichero de datos, que no será de SQLite."""
     storage.RUTA_DB.write_bytes(texto.encode("utf-8"))
 
 
+def cambiar_fichero(sentencia):
+    """Ejecuta esa sentencia SQL en el fichero, como haría otro programa (sección 7)."""
+    with abrir_fichero() as conexion:
+        conexion.execute(sentencia)
+
+
+def cortar_fichero():
+    """Quita al fichero la segunda mitad de sus bytes, al menos una página entera."""
+    contenido = storage.RUTA_DB.read_bytes()
+    mitad = len(contenido) // 2
+    assert len(contenido) - mitad >= 4096, "falta menos de una página de SQLite"
+    storage.RUTA_DB.write_bytes(contenido[:mitad])
+
+
 def leer_fichero():
-    """Contenido del fichero de datos como JSON."""
+    """Contenido del fichero de datos, escrito como en las respuestas (sección 7).
+
+    Cada tabla se lee en el orden de su id. Un 0 o un 1 en `activo` o en `anulado` es un
+    booleano, y `anulado` solo aparece si no es 0; cualquier otro valor queda como está.
+    """
     assert storage.RUTA_DB.exists(), "el fichero de datos no existe"
-    return json.loads(storage.RUTA_DB.read_text(encoding="utf-8"))
+    contenido = {}
+    with abrir_fichero("ro") as conexion:
+        for tabla, columnas in COLUMNAS.items():
+            filas = conexion.execute(
+                f"SELECT {', '.join(columnas)} FROM {tabla} ORDER BY {columnas[0]}"
+            )
+            contenido[tabla] = [
+                como_respuesta(dict(zip(columnas, fila, strict=True))) for fila in filas
+            ]
+    return contenido
+
+
+def como_respuesta(fila):
+    """Esa fila del fichero, con los booleanos como en las respuestas."""
+    for columna in ("activo", "anulado"):
+        if type(fila.get(columna)) is int and fila[columna] in (0, 1):
+            fila[columna] = bool(fila[columna])
+    if fila.get("anulado") is False:
+        del fila["anulado"]
+    return fila
 
 
 @contextmanager
@@ -269,6 +358,149 @@ def guardado_que_falla():
         yield
     finally:
         resource.setrlimit(resource.RLIMIT_FSIZE, limites)
+
+
+@contextmanager
+def fichero_bloqueado(modo="EXCLUSIVE", segundos=None):
+    """Otra conexión bloquea el fichero de datos (sección 7).
+
+    `EXCLUSIVE` no deja ni leerlo; `IMMEDIATE`, solo impide escribir. El bloqueo termina
+    al salir o, si se indican, cuando pasan esos segundos, desde otro hilo.
+
+    Mientras dura, el test no puede leer el fichero directamente: en Linux, abrirlo y
+    cerrarlo en el mismo proceso puede soltar el bloqueo.
+    """
+    conexion = sqlite3.connect(
+        storage.RUTA_DB, isolation_level=None, check_same_thread=False
+    )
+    with closing(conexion):
+        conexion.execute(f"BEGIN {modo}")
+        if segundos is None:
+            yield
+            conexion.rollback()
+            return
+        temporizador = threading.Timer(segundos, conexion.rollback)
+        temporizador.start()
+        try:
+            yield
+        finally:
+            temporizador.join()
+
+
+@contextmanager
+def sin_permiso(ruta, permisos, intentar):
+    """Deja la ruta con esos permisos y los restaura siempre al salir.
+
+    `intentar` hace lo que ya no se debe poder hacer. Si aun así puede, como con `root` o
+    en Windows, el test no probaría nada y se omite.
+    """
+    permisos_antes = stat.S_IMODE(ruta.stat().st_mode)
+    ruta.chmod(permisos)
+    try:
+        try:
+            intentar()
+        except PermissionError:
+            pass
+        else:
+            pytest.skip("el permiso no se pierde: hace falta un usuario normal")
+        yield
+    finally:
+        ruta.chmod(permisos_antes)
+
+
+def sin_permiso_de_lectura():
+    """La API no puede leer ni escribir el fichero de datos."""
+    return sin_permiso(storage.RUTA_DB, 0o000, storage.RUTA_DB.read_bytes)
+
+
+def sin_permiso_de_escritura():
+    """La API puede leer el fichero de datos, pero no escribirlo."""
+    return sin_permiso(
+        storage.RUTA_DB, 0o444, lambda: storage.RUTA_DB.open("r+b").close()
+    )
+
+
+def sin_permiso_en_la_carpeta():
+    """La API no puede crear ficheros en la carpeta del fichero de datos."""
+    carpeta = storage.RUTA_DB.parent
+
+    def crear_un_fichero():
+        prueba = carpeta / "prueba"
+        prueba.touch()
+        prueba.unlink()
+
+    return sin_permiso(carpeta, 0o555, crear_un_fichero)
+
+
+def interrumpir_api(accion, byte):
+    """Ejecuta la API en otro proceso, que muere si escribe más allá de ese byte.
+
+    `accion` es una de las de `tests/api_interrumpida.py`. Devuelve si el proceso ha
+    muerto así. Si no ha llegado a ese byte, tiene que haber terminado bien. Omite el
+    test si el sistema no tiene ese límite (Windows).
+    """
+    pytest.importorskip("resource")
+    import signal
+
+    # `-B`: sin escribir ficheros `.pyc`, a los que también afectaría el límite. La
+    # salida va a una tubería por lo mismo.
+    proceso = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "tests.api_interrumpida",
+            str(storage.RUTA_DB),
+            accion,
+            str(byte),
+        ],
+        cwd=Path(__file__).parent.parent,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=60,
+    )
+    assert proceso.returncode in (0, -signal.SIGXFSZ), proceso.stdout
+    interrumpido = proceso.returncode != 0
+    if interrumpido:
+        # Prueba de que estaba escribiendo la base de datos, y no otro fichero.
+        assert otros_ficheros(), "no queda ningún fichero temporal ni `-journal`"
+    # Ninguna escritura de SQLite cabe en 50 bytes.
+    assert interrumpido or byte > 50, "el proceso no se ha interrumpido"
+    return interrumpido
+
+
+def otros_ficheros():
+    """Nombres de lo que hay en la carpeta del fichero de datos, además de él."""
+    return sorted(
+        ruta.name for ruta in storage.RUTA_DB.parent.iterdir() if ruta != storage.RUTA_DB
+    )
+
+
+# --- las doce peticiones (sección 7) ---
+
+DOCE_PETICIONES = {
+    "listar-empleados": lambda cliente: cliente.get("/empleados"),
+    "consultar-empleado": lambda cliente: cliente.get("/empleados/1"),
+    "alta": lambda cliente: cliente.post("/empleados", json=ALTA_EVA),
+    "actualizar-empleado": lambda cliente: enviar_actualizacion(
+        cliente, 1, datos_actualizacion(ANA, cargo="manager")
+    ),
+    "baja": lambda cliente: cliente.delete("/empleados/1"),
+    "listar-contratos": lambda cliente: cliente.get("/empleados/1/contratos"),
+    "registrar-contrato": lambda cliente: enviar_contrato(
+        cliente, 1, datos_contrato(TEMPORAL_ANA)
+    ),
+    "contratos-por-fin": lambda cliente: cliente.get(
+        "/contratos", params={"fin_desde": "2026-01-01", "fin_hasta": "2026-12-31"}
+    ),
+    "solapados": lambda cliente: cliente.get("/contratos/solapados"),
+    "consultar-contrato": lambda cliente: cliente.get("/contratos/1"),
+    "corregir-contrato": lambda cliente: enviar_correccion(
+        cliente, 1, datos_contrato(TEMPORAL_ANA, salario_anual=26000)
+    ),
+    "anular-contrato": lambda cliente: cliente.delete("/contratos/1"),
+}
 
 
 # --- comprobaciones ---
@@ -371,11 +603,27 @@ def comprobar_listado(respuesta, contratos):
     assert respuesta.json() == contratos
 
 
-def comprobar_fichero_danado(accion):
-    """RN-11: la acción lanza el ValueError que indica la ruta del fichero."""
-    with pytest.raises(ValueError) as error:
-        accion()
-    assert str(error.value) == f"Fichero de datos dañado: {storage.RUTA_DB}"
+def comprobar_no_arranca(excepcion, mensaje):
+    """Comprueba que el arranque falla con ese error, cuyo mensaje acaba con la ruta."""
+    with pytest.raises(excepcion) as error:
+        with TestClient(app):
+            pass
+    assert str(error.value) == f"{mensaje}: {storage.RUTA_DB}"
+
+
+def comprobar_fichero_danado():
+    """RN-38: la API no arranca, avisa de que el fichero está dañado y no lo toca."""
+    contenido_antes = storage.RUTA_DB.read_bytes()
+
+    comprobar_no_arranca(ValueError, "Fichero de datos dañado")
+
+    assert storage.RUTA_DB.read_bytes() == contenido_antes
+
+
+def comprobar_500(respuesta):
+    """Comprueba el 500 que da FastAPI por defecto (P-11)."""
+    assert respuesta.status_code == 500, respuesta.text
+    assert respuesta.text == "Internal Server Error"
 
 
 def comprobar_422_de_la_ruta(respuesta):
