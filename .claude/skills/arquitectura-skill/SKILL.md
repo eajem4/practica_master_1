@@ -17,16 +17,18 @@ Ask the human, if not already given, for:
 
 - the name of the project;
 - the main resources (for example, `empleados` and `contratos`);
-- the name of the SQLite database file.
+- the name of the PostgreSQL database.
 
 # Structure
 
-`<recurso>` and `<datos>` are replaced with the real names.
+`<recurso>` and `<base>` are replaced with the real names.
 
 ```text
 ├── AGENTS.md                 # provided by the human
 ├── CLAUDE.md                 # provided by the human
 ├── .claude/                  # agents and skills: provided by the human
+├── .env                      # created by the human from .env.example; never in git
+├── .env.example              # CREATE
 ├── .gitignore                # CREATE
 ├── requirements.txt          # CREATE
 ├── docs/
@@ -35,13 +37,11 @@ Ask the human, if not already given, for:
 │   ├── backlog.md            # later: product-owner, backlog mode
 │   └── sprints/
 │       └── sprint-NN.md      # later: product-owner, planificar mode
-├── db/
-│   └── <datos>.db            # never create it: the API does when it starts; not in git
 ├── app/
 │   ├── __init__.py           # CREATE: empty
 │   ├── main.py               # CREATE: only the app, no routes
 │   ├── models.py             # later: desarrollador
-│   ├── storage.py            # CREATE: RUTA_DB and empty crear_tablas()
+│   ├── storage.py            # CREATE: URL_DB and empty crear_tablas()
 │   └── routers/
 │       ├── __init__.py       # CREATE: empty
 │       └── <recurso>.py      # later: desarrollador
@@ -58,15 +58,16 @@ project and fail for the right reason (an assertion), not because of an `ImportE
 
 - empty `app/__init__.py`, `app/routers/__init__.py` and `tests/__init__.py`;
 - `app/main.py` with only `app = FastAPI(title=...)`, without routes;
-- `app/storage.py` with `RUTA_DB = Path("db/<datos>.db")` and the function `crear_tablas()`, with `pass`
-  as its body. The tests point `RUTA_DB` to a temporary file and use `crear_tablas()` to prepare the
-  tables;
+- `app/storage.py` with `URL_DB = ""` and the function `crear_tablas()`, with `pass` as its body. Reading
+  `DATABASE_URL` belongs to sprint 1. The tests give `URL_DB` the value of `TEST_DATABASE_URL` and use
+  `crear_tablas()` to prepare the tables;
+- `.env.example` with `DATABASE_URL=postgresql://usuario:cambiame@127.0.0.1:5432/<base>` and
+  `TEST_DATABASE_URL`, the same with `<base>_test`. Never write a real password or create `.env`;
 - `docs/spec.md` with the titles of the `spec-template` skill's template, in Spanish, version 0.0, state
   `Borrador` and the sections not filled in, except section 8, which records the testing interface:
-  `storage.RUTA_DB` and `storage.crear_tablas()`. The arquitecto needs it to exist, because it only edits;
+  `storage.URL_DB` and `storage.crear_tablas()`. The arquitecto needs it to exist, because it only edits;
 - `requirements.txt` with the dependencies listed in `AGENTS.md`, without versions;
-- `.gitignore` with `.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `db/*.db` and
-  `db/*.db-journal`.
+- `.gitignore` with `.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/` and `.env`.
 
 Nothing else: no models, no endpoints, no tests, no tables, no logic in `crear_tablas()`. **Do not create the
 backlog or the sprints either**: they depend on what the human wants and are the `product-owner`'s job.
@@ -75,7 +76,8 @@ backlog or the sprints either**: they depend on what the human wants and are the
 
 Return the list of files created and these steps for the human:
 
-1. Create the environment and install `requirements.txt`.
+1. Create the environment, install `requirements.txt`, create the two databases in PostgreSQL and copy
+   `.env.example` to `.env` with the real password.
 2. Make the first commit on `main` and tag it as `cierre-00`: it is sprint 0, and the agents compare
    against that tag.
 3. Create the `sprint-01` branch and launch the `product-owner` in `backlog` mode.

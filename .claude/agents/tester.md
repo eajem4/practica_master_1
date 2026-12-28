@@ -69,6 +69,9 @@ stop and explain it. It is a gap in the spec and the arquitecto resolves it.
   testing interface (§8): `storage.URL_DB` and `storage.crear_tablas()`. To prepare or read data, the
   helper functions connect to `storage.URL_DB` with `psycopg`. `URL_DB` always takes the value of
   `TEST_DATABASE_URL`; if the database name does not end in `_test`, the suite stops before deleting.
+- **Never stop or reconfigure the PostgreSQL server**, nor use `sudo`. To simulate that it does not respond,
+  point `storage.URL_DB` to a local port where nobody listens; for a lock, use `LOCK TABLE` from a second
+  connection, and always release it when the test ends.
 - Boolean query params are sent as text (`params={"activo": "false"}`).
 - For tables from a previous version, write the old `CREATE TABLE` literally in the test.
 

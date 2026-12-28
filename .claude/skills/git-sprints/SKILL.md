@@ -8,6 +8,9 @@ description: Use of git in this project's sprints - branches, commits, merging i
 These rules are part of `AGENTS.md` and carry the same weight. The commands that change git are run by
 the human: explain them, in Spanish, and do not run them yourself.
 
+- **In this version the main branch is called `postgresql`**, because each version of the project has its
+  own branch on GitHub. Wherever these rules say `main`, use `postgresql`. Never merge it into the
+  branches of the other versions (`entrega`, `ampliacion`, `sqlite`).
 - `main` contains only finished sprints and changes reviewed by the human. Nobody works directly on it,
   except to save the sprint 0 skeleton.
 - Each sprint has its own branch, `sprint-NN`, created from an up-to-date `main`.

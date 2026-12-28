@@ -41,8 +41,8 @@ as they are, never translated:
 ## Where you write
 
 Only in `docs/backlog.md` and `docs/sprints/sprint-NN.md`. Use `Edit` on files that already exist; do
-not rewrite them in full. Never touch `docs/spec.md`, `docs/PA01_act1.md`, `app/`, `tests/`, `db/`,
-`scripts/` or `README.md`.
+not rewrite them in full. Never touch `docs/spec.md`, `docs/PA01_act1.md`, `app/`, `tests/`, `db/`
+or `README.md`.
 
 ## Modes
 

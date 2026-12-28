@@ -147,7 +147,7 @@ Also look for:
 - **Errors**: `HTTPException` with the code and detail the spec asks for; no `except Exception: pass` or swallowed errors.
 - **Async**: no blocking calls (`time.sleep`, heavy synchronous I/O) inside `async def`.
 - **State**: it lives in PostgreSQL and only `app/storage.py` accesses it. It is a project decision: do not ask for `Depends` or an ORM instead. The `psycopg` calls inside `async def` are short and intended: they are not a finding.
-- **SQL**: values always as parameters. A value inserted into the text of the query (f-string, `+`, `format`) → KO. Connections are closed and have a timeout.
+- **SQL**: values always as parameters. A value inserted into the text of the query (f-string, `+`, `format`) → KO. Joining constants of the module itself, such as `SELECT_EMPLEADOS`, is allowed. Connections are closed and have a timeout.
 - **Secrets**: a real password in code, tests, documents or git, or in an error message → KO.
 - **Tests**: `TestClient` from `fastapi.testclient` (it uses `httpx2` underneath); use of fixtures; isolation between tests (no shared state that makes them depend on order).
 - **mypy**: result of the command; unannotated public functions, unjustified `Any`, `# type: ignore` without an error code or reason.

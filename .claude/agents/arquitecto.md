@@ -92,8 +92,10 @@ and non-functional requirements.
 
 **Data already stored.** If the PostgreSQL tables change, update the storage rule, define what
 happens to the old records and add a CA that uses a database with the previous tables. In sprint 07,
-follow the "Storage" section of `AGENTS.md`: replace the rules, decisions and CAs about the SQLite file, using `docs/criterios-postgresql.md`,
-and update the testing interface (§8).
+which creates them, there are no previous tables or old data: follow the "Storage" section of
+`AGENTS.md`, replace the rules, decisions and CAs about the SQLite file, and update the testing
+interface (§8). The criteria are those of HU-18 in the backlog; `docs/criterios-postgresql.md` gives
+the technical decisions. If they differ, the backlog wins.
 
 **Open questions.** Record them in section 9 as an unchecked `P-xx` (`- [ ]`), with the simplest
 option chosen as an assumption. The CA that depends on it cites that `P-xx`. If the question prevents

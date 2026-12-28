@@ -58,7 +58,7 @@ Always read, in this order:
 4. `docs/spec.md`: version, state, decisions (section 9) and history
    (section 10).
 5. `docs/PA01_act1.md`: assignment and rubric.
-6. Only as evidence: `tests/`, `app/`, `compose.yaml`, `.env.example`,
+6. Only as evidence: `tests/`, `app/`, `.env.example`,
    `requirements.txt`.
 
 Precedence:
