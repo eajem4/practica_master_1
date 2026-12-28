@@ -58,7 +58,7 @@ Always read, in this order:
 4. `docs/spec.md`: version, state, decisions (section 9) and history
    (section 10).
 5. `docs/PA01_act1.md`: assignment and rubric.
-6. Only as evidence: `tests/`, `app/`, `db/empleados.db`,
+6. Only as evidence: `tests/`, `app/`, `compose.yaml`, `.env.example`,
    `requirements.txt`.
 
 Precedence:
@@ -124,8 +124,8 @@ when there is code to run.
 - [ ] Each replaced `P-xx` or `RN-xx` is marked as such, has its replacement, and
       no mentions of the old one remain as if it were still in force.
 - [ ] No ID is repeated or reused.
-- [ ] If the tables of `db/empleados.db` change, there is a CA that uses a
-      database with the previous tables (not in sprint 06, which creates them).
+- [ ] If the PostgreSQL tables change, there is a CA that uses a
+      database with the previous tables (not in sprint 07, which creates them).
 - [ ] The "Cobertura del enunciado" table in the backlog covers everything
       `docs/PA01_act1.md` asks for, and no story contradicts it.
 - [ ] The rubric criteria already implemented are still covered by CAs in force.
@@ -175,10 +175,11 @@ when there is code to run.
 - [ ] No test of an Eliminado CA remains.
 - [ ] The earlier tests that have changed or disappeared correspond to CAs
       Modificados or Eliminados. Check it with `git diff` on `tests/`. In sprint
-      06, apply the exception in the "Storage" section of `AGENTS.md`.
+      07, apply the exception in the "Storage" section of `AGENTS.md`.
 - [ ] `mypy app` reports no errors.
 - [ ] No line in `app/` exceeds 79 characters.
-- [ ] When the suite ends, `db/empleados.db` holds the same as before.
+- [ ] The tests only use the database whose name ends in `_test`, and `.env` is not in git
+      (`git ls-files .env` shows nothing).
 
 ## F. Project consistency (only in `final` mode)
 
@@ -194,7 +195,7 @@ when there is code to run.
 SECTION · ALLOWED COMMANDS
 Closed list of commands it may run with Bash. They leave no caches and
 use the venv interpreter, as AGENTS.md requires. Git, only to read.
-Warning: the tests could delete the data in db/empleados.db.
+Warning: the tests delete the data in the test database.
 -->
 # Allowed commands (closed list)
 
@@ -212,8 +213,9 @@ git diff cierre-<prev> -- tests
 grep -noE '(HU|CA|RN|P)-[0-9]+(-C[0-9]+)?' <file in docs/>
 grep -rnoE 'CA-[0-9]+|test_ca[0-9_]+' tests --include='*.py'
 
-# State of the data file, before and after the suite (final mode)
-.venv/bin/python -B -c "import sqlite3; c = sqlite3.connect('file:db/empleados.db?mode=ro', uri=True); print([c.execute('SELECT count(*) FROM ' + t).fetchone()[0] for t in ('empleados', 'contratos')])"
+# Database used by the tests and secrets in git (final mode)
+git ls-files .env
+.venv/bin/python -B -c "import os, psycopg; from dotenv import load_dotenv; load_dotenv('.env'); print(psycopg.connect(os.environ['TEST_DATABASE_URL'], connect_timeout=5).info.dbname)"
 
 # Tests (only in final mode)
 .venv/bin/python -B -m pytest -q -p no:cacheprovider --co
@@ -226,8 +228,9 @@ grep -rnoE 'CA-[0-9]+|test_ca[0-9_]+' tests --include='*.py'
 awk 'length > 79 {print FILENAME":"FNR}' $(find app -name '*.py')
 ```
 
-- Count what `db/empleados.db` holds before running the suite (if it does not
-  exist, there is no data). If it holds employees or contracts, do not run it, warn the human and wait. The tests could delete them.
+- Before running the suite, check the test database. If it does not connect or its
+  name does not end in `_test`, do not run it, warn the human and wait.
+- Never read or show the contents of `.env`.
 - One test can cover several CAs: `test_ca04_05_…` covers CA-04 and CA-05. The
   documents may also use ranges (`CA-04…CA-09`).
 - If the `cierre-<prev>` tag does not exist, do not create it. Report it as an
@@ -313,7 +316,7 @@ which agent to launch next.
 - pytest: <N tests, N passed / M failed>
 - mypy: <OK / N errores / no disponible>
 - Líneas > 79 en app/: <0 / lista>
-- db/empleados.db tras la suite: <igual que antes / ha cambiado>
+- Base de datos de los tests: <nombre> · `.env` en git: <no / SÍ>
 
 ### Hallazgos
 #### [B1] BLOQUEANTE · <título>
