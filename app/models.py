@@ -1,6 +1,7 @@
 """Modelos de datos de empleados y contratos y del fichero JSON."""
 
 import re
+import unicodedata
 from datetime import date
 from enum import Enum
 from typing import Any
@@ -32,6 +33,15 @@ def es_codificable(texto: str) -> bool:
     except UnicodeEncodeError:
         return False
     return True
+
+
+def normalizar_nombre(texto: str) -> str:
+    sin_signos = "".join(
+        caracter
+        for caracter in unicodedata.normalize("NFD", texto)
+        if unicodedata.category(caracter) != "Mn"
+    )
+    return sin_signos.casefold()
 
 
 class Cargo(str, Enum):
@@ -223,6 +233,21 @@ class FiltrosEmpleados(BaseModel):
         default=None,
         description="`true`: solo los activos; `false`: solo los de baja",
     )
+    nombre: str | None = Field(
+        default=None,
+        description=(
+            "Solo los empleados cuyo nombre contiene este texto, sin "
+            "distinguir mayúsculas ni tildes"
+        ),
+    )
+
+    @field_validator("nombre")
+    @classmethod
+    def preparar_nombre(cls, valor: str) -> str:
+        buscado = normalizar_nombre(valor).strip()
+        if not buscado:
+            raise ValueError("El nombre que se busca no puede estar vacío")
+        return buscado
 
 
 class TipoContrato(str, Enum):
@@ -234,7 +259,7 @@ class TipoContrato(str, Enum):
 
 
 class ContratoCrear(BaseModel):
-    """Datos necesarios para registrar un contrato de un empleado."""
+    """Datos necesarios para registrar o corregir un contrato."""
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -353,15 +378,21 @@ class Contrato(ContratoCrear):
         gt=0, description="Identificador que asigna el sistema"
     )
     id_empleado: int = Field(description="Id del empleado contratado")
+    anulado: bool = Field(
+        default=False,
+        exclude_if=lambda valor: not valor,
+        description="`true` si está anulado; si no lo está, no aparece",
+    )
 
 
 class FiltrosContratos(BaseModel):
     """Filtros opcionales del listado de contratos de un empleado.
 
-    Un filtro que no se envía vale `None` y no se aplica.
+    Si no se envía `vencidos`, vale `None` y no se aplica. Si no se envía
+    `anulados`, vale `False` y los anulados no aparecen.
     """
 
-    # `forbid`: un parámetro desconocido se rechaza con 422 (RN-24).
+    # `forbid`: un parámetro desconocido se rechaza con 422 (RN-29).
     model_config = ConfigDict(
         extra="forbid", json_schema_extra={"example": {"vencidos": True}}
     )
@@ -373,6 +404,65 @@ class FiltrosContratos(BaseModel):
             "los demás, también los que no tienen fecha de fin"
         ),
     )
+    anulados: bool = Field(
+        default=False,
+        description="`true`: solo los anulados; `false`: solo los demás",
+    )
+
+
+class FiltrosFinContratos(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "example": {"fin_desde": "2026-06-01", "fin_hasta": "2026-07-31"}
+        },
+    )
+
+    fin_desde: date = Field(
+        description="Primera fecha de fin que se busca, como `AAAA-MM-DD`"
+    )
+    fin_hasta: date = Field(
+        description=(
+            "Última fecha de fin que se busca, como `AAAA-MM-DD`; igual o "
+            "posterior a `fin_desde`"
+        )
+    )
+    anulados: bool = Field(
+        default=False,
+        description="`true`: solo los anulados; `false`: solo los demás",
+    )
+
+    @field_validator("fin_desde", "fin_hasta", mode="before")
+    @classmethod
+    def leer_fecha(cls, valor: Any) -> date | None:
+        return ContratoCrear.leer_fecha(valor)
+
+    @field_validator("fin_hasta")
+    @classmethod
+    def comprobar_fin_hasta(cls, valor: date, info: ValidationInfo) -> date:
+        desde = info.data.get("fin_desde")
+        if desde is not None and valor < desde:
+            raise ValueError("`fin_hasta` no puede ser anterior a `fin_desde`")
+        return valor
+
+
+class Solape(BaseModel):
+    id_empleado: int = Field(description="Empleado de los dos contratos")
+    id_contrato_menor: int = Field(
+        description="Contrato de la pareja con el id más bajo"
+    )
+    id_contrato_mayor: int = Field(description="El otro contrato")
+    primer_dia: date = Field(description="Primer día en común")
+    ultimo_dia: date | None = Field(
+        description=(
+            "Último día en común; `null` si ninguno de los dos contratos "
+            "tiene fecha de fin"
+        )
+    )
+
+
+class SinFiltros(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
 
 class FicheroDatos(BaseModel):

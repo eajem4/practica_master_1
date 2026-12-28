@@ -93,12 +93,14 @@ async def listar_empleados(
     ninguno los cumple, la lista está vacía.
 
     Args:
-        filtros: Filtros opcionales por cargo y por estado.
+        filtros: Filtros opcionales por cargo, por estado y por nombre.
 
     Returns:
         Los empleados encontrados, de menor a mayor id.
     """
-    return storage.listar_empleados(filtros.cargo, filtros.activo)
+    return storage.listar_empleados(
+        filtros.cargo, filtros.activo, filtros.nombre
+    )
 
 
 @router.get(
