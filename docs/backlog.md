@@ -16,10 +16,17 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-08 | Registrar un contrato de un empleado | Alta | M | Terminada (sprint 04) |
 | HU-09 | Listar los contratos de un empleado | Alta | S | Terminada (sprint 04) |
 | HU-10 | Ver solo los contratos vencidos | Alta | S | Terminada (sprint 04) |
+| HU-11 | Consultar un contrato | Media | S | En sprint 05 |
+| HU-12 | Corregir un contrato | Media | M | En sprint 05 |
+| HU-13 | Anular un contrato | Media | M | En sprint 05 |
+| HU-14 | Ver los contratos que terminan entre dos fechas | Media | S | En sprint 05 |
+| HU-15 | Buscar empleados por nombre | Media | S | En sprint 05 |
+| HU-16 | Ver los contratos solapados | Baja | M | En sprint 05 |
 
 Estados: Pendiente, En sprint NN, Terminada (sprint NN), Descartada.
 
-El orden de la tabla es el orden propuesto. Todas son `Alta` porque todas las pide el enunciado.
+El orden de la tabla es el orden propuesto. HU-01 a HU-10 son `Alta` porque las pide el enunciado. HU-11 a HU-16
+son **ideas del humano** (2026-12-28), que también confirmó su prioridad: ni el enunciado ni la rúbrica las exigen.
 
 ## Ajustes pendientes
 
@@ -66,11 +73,32 @@ añadidos durante el sprint 04.
 
 Las pruebas no tienen historia propia: la definición de hecho de `AGENTS.md` las exige en cada una.
 
+## Ideas del humano, fuera del enunciado
+
+Las pidió el humano el 2026-12-28, con el enunciado ya cubierto por completo. No cuentan para la rúbrica.
+
+| Idea | Historias |
+|------|-----------|
+| Contratos que terminan entre dos fechas, de todos los empleados | HU-14 |
+| Buscar empleados por nombre | HU-15 |
+| Consultar, corregir y anular un contrato | HU-11, HU-12, HU-13 |
+| Avisar de contratos solapados | HU-16 |
+
+El humano dio el motivo de HU-15 y confirmó el beneficio ("para…") de las demás el 2026-12-28.
+
+**Efecto en lo que evalúa la rúbrica:**
+- **Listado de contratos de un empleado (criterio 4):** HU-13 deja de mostrar los anulados. Sin contratos anulados
+  responde igual que hasta ahora (HU-13-C8).
+- **Datos del contrato (criterio 2):** siguen estando los seis que pide el enunciado. La marca de anulado solo se ve
+  en los contratos anulados (HU-13-C14).
+- **Listado de empleados (criterio 3):** HU-15 añade un filtro opcional; sin él, responde igual.
+
 ## Detalle
 
 Las dudas se numeran `D-xx`. Mientras una historia tenga dudas, no está preparada. Las opciones
 recomendadas no están decididas: al resolverlas el humano, pasan a ser criterios. El 2026-12-27 el
-humano resolvió D-01 a D-23, que ya son criterios. No queda ninguna abierta.
+humano resolvió D-01 a D-23, y el 2026-12-28, D-24 a D-33, estas diez con la opción recomendada. Todas son
+ya criterios. No queda ninguna abierta.
 
 ### HU-01 — Dar de alta a un empleado
 
@@ -187,6 +215,7 @@ quien busco.
 comprueba CA-75.
 **Nota (sprint 03):** C9 y C10 se añadieron al planificar. Recogen lo que el humano ya aprobó en P-24 y P-25, y
 la API ya lo cumplía; la historia sigue terminada. Desde el sprint 03 los comprueban CA-76 y CA-77.
+**Nota (2026-12-28):** cuando se haga HU-15, el nombre dejará de ser un dato desconocido para C8 y para HU-04.
 
 ### HU-06 — Actualizar un empleado
 
@@ -356,6 +385,8 @@ laboral.
 **Nota (sprint 04):** C4 y C5 recogen las decisiones del humano sobre D-21 y D-22. `vencidos` no es un dato
 desconocido para C5: es el filtro de HU-10, que se hace en el mismo sprint. C6 se añadió con el sprint ya
 aprobado: recoge lo que el humano decidió en P-36.
+**Nota (2026-12-28):** cuando se haga HU-13, C1 no incluirá los contratos anulados, y pedir los anulados dejará de
+ser un dato desconocido para C5.
 
 ### HU-10 — Ver solo los contratos vencidos
 
@@ -395,3 +426,253 @@ han terminado.
 **Dudas:** ninguna. Necesita HU-08 y HU-09 terminadas o en el mismo sprint.
 **Nota (sprint 04):** C7, C8 y C9 recogen las decisiones del humano sobre D-21, D-22 y D-23. C10 a C14 se
 añadieron con el sprint ya aprobado: recogen lo que el humano decidió en P-36 (C10), P-37 (C11) y P-39 (C12 a C14).
+**Nota (2026-12-28):** cuando se haga HU-13, el "todos" de C6 no incluirá los contratos anulados, y pedir los
+anulados dejará de ser un dato desconocido para C8.
+
+### HU-11 — Consultar un contrato
+
+Como responsable de personal, quiero consultar un contrato por su id_contrato para ver sus datos sin buscarlo entre
+todos los del empleado.
+
+**Origen:** idea del humano.
+
+**Criterios**
+- **HU-11-C1:** si consulto el contrato 1, que es de Ana, recibo sus datos completos, tal como se guardaron:
+  id_contrato, id_empleado, fecha_inicio, fecha_fin, salario_anual y tipo.
+- **HU-11-C2:** si consulto un id_contrato que no existe, se me indica que el contrato no existe.
+- **HU-11-C3:** si el contrato es de Marta, que está de baja, también lo recibo.
+- **HU-11-C4:** si el contrato no tiene fecha de fin, la recibo sin valor (`null`), como en HU-08-C24.
+
+**Choca con:** nada en las `RN-xx` ni las `P-xx`. La spec (§2) deja fuera consultar un contrato por su id: el humano
+aprobó cambiarlo el 2026-12-28.
+**Datos ya guardados:** no afecta; solo consulta.
+**Dudas:** ninguna. Necesita HU-08, ya terminada.
+**Nota:** basta el id_contrato, sin indicar el empleado, porque es único en toda la empresa (HU-08-C9). Qué se recibe
+si está anulado está en HU-13-C9.
+
+### HU-12 — Corregir un contrato
+
+Como responsable de personal, quiero corregir los datos de un contrato para arreglar un error sin tener que registrar
+otro.
+
+**Origen:** idea del humano.
+
+**Criterios**
+- **HU-12-C1:** si cambio el salario anual del contrato 1 de 24000.50 a 26000, recibo sus datos completos con el
+  salario nuevo, y al consultarlo aparece igual. Conserva su id_contrato y su empleado.
+- **HU-12-C2:** se pueden corregir la fecha de inicio, la fecha de fin, el salario anual y el tipo. Hay que enviarlos
+  todos, aunque no cambien: si falta la fecha de inicio, el salario o el tipo, el cambio se rechaza y el contrato queda
+  como estaba.
+- **HU-12-C3:** los datos nuevos cumplen las mismas normas que al registrar (HU-08). Por ejemplo, con el tipo
+  "becario", el salario 0, la fecha 2026-02-30, una fecha de fin anterior a la de inicio o un contrato temporal sin
+  fecha de fin, el cambio se rechaza y el contrato queda como estaba.
+- **HU-12-C4:** si el tipo es indefinido y no envío la fecha de fin, o la envío sin valor (`null`), el contrato queda
+  sin fecha de fin, aunque antes la tuviera.
+- **HU-12-C5:** si el contrato no existe, se me indica y no se crea ninguno.
+- **HU-12-C6:** si paro la API después del cambio y la vuelvo a arrancar, el cambio se mantiene.
+- **HU-12-C7:** un contrato no puede cambiar de id_contrato ni de empleado: si envío alguno de esos datos, no se
+  rechaza, se ignora. Por ejemplo, si corrijo el contrato de Ana (id 1) y envío el id_empleado 2, sigue siendo de Ana.
+- **HU-12-C8:** si envío un dato desconocido, no se rechaza: se ignora, y ni se guarda ni aparece.
+- **HU-12-C9:** si coinciden varios errores, se me avisa primero de los datos no válidos, todos a la vez, y solo si son
+  correctos, de que el contrato no existe.
+- **HU-12-C10:** si con el cambio el contrato se solapa con otro del mismo empleado, se acepta, como en HU-08-C16.
+- **HU-12-C11:** también se puede corregir un contrato de un empleado de baja: si cambio a 22000 el salario del contrato
+  de Marta, que está de baja, el cambio se guarda y Marta sigue de baja.
+
+**Choca con:** nada en las `RN-xx` ni las `P-xx`. La spec (§2) deja fuera modificar contratos: el humano aprobó
+cambiarlo el 2026-12-28.
+**Datos ya guardados:** solo cambia el contrato indicado; los demás contratos y los empleados quedan igual.
+**Dudas:** ninguna. Necesita HU-11 terminada o en el mismo sprint.
+**Nota:** C2, C7, C8 y C9 siguen lo que ya se hace al actualizar un empleado (HU-06) y al registrar un contrato (HU-08).
+C11 recoge la decisión del humano sobre D-26. Qué pasa si el contrato está anulado o si se envía "anulado" está en
+HU-13 (C16 a C19); hasta que se haga HU-13, "anulado" es un dato desconocido para C8.
+
+### HU-13 — Anular un contrato
+
+Como responsable de personal, quiero anular un contrato registrado por error, sin borrarlo, para que no cuente en los
+listados y quede constancia de él.
+
+**Origen:** idea del humano.
+
+**Criterios**
+- **HU-13-C1:** si anulo el contrato 1 de Ana, sigue guardado con todos sus datos y queda marcado como anulado. Al
+  anularlo recibo sus datos completos, con esa marca.
+- **HU-13-C2:** si el contrato no existe, se me indica y no cambia nada.
+- **HU-13-C3:** si paro la API después de anularlo y la vuelvo a arrancar, sigue anulado.
+- **HU-13-C4:** si anulo un contrato que ya está anulado, se acepta sin error y sigue anulado.
+- **HU-13-C5:** el id de un contrato anulado no se reutiliza: si anulo el contrato 2, que es el último, el siguiente
+  que registre recibe el 3.
+- **HU-13-C6:** el listado de contratos de un empleado no muestra los anulados, tampoco al pedir los vencidos o los no
+  vencidos: si el único contrato de Ana está anulado, recibo un listado vacío, no un error.
+- **HU-13-C7:** puedo pedir los anulados en ese listado y recibo solo los anulados, cada uno con su marca: si Ana tiene
+  el contrato 1 anulado y el 3 sin anular, recibo solo el 1. Si pido los no anulados, recibo solo el 3, igual que si no
+  uso el filtro.
+- **HU-13-C8:** si un empleado no tiene contratos anulados, su listado responde igual que hasta ahora, con el filtro de
+  vencidos o sin él.
+- **HU-13-C9:** si consulto por su id_contrato un contrato anulado, lo recibo, marcado como anulado.
+- **HU-13-C10:** un fichero de datos guardado antes de esta historia se carga sin cambios, y ninguno de sus contratos
+  está anulado.
+- **HU-13-C11:** si el fichero de datos trae una marca de anulado que no es verdadero ni falso (por ejemplo, "quizás"),
+  se considera dañado: la API no arranca, avisa del problema y no modifica el fichero.
+- **HU-13-C12:** si al pedir los anulados envío un valor vacío o no válido (por ejemplo, "quizás"), la consulta se
+  rechaza; si repito el filtro, solo cuenta el último valor.
+- **HU-13-C13:** si al registrar un contrato envío que está anulado, no se rechaza: se ignora ese dato y el contrato
+  queda sin anular.
+- **HU-13-C14:** la marca de anulado solo aparece en los contratos anulados, en todas las respuestas y en el fichero de
+  datos. Los demás conservan sus seis datos: si registro, corrijo, consulto o listo un contrato sin anular, no la veo.
+- **HU-13-C15:** también se puede anular un contrato de un empleado de baja: si anulo el de Marta, que está de baja,
+  queda anulado y Marta sigue de baja.
+- **HU-13-C16:** un contrato anulado no se puede corregir: si envío datos correctos para el contrato 1, que está anulado,
+  el cambio se rechaza, se me indica que está anulado y queda como estaba.
+- **HU-13-C17:** si al corregir coinciden varios errores, se me avisa solo del primero en este orden: datos no válidos,
+  contrato que no existe y contrato anulado. Por ejemplo, si envío el salario 0 para el contrato 1, que está anulado,
+  solo se me avisa del salario.
+- **HU-13-C18:** una anulación no se puede deshacer: si corrijo un contrato anulado y envío que no lo está, se rechaza
+  como en C16 y sigue anulado. Si se anuló por error, se registra otro contrato, que recibe otro id_contrato.
+- **HU-13-C19:** corregir no sirve para anular: si corrijo el salario del contrato 3, que no está anulado, y envío
+  además que está anulado, se ignora ese dato, se guarda el salario nuevo y el contrato sigue sin anular.
+- **HU-13-C20:** los filtros de anulados y de vencidos se combinan, y recibo solo los que cumplen los dos: si Ana tiene
+  anulados el contrato 1, ya vencido, y el 2, que no ha vencido, y sin anular el 3, ya vencido, al pedir los anulados y
+  vencidos recibo solo el 1; al pedir los vencidos, solo el 3.
+- **HU-13-C21:** en el filtro de anulados también valen las formas equivalentes de P-25: con "1" recibo solo los anulados
+  y con "0", solo los que no lo están.
+- **HU-13-C22:** si el filtro de anulados tiene un valor no válido y además el empleado no existe, se me avisa solo del
+  filtro.
+- **HU-13-C23:** si el fichero de datos trae un contrato con la marca de anulado en falso, la API arranca, el contrato no
+  está anulado y lo recibo con sus seis datos, sin la marca.
+
+**Choca con:** el humano aprobó estos cambios el 2026-12-28:
+- **RN-24**, HU-09-C1 y HU-10-C6: el listado sin filtro ya no muestra todos los contratos, sino todos menos los
+  anulados.
+- **RN-24**, HU-09-C5, HU-10-C8 y la ampliación de **P-26** a los contratos: `vencidos` deja de ser el único filtro
+  admitido.
+- **RN-25:** al pedir los vencidos o los no vencidos, los anulados no aparecen.
+- **RN-20** y la sección 4 de la spec: los contratos tienen exactamente seis datos, y se añade la marca de anulado.
+- **Rúbrica (criterios 2 y 4):** los sigue cumpliendo; ver "Efecto en lo que evalúa la rúbrica".
+
+**Datos ya guardados:** se conservan sin migración: un contrato sin la marca no está anulado (C10). Al anular solo
+cambia el contrato indicado.
+**Dudas:** ninguna. Necesita HU-11 y HU-12 terminadas o en el mismo sprint.
+**Nota:** C4 sigue a la baja de empleados (HU-07-C4); C11, a HU-08-C30; C12, a P-39, y C13, a HU-01-C8. Borrar
+contratos de forma definitiva sigue fuera.
+**Nota (2026-12-28):** recogen las decisiones del humano C14 (D-24), C7 (D-25), C15 (D-26), C16 (D-27) y C18 (D-28). Los
+demás salen por coherencia: C17, de HU-08-C22 y HU-12-C9; C19, de C13 y HU-12-C8; C20, de HU-05-C5; C21, de HU-10-C14;
+C22, de HU-10-C10, y C23, de C14.
+**Consecuencia de C18:** si se anula por error un contrato de un empleado de baja, para registrar otro hay que volver a
+activarlo antes (HU-06-C9), porque de baja no admite contratos nuevos (HU-08-C15). El humano lo aceptó el 2026-12-28.
+
+### HU-14 — Ver los contratos que terminan entre dos fechas
+
+Como responsable de personal, quiero ver los contratos de toda la empresa que terminan entre dos fechas para preparar a
+tiempo las renovaciones y las salidas.
+
+**Origen:** idea del humano.
+
+**Criterios**
+- **HU-14-C1:** si un contrato de Ana termina el 2026-06-30 y uno de Luis el 2026-12-31, al pedir los que terminan
+  entre el 2026-06-01 y el 2026-07-31 recibo solo el de Ana, con todos sus datos.
+- **HU-14-C2:** entran los que terminan justo en cualquiera de las dos fechas: el de Ana aparece entre el 2026-06-30 y
+  el 2026-07-31 y entre el 2026-06-01 y el 2026-06-30.
+- **HU-14-C3:** las dos fechas pueden ser la misma: entre el 2026-06-30 y el 2026-06-30 recibo el de Ana.
+- **HU-14-C4:** también aparecen los contratos de empleados de baja.
+- **HU-14-C5:** un contrato sin fecha de fin no aparece nunca.
+- **HU-14-C6:** si no termina ninguno entre esas fechas, recibo un listado vacío, no un error.
+- **HU-14-C7:** si la primera fecha es posterior a la segunda, la consulta se rechaza.
+- **HU-14-C8:** si una fecha no existe (2026-02-30), está vacía o no tiene la forma AAAA-MM-DD, la consulta se rechaza.
+- **HU-14-C9:** los contratos salen ordenados por id_contrato, de menor a mayor.
+- **HU-14-C10:** si la consulta incluye un dato desconocido (por ejemplo, "tipo"), se rechaza; si repite una fecha, solo
+  cuenta el último valor.
+- **HU-14-C11:** los contratos anulados no aparecen si no los pido: si anulo el de Ana de C1, al repetir esa consulta
+  recibo un listado vacío.
+- **HU-14-C12:** las dos fechas son obligatorias: si falta la primera, la segunda o las dos, la consulta se rechaza.
+- **HU-14-C13:** puedo pedir los anulados y recibo solo los anulados que terminan entre esas fechas, con su marca: con el
+  de Ana de C1 anulado y otro de Luis sin anular que termina el 2026-07-15, entre el 2026-06-01 y el 2026-07-31 recibo
+  solo el de Ana. El filtro admite y rechaza los mismos valores que en el listado de un empleado (HU-13-C12 y HU-13-C21).
+- **HU-14-C14:** si hay varios datos no válidos, se me avisa de todos a la vez: si falta la primera fecha y la segunda es
+  2026-02-30, el aviso incluye las dos. Que la primera sea posterior a la segunda solo se comprueba si las dos son
+  válidas.
+
+**Choca con:** nada en las `RN-xx` ni las `P-xx`. Es una consulta nueva y no cambia ninguna existente.
+**Datos ya guardados:** no afecta; solo consulta.
+**Dudas:** ninguna. Necesita HU-13 terminada o en el mismo sprint, por C11 y C13.
+**Nota:** C3 y C7 siguen a HU-08-C12 y HU-08-C13; C5, a HU-10-C5; C8, a HU-08-C26 y P-23; C9 y C10, a los demás
+listados, y C14, a HU-08-C23. C12 recoge la decisión del humano sobre D-29, y C13, sobre D-25. "vencidos" no es un filtro
+de esta consulta: es un dato desconocido para C10.
+
+### HU-15 — Buscar empleados por nombre
+
+Como responsable de personal, quiero buscar empleados por su nombre para encontrar a quien busco cuando hay muchos
+empleados.
+
+**Origen:** idea del humano, que también dio el motivo.
+
+**Criterios**
+- **HU-15-C1:** basta una parte del nombre: con "Ana López" y "Luis Pérez" registrados, si busco "lóp" recibo solo a Ana.
+- **HU-15-C2:** no se distinguen mayúsculas ni tildes, ni en lo que busco ni en el nombre guardado: "lopez", "LÓPEZ" y
+  "López" encuentran a "Ana López", y "lópez" encuentra a "Eva Lopez".
+- **HU-15-C3:** se combina con los filtros de cargo y activo: si Ana López es desarrolladora y Juan López es analista,
+  al buscar "lopez" con el cargo "analista" recibo solo a Juan.
+- **HU-15-C4:** si no se filtra por activo, también aparecen los empleados de baja.
+- **HU-15-C5:** si ningún nombre coincide, recibo un listado vacío, no un error.
+- **HU-15-C6:** si el nombre buscado está vacío o solo tiene espacios, la consulta se rechaza.
+- **HU-15-C7:** no cuentan los espacios del principio ni del final de lo que busco: " lopez " encuentra a "Ana López".
+  Lo demás se busca seguido y en el mismo orden: "ana lopez" la encuentra y "lopez ana", no.
+- **HU-15-C8:** los empleados salen ordenados por id, de menor a mayor.
+- **HU-15-C9:** si la consulta repite el nombre, solo cuenta el último valor.
+- **HU-15-C10:** si no busco por nombre, el listado responde igual que hasta ahora, y un dato desconocido (por ejemplo,
+  "puesto") se sigue rechazando.
+- **HU-15-C11:** la ñ equivale a la n: "munoz" encuentra a "Eva Muñoz", y "muñoz", a "Luis Munoz".
+- **HU-15-C12:** tampoco cuentan los demás signos que se añaden a una letra, como la diéresis o la cedilla: "aguero"
+  encuentra a "Juan Agüero", y "agüero", a "Rosa Aguero".
+
+**Choca con:** **RN-17** y **P-26** (y HU-05-C8), que rechazan cualquier dato distinto de cargo y activo. El humano aprobó
+el 2026-12-28 admitir también el nombre. La spec (§2) deja fuera buscar por nombre: también aprobó cambiarlo. Buscar por
+email sigue fuera.
+**Datos ya guardados:** no afecta; solo consulta. Los nombres se guardan y se muestran con sus tildes y mayúsculas.
+**Dudas:** ninguna. Necesita HU-05, ya terminada.
+**Nota:** C6 sigue a P-23 y a HU-01-C10; C7, al recorte de espacios del alta (P-03), y C8 y C9, a HU-05. C11 recoge la
+decisión del humano sobre D-30, y C12 la extiende a los demás signos: el humano lo aceptó el 2026-12-28.
+
+### HU-16 — Ver los contratos solapados
+
+Como responsable de personal, quiero que se me avise de los contratos solapados de un mismo empleado para revisar si son
+un error.
+
+**Origen:** idea del humano.
+
+**Criterios**
+- **HU-16-C1:** dos contratos del mismo empleado se solapan si tienen al menos un día en común: si Ana tiene uno del
+  2026-01-01 al 2026-06-30 y otro del 2026-03-01 al 2026-12-31, la consulta de solapes me avisa de los dos.
+- **HU-16-C2:** el día de fin cuenta como día de contrato: si uno termina el 2026-06-30 y otro empieza ese mismo día, se
+  solapan; si el segundo empieza el 2026-07-01, no.
+- **HU-16-C3:** un contrato sin fecha de fin no termina nunca: uno indefinido desde el 2025-09-01 se solapa con otro del
+  2026-01-01 al 2026-06-30, pero no con uno que terminó el 2025-08-31.
+- **HU-16-C4:** los contratos de empleados distintos no se solapan entre sí, aunque coincidan sus fechas.
+- **HU-16-C5:** los contratos anulados no cuentan: si anulo uno de los dos de C1, deja de haber aviso.
+- **HU-16-C6:** también se avisa de los solapes de empleados de baja.
+- **HU-16-C7:** si no hay ningún solape, recibo un listado vacío, no un error.
+- **HU-16-C8:** los contratos solapados se siguen aceptando, y la respuesta al registrarlos o corregirlos no incluye el
+  aviso: solo se ve en esta consulta.
+- **HU-16-C9:** la consulta no tiene filtros: si incluye cualquier dato (por ejemplo, "tipo", "vencidos" o "anulados"),
+  se rechaza.
+- **HU-16-C10:** la consulta es de toda la empresa, sin indicar ningún empleado: si Ana y Luis tienen cada uno dos
+  contratos solapados, recibo los dos avisos.
+- **HU-16-C11:** recibo un aviso por cada pareja de contratos, con el id_empleado, los dos id_contrato, primero el menor, y
+  el primer y el último día en común: si los de C1 son los contratos 1 y 3 de Ana (id 1), recibo el empleado 1, los
+  contratos 1 y 3, y del 2026-03-01 al 2026-06-30.
+- **HU-16-C12:** si ninguno de los dos termina, el último día en común aparece sin valor (`null`): con dos indefinidos sin
+  fecha de fin, desde el 2025-09-01 y desde el 2026-01-01, el solape empieza el 2026-01-01 y no tiene último día.
+- **HU-16-C13:** tres contratos de Ana que se solapan todos entre sí (1, 2 y 3) dan tres avisos: 1 y 2, 1 y 3, y 2 y 3.
+- **HU-16-C14:** los avisos salen ordenados por id_empleado y después por id_contrato, primero el menor de la pareja y
+  luego el mayor, siempre de menor a mayor: primero todos los de Ana (id 1), en el orden de C13, y después los de Luis
+  (id 2), aunque sus contratos se registraran antes.
+- **HU-16-C15:** también se avisa de los solapes que ya han pasado: si los dos contratos terminaron en 2024, el aviso
+  aparece igual.
+- **HU-16-C16:** los avisos corresponden a los datos actuales: si corrijo el segundo contrato de C1 para que empiece el
+  2026-07-01, deja de haber aviso; si lo devuelvo al 2026-03-01, vuelve a aparecer.
+
+**Choca con:** nada. HU-08-C16 y RN-23, que admiten contratos solapados, siguen vigentes (C8).
+**Datos ya guardados:** no cambian. La consulta también avisa de los solapes que ya hubiera en ellos.
+**Dudas:** ninguna. Necesita HU-12 y HU-13 terminadas o en el mismo sprint, por C16 y C5.
+**Nota:** C2 sigue a la spec, que define la fecha de fin como el último día del contrato, y C6, a lo decidido para HU-14.
+Recogen las decisiones del humano C10 (D-31), C11 a C14 (D-32) y C15 (D-33). C12 usa `null` como HU-08-C24.
