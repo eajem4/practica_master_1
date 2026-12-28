@@ -58,7 +58,7 @@ Always read, in this order:
 4. `docs/spec.md`: version, state, decisions (section 9) and history
    (section 10).
 5. `docs/PA01_act1.md`: assignment and rubric.
-6. Only as evidence: `tests/`, `app/`, `db/empleados.json`,
+6. Only as evidence: `tests/`, `app/`, `db/empleados.db`,
    `requirements.txt`.
 
 Precedence:
@@ -124,8 +124,8 @@ when there is code to run.
 - [ ] Each replaced `P-xx` or `RN-xx` is marked as such, has its replacement, and
       no mentions of the old one remain as if it were still in force.
 - [ ] No ID is repeated or reused.
-- [ ] If what is stored in `db/empleados.json` changes, there is a CA that loads a
-      file in the previous format.
+- [ ] If the tables of `db/empleados.db` change, there is a CA that uses a
+      database with the previous tables (not in sprint 06, which creates them).
 - [ ] The "Cobertura del enunciado" table in the backlog covers everything
       `docs/PA01_act1.md` asks for, and no story contradicts it.
 - [ ] The rubric criteria already implemented are still covered by CAs in force.
@@ -174,10 +174,11 @@ when there is code to run.
 - [ ] Each Nuevo or Modificado CA has a test that checks what the CA says.
 - [ ] No test of an Eliminado CA remains.
 - [ ] The earlier tests that have changed or disappeared correspond to CAs
-      Modificados or Eliminados. Check it with `git diff` on `tests/`.
+      Modificados or Eliminados. Check it with `git diff` on `tests/`. In sprint
+      06, apply the exception in the "Storage" section of `AGENTS.md`.
 - [ ] `mypy app` reports no errors.
 - [ ] No line in `app/` exceeds 79 characters.
-- [ ] When the suite ends, `db/empleados.json` is left as it was before.
+- [ ] When the suite ends, `db/empleados.db` holds the same as before.
 
 ## F. Project consistency (only in `final` mode)
 
@@ -193,7 +194,7 @@ when there is code to run.
 SECTION · ALLOWED COMMANDS
 Closed list of commands it may run with Bash. They leave no caches and
 use the venv interpreter, as AGENTS.md requires. Git, only to read.
-Warning: the tests could delete db/empleados.json.
+Warning: the tests could delete the data in db/empleados.db.
 -->
 # Allowed commands (closed list)
 
@@ -212,7 +213,7 @@ grep -noE '(HU|CA|RN|P)-[0-9]+(-C[0-9]+)?' <file in docs/>
 grep -rnoE 'CA-[0-9]+|test_ca[0-9_]+' tests --include='*.py'
 
 # State of the data file, before and after the suite (final mode)
-cat db/empleados.json
+.venv/bin/python -B -c "import sqlite3; c = sqlite3.connect('file:db/empleados.db?mode=ro', uri=True); print([c.execute('SELECT count(*) FROM ' + t).fetchone()[0] for t in ('empleados', 'contratos')])"
 
 # Tests (only in final mode)
 .venv/bin/python -B -m pytest -q -p no:cacheprovider --co
@@ -225,8 +226,8 @@ cat db/empleados.json
 awk 'length > 79 {print FILENAME":"FNR}' $(find app -name '*.py')
 ```
 
-- Look at `db/empleados.json` before running the suite: if it holds employees or
-  contracts, do not run it, warn the human and wait. The tests could delete them.
+- Count what `db/empleados.db` holds before running the suite (if it does not
+  exist, there is no data). If it holds employees or contracts, do not run it, warn the human and wait. The tests could delete them.
 - One test can cover several CAs: `test_ca04_05_…` covers CA-04 and CA-05. The
   documents may also use ranges (`CA-04…CA-09`).
 - If the `cierre-<prev>` tag does not exist, do not create it. Report it as an
@@ -312,7 +313,7 @@ which agent to launch next.
 - pytest: <N tests, N passed / M failed>
 - mypy: <OK / N errores / no disponible>
 - Líneas > 79 en app/: <0 / lista>
-- db/empleados.json tras la suite: <igual que antes / ha cambiado>
+- db/empleados.db tras la suite: <igual que antes / ha cambiado>
 
 ### Hallazgos
 #### [B1] BLOQUEANTE · <título>

@@ -167,5 +167,4 @@ async def dar_de_baja(id: IdEmpleado) -> Empleado:
     Raises:
         HTTPException: 404 si no hay ningún empleado con ese id.
     """
-    buscar_empleado(id)
-    return storage.dar_de_baja(id)
+    return storage.dar_de_baja(buscar_empleado(id))

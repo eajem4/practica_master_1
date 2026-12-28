@@ -17,7 +17,7 @@ Ask the human, if not already given, for:
 
 - the name of the project;
 - the main resources (for example, `empleados` and `contratos`);
-- the name of the data file.
+- the name of the SQLite database file.
 
 # Structure
 
@@ -36,12 +36,12 @@ Ask the human, if not already given, for:
 │   └── sprints/
 │       └── sprint-NN.md      # later: product-owner, planificar mode
 ├── db/
-│   └── <datos>.json          # CREATE: empty state
+│   └── <datos>.db            # never create it: the API does when it starts; not in git
 ├── app/
 │   ├── __init__.py           # CREATE: empty
 │   ├── main.py               # CREATE: only the app, no routes
 │   ├── models.py             # later: desarrollador
-│   ├── storage.py            # CREATE: RUTA_DB, empty reset() and cargar()
+│   ├── storage.py            # CREATE: RUTA_DB and empty crear_tablas()
 │   └── routers/
 │       ├── __init__.py       # CREATE: empty
 │       └── <recurso>.py      # later: desarrollador
@@ -58,19 +58,17 @@ project and fail for the right reason (an assertion), not because of an `ImportE
 
 - empty `app/__init__.py`, `app/routers/__init__.py` and `tests/__init__.py`;
 - `app/main.py` with only `app = FastAPI(title=...)`, without routes;
-- `app/storage.py` with `RUTA_DB = Path("db/<datos>.json")` and the functions `reset()` and `cargar()`,
-  both with `pass` as their body. The tests use `reset()` to reset the state and `cargar()` to test the
-  initial load;
-- `db/<datos>.json` with an empty list per resource, not a 0-byte file, which is not valid JSON. For
-  example: `{"empleados": [], "contratos": []}`;
+- `app/storage.py` with `RUTA_DB = Path("db/<datos>.db")` and the function `crear_tablas()`, with `pass`
+  as its body. The tests point `RUTA_DB` to a temporary file and use `crear_tablas()` to prepare the
+  tables;
 - `docs/spec.md` with the titles of the `spec-template` skill's template, in Spanish, version 0.0, state
   `Borrador` and the sections not filled in, except section 8, which records the testing interface:
-  `storage.RUTA_DB`, `storage.reset()` and `storage.cargar()`. The arquitecto needs it to exist, because
-  it only edits;
+  `storage.RUTA_DB` and `storage.crear_tablas()`. The arquitecto needs it to exist, because it only edits;
 - `requirements.txt` with the dependencies listed in `AGENTS.md`, without versions;
-- `.gitignore` with `.venv/`, `__pycache__/`, `.pytest_cache/` and `.mypy_cache/`.
+- `.gitignore` with `.venv/`, `__pycache__/`, `.pytest_cache/`, `.mypy_cache/`, `db/*.db` and
+  `db/*.db-journal`.
 
-Nothing else: no models, no endpoints, no tests, no logic in `reset()` or `cargar()`. **Do not create the
+Nothing else: no models, no endpoints, no tests, no tables, no logic in `crear_tablas()`. **Do not create the
 backlog or the sprints either**: they depend on what the human wants and are the `product-owner`'s job.
 
 # How you finish

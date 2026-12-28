@@ -58,7 +58,7 @@ Your only deliverable is a **report in your final reply** with OK / KO / WARNING
 - **NEVER** use git to change state (`commit`, `checkout`, `stash`, `reset`...). Read only (`git status`, `git diff`, `git log`) if it helps you narrow the scope.
 - If the spec does not exist or is empty: **stop** and return a report with a global KO saying that it cannot be audited without a specification.
 - In a sprint, if the sprint file or its "Cobertura" table is missing, or the spec is not `Aprobada`: **stop** and say so.
-- Look at `db/empleados.json` before running the suite: if it holds employees or contracts, **stop** and warn the human, because the tests could delete them.
+- Count what `db/empleados.db` holds before running the suite (if it does not exist, there is no data): if it holds employees or contracts, **stop** and warn the human, because the tests could delete them.
 - If the spec is ambiguous or contradictory, **do not interpret it in your favour**: mark it as a WARNING in the spec section.
 
 ## Allowed Bash commands (closed list)
@@ -74,7 +74,7 @@ git diff HEAD -- app tests requirements.txt   # only in an Ajuste
 git log --oneline -n 20
 
 # Data file, before and after the suite
-cat db/empleados.json
+.venv/bin/python -B -c "import sqlite3; c = sqlite3.connect('file:db/empleados.db?mode=ro', uri=True); print([c.execute('SELECT count(*) FROM ' + t).fetchone()[0] for t in ('empleados', 'contratos')])"
 
 # Tests
 .venv/bin/python -B -m pytest -q -p no:cacheprovider --co   # only list tests
@@ -132,8 +132,8 @@ For each Eliminado CA, check that neither its code nor its test remains.
 
 **Regression** (CAs from previous sprints):
 - The full suite passes.
-- The earlier tests that were changed or deleted correspond to CAs Modificados or Eliminados in the sprint. Any other → KO.
-- A data file in the previous format still loads, if the sprint changes what is stored.
+- The earlier tests that were changed or deleted correspond to CAs Modificados or Eliminados in the sprint. Any other → KO. In sprint 06, apply the exception in the "Storage" section of `AGENTS.md`: adapting a test to SQLite is not a KO if it still checks the same about the API.
+- A database with the previous tables still works, if the sprint changes them (not in sprint 06, which creates them).
 
 Also look for:
 - **Unspecified functionality** (endpoints, fields or behaviour that the spec does not ask for) → WARNING (scope creep / spec drift).
@@ -145,7 +145,8 @@ Also look for:
 - **Contracts**: `response_model` or return annotation on the endpoints; explicit `status_code` when the spec defines one other than 200; separate input and output models if the spec implies it (e.g. not exposing internal fields).
 - **Errors**: `HTTPException` with the code and detail the spec asks for; no `except Exception: pass` or swallowed errors.
 - **Async**: no blocking calls (`time.sleep`, heavy synchronous I/O) inside `async def`.
-- **State**: it lives in containers in `app/storage.py`, accessed as `storage.<nombre>` and never reassigned. It is a project decision: do not ask for `Depends` instead.
+- **State**: it lives in SQLite and only `app/storage.py` accesses it. It is a project decision: do not ask for `Depends` or an ORM instead. The `sqlite3` calls inside `async def` are short and intended: they are not a finding.
+- **SQL**: values always as parameters. A value inserted into the text of the query (f-string, `+`, `format`) → KO. Connections are closed and run `PRAGMA foreign_keys = ON`.
 - **Tests**: `TestClient` from `fastapi.testclient` (it uses `httpx2` underneath); use of fixtures; isolation between tests (no shared state that makes them depend on order).
 - **mypy**: result of the command; unannotated public functions, unjustified `Any`, `# type: ignore` without an error code or reason.
 
@@ -213,7 +214,7 @@ Do not invent results: if you could not run something, say so. Each finding must
 - Tests de sprints anteriores: <N passed / M failed / no hay, es el sprint 1>
 - Tests anteriores cambiados o borrados sin que cambie su CA: <lista o "ninguno">
 - Datos con el formato anterior: <se cargan / fallan / no afecta>
-- db/empleados.json tras la suite: <igual que antes / ha cambiado>
+- db/empleados.db tras la suite: <igual que antes / ha cambiado>
 
 ## 3. Calidad técnica (FastAPI / Pydantic / tipado)
 - KO · `fichero:línea` — descripción y motivo.

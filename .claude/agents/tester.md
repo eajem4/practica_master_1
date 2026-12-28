@@ -27,7 +27,7 @@ as they are, never translated:
 2. Read `AGENTS.md`, `docs/sprints/sprint-NN.md` (tasks and "Cobertura" table), `docs/spec.md` and
    every file in `tests/`.
 3. Check that the spec is `Aprobada`. If it is not, stop and say so.
-4. Look at `db/empleados.json`. If it holds employees or contracts, stop and warn the human
+4. Count what `db/empleados.db` holds, with the command in `AGENTS.md`. If there are employees or contracts, stop and warn the human
    before running anything: the tests could delete them.
 5. Run the full suite and note how many tests there are. If any fails, stop and say so: a sprint
    does not start on red. In sprint 1 there are no tests: pytest will say "no tests ran", and that is
@@ -59,16 +59,17 @@ stop and explain it. It is a gap in the spec and the arquitecto resolves it.
 - The name starts with the CA: `test_ca02_email_invalido_da_422`.
 - Put the shared fixtures in `tests/conftest.py` and the data and helper functions in
   `tests/utilidades.py`; create them if they do not exist. Reuse what is there before adding something
-  similar, and do not change what the old tests already use.
+  similar, and do not change what the old tests already use, except in sprint 06 ("Storage" section of
+  `AGENTS.md`).
 - Each test starts with an empty state and does not depend on the others.
 - Use `@pytest.mark.parametrize` when several cases share a structure.
 - Always check the **HTTP code** and, when the spec defines it, the **content** of the JSON
   (fields, values, error messages).
 - Test through the API. From `app` you may only use `app.main.app` and what the spec defines as the
-  testing interface (§8): `storage.RUTA_DB`, `storage.reset()` and `storage.cargar()`.
+  testing interface (§8): `storage.RUTA_DB` and `storage.crear_tablas()`. To prepare or read data, the
+  helper functions open `storage.RUTA_DB` with `sqlite3`. `RUTA_DB` always points to a temporary file.
 - Boolean query params are sent as text (`params={"activo": "false"}`).
-- For an old data format, write the old JSON literally in the test. Do not generate it with the
-  current models.
+- For tables from a previous version, write the old `CREATE TABLE` literally in the test.
 
 ## The red phase
 
@@ -77,7 +78,7 @@ Run `.venv/bin/python -m pytest -v` (on Windows, `.venv\Scripts\python -m pytest
 The correct result is:
 
 - the Nuevo and Modificado tests **fail on an assertion**, not on an import or collection error;
-- **all the others stay green**.
+- **all the others stay green** (in sprint 06 they may be red: say how many and why).
 
 If a new test **passes** without an implementation, it may not be checking enough. Typical example:
 requesting something from a route that does not exist yet already returns 404; also check the error

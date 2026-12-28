@@ -90,9 +90,10 @@ those that contradict the new behaviour:
 old one and correct those that are no longer true: scope, "Fuera de alcance", API contract, rules
 and non-functional requirements.
 
-**Data already stored.** If what is stored in `db/empleados.json` changes, update the file format
-rule, define what happens to the old records and add a CA that loads a file with the
-previous format.
+**Data already stored.** If the tables of `db/empleados.db` change, update the storage rule, define what
+happens to the old records and add a CA that uses a database with the previous tables. In sprint 06,
+follow the "Storage" section of `AGENTS.md`: replace the rules, decisions and CAs about the JSON file,
+and update the testing interface (§8).
 
 **Open questions.** Record them in section 9 as an unchecked `P-xx` (`- [ ]`), with the simplest
 option chosen as an assumption. The CA that depends on it cites that `P-xx`. If the question prevents

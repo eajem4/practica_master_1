@@ -22,11 +22,13 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-14 | Ver los contratos que terminan entre dos fechas | Media | S | Terminada (sprint 05) |
 | HU-15 | Buscar empleados por nombre | Media | S | Terminada (sprint 05) |
 | HU-16 | Ver los contratos solapados | Baja | M | Terminada (sprint 05) |
+| HU-17 | Guardar los datos en una base de datos SQLite | Alta | M | Terminada (sprint 06) |
 
 Estados: Pendiente, En sprint NN, Terminada (sprint NN), Descartada.
 
 El orden de la tabla es el orden propuesto. HU-01 a HU-10 son `Alta` porque las pide el enunciado. HU-11 a HU-16
 son **ideas del humano** (2026-12-28), que también confirmó su prioridad: ni el enunciado ni la rúbrica las exigen.
+HU-17 también es idea suya (2026-12-28), con prioridad `Alta` confirmada por él.
 
 ## Ajustes pendientes
 
@@ -43,7 +45,8 @@ Ninguno. Ya están hechos:
 Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
 usuario no gana nada nuevo, ni ajustes, porque tocan la spec o los tests. Los lleva a la spec el `arquitecto`.
 
-No queda nada pendiente: la spec v5.2 lo recoge todo.
+No queda nada pendiente: la spec v6.3 recoge todas las historias. Solo si algún día se reabre, conviene precisar RN-35 y P-48
+en los dos casos que señalan W-7 y W-9, en el cierre de `docs/sprints/sprint-06.md`.
 
 ## Cobertura del enunciado
 
@@ -61,8 +64,8 @@ No queda nada pendiente: la spec v5.2 lo recoge todo.
 | `DELETE /empleados/{id}`: baja lógica (activo=False) | HU-07 |
 | `POST /empleados/{id}/contratos`: registrar un contrato | HU-08 |
 | `GET /empleados/{id}/contratos`: listar contratos, con filtro `vencidos=true` | HU-09, HU-10 |
-| Persistencia en `empleados.json`: carga al iniciar | HU-03 |
-| Persistencia en `empleados.json`: guarda tras cada cambio | HU-01, HU-06, HU-07, HU-08 |
+| Persistencia en `empleados.json`: carga al iniciar | HU-03; HU-17 cambia el fichero JSON por SQLite |
+| Persistencia en `empleados.json`: guarda tras cada cambio | HU-01, HU-06, HU-07, HU-08; HU-17 cambia el fichero JSON por SQLite |
 | Prueba con pytest: alta correcta de empleado | HU-01 |
 | Prueba con pytest: validación rechazada (email inválido o cargo no permitido) | HU-01 |
 | Prueba con pytest: listado con filtros | HU-05 |
@@ -85,6 +88,7 @@ Las pidió el humano el 2026-12-28, con el enunciado ya cubierto por completo. N
 | Buscar empleados por nombre | HU-15 |
 | Consultar, corregir y anular un contrato | HU-11, HU-12, HU-13 |
 | Avisar de contratos solapados | HU-16 |
+| Guardar los datos en SQLite en vez de en un fichero JSON | HU-17 |
 
 El humano dio el motivo de HU-15 y confirmó el beneficio ("para…") de las demás el 2026-12-28.
 
@@ -94,12 +98,14 @@ El humano dio el motivo de HU-15 y confirmó el beneficio ("para…") de las dem
 - **Datos del contrato (criterio 2):** siguen estando los seis que pide el enunciado. La marca de anulado solo se ve
   en los contratos anulados (HU-13-C14).
 - **Listado de empleados (criterio 3):** HU-15 añade un filtro opcional; sin él, responde igual.
+- **Persistencia:** HU-17 se aparta del enunciado, que pide `empleados.json`. Ninguno de los cinco criterios de la rúbrica
+  nombra el JSON, y las respuestas no cambian. Es una decisión del humano, recogida en `AGENTS.md`.
 
 ## Detalle
 
 Las dudas se numeran `D-xx`. Mientras una historia tenga dudas, no está preparada. Las opciones
 recomendadas no están decididas: al resolverlas el humano, pasan a ser criterios. El 2026-12-27 el
-humano resolvió D-01 a D-23, y el 2026-12-28, D-24 a D-33, estas diez con la opción recomendada. Todas son
+humano resolvió D-01 a D-23, y el 2026-12-28, D-24 a D-37, estas catorce con la opción recomendada. Todas son
 ya criterios. No queda ninguna abierta.
 
 ### HU-01 — Dar de alta a un empleado
@@ -729,3 +735,114 @@ un error.
 **Nota:** C2 sigue a la spec, que define la fecha de fin como el último día del contrato, y C6, a lo decidido para HU-14.
 Recogen las decisiones del humano C10 (D-31), C11 a C14 (D-32) y C15 (D-33). C12 usa `null` como HU-08-C24.
 **Nota (sprint 05):** P-40 y P-45 no añaden criterios: la ruta está en P-40 y los nombres de los datos del aviso, en P-45.
+
+### HU-17 — Guardar los datos en una base de datos SQLite
+
+Como responsable de personal, quiero que los empleados y los contratos se guarden en una base de datos SQLite, en vez de
+en un fichero JSON, para que no se pierdan ni queden a medias si la API se reinicia o falla un guardado.
+
+**Origen:** idea del humano.
+
+**Criterios**
+- **HU-17-C1:** los empleados y los contratos se guardan en la base de datos, y la API deja de usar el fichero JSON: si doy
+  de alta a Ana y le registro un contrato, los dos quedan en la base de datos y no se crea ningún fichero JSON.
+- **HU-17-C2:** todas las consultas y los cambios responden igual que antes, con los mismos datos, el mismo orden y los
+  mismos avisos. Por ejemplo, el primer empleado recibe el id 1, y un email repetido se rechaza con el aviso de siempre.
+- **HU-17-C3:** si paro la API y la vuelvo a arrancar, todo sigue igual: las altas, actualizaciones y bajas de empleados, y
+  los contratos registrados, corregidos y anulados, estos con su marca.
+- **HU-17-C4:** si un cambio no se puede guardar (por ejemplo, con el disco lleno), recibo el mismo error que hasta ahora y
+  no queda nada a medias: los empleados y los contratos siguen como antes del cambio, también al volver a arrancar. Si
+  tampoco se puede deshacer en ese momento, vale la salvedad de C13.
+- **HU-17-C5:** después de un guardado que falla se puede seguir trabajando: si falla el alta de Eva, a la que le tocaba el
+  id 4, y la repito cuando ya se puede guardar, recibe el 4.
+- **HU-17-C6:** si la API se interrumpe de repente durante un guardado, al volver a arrancar están completos los datos de
+  antes del cambio o los de después, nunca una mezcla.
+- **HU-17-C7:** si la base de datos está dañada (por ejemplo, cortada a la mitad), la API no arranca, avisa del problema
+  indicando qué fichero es y no lo modifica: queda idéntico.
+- **HU-17-C8:** si al arrancar no existe el fichero de la base de datos, la API lo crea vacío, con su carpeta si falta, y
+  arranca con el directorio vacío: el fichero ya está ahí antes de la primera alta. Si no puede crearlo, vale C15.
+- **HU-17-C9:** la base de datos también está dañada, con lo que dice C7, si el fichero tiene 0 bytes, si le falta un dato
+  obligatorio (por ejemplo, el email de Ana) o si trae datos que hoy impiden arrancar: un salario 0, un id repetido o un
+  contrato de un empleado que no existe.
+- **HU-17-C10:** si el fichero ya existe pero le falta una tabla, la de empleados o la de contratos, está dañado, con lo que
+  dice C7: la tabla no se añade, la API no arranca y el fichero queda idéntico.
+- **HU-17-C11:** dos empleados guardados con el mismo email no son un daño: la API arranca y muestra a los dos.
+- **HU-17-C12:** con la API en marcha, una consulta o un cambio recibe el mismo error que un guardado que falla (C4) si no
+  puede leer o guardar los datos que necesita, o si esos datos no son válidos. Pasa siempre que la base de datos se ha
+  borrado, otro programa la tiene bloqueada para leer o la API ha perdido el permiso para leerla. Si está dañada, pasa solo
+  cuando el daño afecta a los datos que necesita la petición (C17). En lugar de ese error nunca se recibe un listado vacío ni
+  un aviso de que el empleado no existe.
+- **HU-17-C13:** cuando una petición falla por lo que dice C12, la API no crea otra base de datos ni modifica la que hay: si
+  se ha borrado, el fichero sigue sin existir; si está dañada, bloqueada o sin permiso de lectura, queda idéntico a como
+  estaba antes de la petición. Única salvedad: si un guardado falla cuando ya se está modificando el fichero y tampoco se
+  puede deshacer en ese momento, el fichero puede quedar modificado, con un fichero auxiliar al lado, hasta que SQLite
+  recupera los datos anteriores al volver a abrirlo. No se pierde ni se mezcla ningún dato.
+- **HU-17-C14:** si la base de datos estaba bloqueada o sin permiso de lectura y deja de estarlo, se puede seguir trabajando
+  sin reiniciar la API, y están los datos de antes del bloqueo o de perder el permiso.
+- **HU-17-C15:** si al arrancar la base de datos no existe y no se puede crear (por ejemplo, sin permiso en la carpeta o con
+  el disco lleno), la API no arranca, avisa del problema indicando qué fichero es y no deja ningún fichero: el de la base de
+  datos sigue sin existir. Si la API acababa de crear su carpeta, puede quedar vacía.
+- **HU-17-C16:** si al arrancar la base de datos existe pero no se puede leer, porque otro programa la tiene bloqueada o
+  porque la API no tiene permiso para leer el fichero, la API no arranca, avisa del problema indicando qué fichero es y no lo
+  modifica: queda idéntico.
+- **HU-17-C17:** un daño que aparece con la API en marcha en datos que una petición no necesita no la hace fallar, y mientras
+  tanto se pueden guardar cambios. Por ejemplo, si otro programa pone a 0 el salario de un contrato de Ana, el listado de
+  empleados responde con normalidad y el alta de Eva se guarda, pero consultar ese contrato da el error de C12. El daño se
+  nota al usar esos datos o al reiniciar: entonces la API no arranca (C7).
+- **HU-17-C18:** si la base de datos se puede leer pero no escribir, porque el fichero es de solo lectura o porque otro
+  programa la tiene bloqueada solo para escribir, la API arranca, las consultas responden con normalidad y solo fallan los
+  cambios, con el mismo error que un guardado que falla (C4) y sin guardar nada. Un cambio que ya se rechazaría por otro
+  motivo recibe su aviso de siempre: por ejemplo, que el empleado no existe o que el email está repetido.
+- **HU-17-C19:** al arrancar, el aviso distingue los tres problemas: la base de datos está dañada (C7), no se puede crear
+  (C15) o no se puede leer (C16). Así, un bloqueo o una falta de permiso no hacen pensar que se han perdido los datos.
+- **HU-17-C20:** si otro programa tiene bloqueada la base de datos, la API espera unos 5 segundos antes de fallar, tanto al
+  arrancar (C16) como en una consulta o un cambio (C12, C18). Si el bloqueo termina durante la espera, arranca o responde con
+  normalidad; si no, falla. Mientras espera, las demás peticiones también pueden tener que esperar.
+
+**Choca con:** nada pendiente en la spec: la v6.3 ya describe SQLite, y `AGENTS.md` recoge la decisión del humano. Estos eran
+los choques:
+- **Reglas sustituidas o adaptadas en la spec:** RN-28 (formato JSON), RN-09 (los datos se cargan en memoria), RN-10 y P-06
+  (cuándo se crea el fichero: el humano aprueba sustituir P-06 por C8; si no se puede crear, C15), RN-11, P-07, P-38 y P-42
+  (qué es un fichero dañado: se mantiene la exigencia, C9 a C11; además, la API tampoco arranca en los casos de C15 y C16,
+  aunque la base de datos no esté dañada), P-11 (el error al guardar se extiende a las consultas, C12) y RN-13 (el guardado
+  seguro habla del fichero y de los datos en memoria; sus garantías siguen).
+- **Spec v6.0 (borrador), ya corregida:** el humano rechazó P-53, que comprobaba la base de datos entera en cada petición y
+  chocaba con C12, C13 y C17. La v6.3 recoge su decisión en P-53 y RN-40.
+- **`AGENTS.md`, "Storage":** ya no choca. El humano ha precisado que, al arrancar, `storage.crear_tablas()` solo se usa si el
+  fichero no existe, y que un fichero al que le falta una tabla está dañado, como dice C10 (D-35).
+- **Reglas pensadas para un JSON:** P-13 y P-19 (campos desconocidos del fichero) y, en lo que dicen del fichero de datos,
+  RN-15, P-18 y P-22 (límites).
+- **Criterios de historias terminadas:** HU-03-C3 y C4, HU-06-C14, HU-08-C30 y C31, HU-12-C14 y HU-13-C10, C11, C14, C23,
+  C25, C26 y C27 hablan del fichero de datos. No se reescriben: desde esta historia, ese fichero es la base de datos.
+  HU-08-C8 y HU-13-C10 (ficheros JSON de versiones anteriores) dejan de aplicarse, porque no hay datos que migrar.
+- **Enunciado:** pide `empleados.json`. La rúbrica no lo nombra; ver "Efecto en lo que evalúa la rúbrica".
+
+**Datos ya guardados:** no hay datos antiguos que migrar, según el humano. Se empieza con el directorio vacío.
+**Dudas:** ninguna.
+
+**Nota:** recogen las decisiones del humano del 2026-12-28 C8 (D-34), C7 y C9 a C11 (D-35), C12 a C14 (D-36), y C15 y C16
+(D-37). Ese mismo día el humano amplió C16, y después C12 a C14, a la falta de permiso para leer el fichero. El bloqueo y la
+falta de permiso tienen dos casos: con la API en marcha valen C12 a C14, y al arrancar, C16. Si solo impiden escribir, vale
+C18 en los dos.
+**Nota (revisión de la spec v6.0, 2026-12-28):** el humano ha aceptado P-47 a P-52 y ha rechazado P-53.
+- **En lugar de P-53:** al arrancar se sigue comprobando la base de datos entera (C7, C9 y C10 no cambian), pero con la API en
+  marcha no se hace ninguna comprobación aparte. Lo recogen C12 y C13, precisados, y C17, que es la consecuencia aceptada.
+- **Decisiones que pasan a criterios:** P-51 es C18; P-50 es C19 y la carpeta vacía de C15, y P-52 es C20. P-49 no añade
+  ninguno: un id que ya no se puede guardar es un guardado que falla (C4).
+
+**Nota (revisión de la spec v6.2, 2026-12-28):** decisiones del humano.
+- **Criterios:** acepta C15 y C17 a C20 como están escritos, y la salvedad de RN-39 y RN-40 que recogen C4 y C13.
+- **P-54 y P-55, aceptadas:** no añaden criterios, precisan C12 y C17. P-54 enumera los datos que necesita cada petición; por
+  ejemplo, corregir un contrato dañado da error, no lo repara. Según P-55, un id repetido o un contrato de un empleado que no
+  existe solo se detectan al arrancar.
+- **Para el `qa-tester` y el `criticator`, caso rebuscado aceptado (`WARNING`, no KO):** al arrancar puede no detectarse que
+  al fichero le faltan unos pocos bytes, si todas las filas siguen siendo válidas. No se añade ninguna comprobación. Si alguna
+  fila deja de ser válida, sigue valiendo C7.
+
+**Nota:** C5 y C6 no son nuevos: conservan lo que RN-13 ya garantiza. El corte de luz sigue fuera de alcance, como ahora.
+**Aviso para el arquitecto:**
+- Casos en los que C2 podría incumplirse al cambiar de almacenamiento: consultar un id entero muy grande que no existe, por
+  ejemplo de 20 cifras, debe seguir indicando que no existe. Los emails se comparan como dice P-20 y los nombres, como dice
+  RN-33.
+- C6 vale también para la creación de C8: si se interrumpe, no debe quedar un fichero a medias que C9 o C10 den por dañado
+  en el siguiente arranque. Tampoco debe quedar si la creación falla (C15).
