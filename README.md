@@ -1,5 +1,7 @@
 # Directorio de empleados
 
+Versión ampliada. Añade a lo que pide la práctica las funciones del sprint 5 (HU-11 a HU-16): consultar, corregir y anular contratos, ver los que terminan entre dos fechas y los solapados, y buscar empleados por nombre. Los agentes están en inglés desde el inicio de ese sprint. La versión que pide el enunciado está en la rama entrega.
+
 API REST, hecha con FastAPI, para administrar los empleados de una empresa y sus contratos laborales.
 Los datos se guardan en un fichero JSON.
 
