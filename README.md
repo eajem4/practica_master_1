@@ -1,11 +1,11 @@
 # Directorio de empleados
 
-Versión ampliada. Añade a lo que pide la práctica las funciones del sprint 5 (HU-11 a HU-16): consultar, corregir y anular contratos, ver los que terminan entre dos fechas y los solapados, y buscar empleados por nombre. Los agentes están en inglés desde el inicio de ese sprint. La versión que pide el enunciado está en la rama entrega.
+Versión ampliada. Añade a lo que pide la práctica las funciones del sprint 5 (HU-11 a HU-16): consultar, corregir y anular contratos, ver los que terminan entre dos fechas y los solapados, y buscar empleados por nombre. En el sprint 6 (HU-17), los datos pasan de un fichero JSON a una base de datos SQLite. Los agentes están en inglés desde el inicio del sprint 5. La versión que pide el enunciado está en la rama entrega.
 
 API REST, hecha con FastAPI, para administrar los empleados de una empresa y sus contratos laborales.
-Los datos se guardan en un fichero JSON.
+Los datos se guardan en una base de datos SQLite.
 
-Se desarrolla por sprints. Con los cinco que tiene se puede:
+Se desarrolla por sprints. Con los seis que tiene se puede:
 
 - dar de alta a un empleado;
 - consultar un empleado por su id;
@@ -22,8 +22,8 @@ Se desarrolla por sprints. Con los cinco que tiene se puede:
 Los sprints 1 a 4 cubren todo lo que pide el enunciado: ver
 [Correspondencia con la rúbrica](#correspondencia-con-la-rúbrica). El 5 añade ideas propias, que el enunciado no
 pide: buscar por nombre, consultar, corregir y anular un contrato, ver los que terminan entre dos fechas y ver los
-solapados. Se ha desarrollado con agile, SDD y TDD, como se explica en
-[Metodología](#metodología). El plan completo está en [docs/backlog.md](docs/backlog.md).
+solapados. El 6 cambia el fichero JSON por SQLite, sin cambiar las respuestas de la API. Se ha desarrollado con agile,
+SDD y TDD, como se explica en [Metodología](#metodología). El plan completo está en [docs/backlog.md](docs/backlog.md).
 
 ## Instalación
 
@@ -47,8 +47,8 @@ Arranca la API desde la carpeta del proyecto:
 La API queda en <http://127.0.0.1:8000>, y la documentación interactiva, en
 <http://127.0.0.1:8000/docs>.
 
-Arráncala con un solo proceso, sin `--workers`: cada proceso tendría su propia copia de los datos y
-podrían repetirse ids o perderse cambios.
+Arráncala con un solo proceso, sin `--workers`: si dos procesos guardan a la vez, podría repetirse un
+email o fallar uno de los cambios con un `500`.
 
 ### Dar de alta a un empleado: `POST /empleados`
 
@@ -300,7 +300,7 @@ admite ningún parámetro.
 | `404` | No hay ningún empleado o ningún contrato con ese id |
 | `409` | Ya existe otro empleado con ese email, se registra un contrato de un empleado de baja o se corrige un contrato anulado |
 | `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la ruta no es un número entero, o si un listado recibe un filtro no válido o vacío o un parámetro desconocido, o le falta una fecha obligatoria |
-| `500` | No se ha podido guardar el alta, la actualización o la baja de un empleado, o el registro, la corrección o la anulación de un contrato. Los datos anteriores se conservan |
+| `500` | No se ha podido guardar un cambio, y los datos anteriores se conservan. También si no se pueden leer los datos que necesita la petición: ver [Datos](#datos) |
 
 Una petición rechazada no guarda nada. Si tiene varios errores, primero se avisa de los datos no válidos,
 después de que el empleado o el contrato no existe y por último del `409`: el email repetido al actualizar, el
@@ -308,21 +308,35 @@ empleado de baja al registrar un contrato o el contrato anulado al corregirlo.
 
 ## Datos
 
-Los empleados y sus contratos se guardan en `db/empleados.json` después de cada cambio, y se cargan al
-arrancar. Dar de baja a un empleado conserva sus contratos, y anular un contrato no lo borra: se guarda con
-`"anulado": true`. Los ficheros anteriores al sprint 5, que no tienen ese campo, se cargan sin cambios.
+Los empleados y sus contratos se guardan en `db/empleados.db`, una base de datos SQLite con dos tablas,
+`empleados` y `contratos`. No hace falta instalar nada: SQLite viene con Python. Cada petición lee los datos
+del fichero y cada cambio se guarda en el momento. Dar de baja a un empleado conserva sus contratos, y anular
+un contrato no lo borra: se guarda con `anulado` a 1.
 
-- **Si el fichero no existe**, la API empieza con el directorio vacío y lo crea en la primera alta. La
-  carpeta `db/` debe existir.
+Al arrancar:
+
+- **Si el fichero no existe**, la API lo crea vacío, y también la carpeta `db/` si falta. Los datos de un
+  `db/empleados.json` de versiones anteriores no se importan.
 - **Si el fichero está dañado**, la API no arranca, muestra `Fichero de datos dañado` con su ruta y no lo
-  modifica. Hay que corregirlo o restaurar una copia. También lo está si un contrato, anulado o no, no
-  cumple las condiciones del registro, repite el `id_contrato`, es de un empleado que no existe o tiene en
-  `anulado` algo distinto de `true` o `false`.
-- **Si un guardado falla o la API se cierra a medias**, el fichero nunca queda incompleto. La protección
-  no cubre un corte de luz.
+  modifica. Hay que corregirlo o restaurar una copia. También está dañado si le falta una tabla o si tiene
+  datos no válidos, como un salario 0, un id repetido o un contrato de un empleado que no existe.
+- **Si no se puede crear o leer**, por ejemplo por falta de permiso o porque otro programa lo tiene bloqueado,
+  la API tampoco arranca, y el aviso lo distingue de un fichero dañado: `No se puede crear el fichero de datos`
+  o `No se puede leer el fichero de datos`.
 
-Si editas el fichero a mano, hazlo con la API parada: solo se lee al arrancar, y el siguiente cambio lo
-sobrescribe.
+Con la API en marcha:
+
+- **Si un guardado falla o la API se cierra a medias**, no se pierde ni se mezcla ningún dato: quedan completos
+  los de antes o los de después del cambio. La protección no cubre un corte de luz.
+- **Si el fichero se borra o no se puede leer**, las peticiones que necesitan los datos responden `500` y no se
+  crea otro. Al terminar un bloqueo o recuperar el permiso se puede seguir sin reiniciar.
+- **Si se puede leer, pero no escribir**, las consultas funcionan y solo fallan los cambios.
+- **Si otro programa lo tiene bloqueado**, la API espera unos 5 segundos antes de fallar.
+- **Si aparece un daño**, solo fallan las peticiones que necesitan los datos dañados. El fichero entero se
+  comprueba al arrancar.
+
+Para hacer una copia o editar el fichero con otro programa, para antes la API. Si al lado hay un
+`empleados.db-journal`, no lo borres: SQLite lo necesita para recuperar los datos tras una interrupción.
 
 ## Pruebas
 
@@ -331,8 +345,9 @@ sobrescribe.
 .venv/bin/python -m mypy app
 ```
 
-Las pruebas usan un fichero temporal y no tocan `db/empleados.json`. En Windows se omiten las ocho que
-simulan un fallo de escritura.
+Las pruebas usan un fichero temporal y no tocan `db/empleados.db`. Tardan unos 40 segundos, porque algunas
+esperan a que venza un bloqueo. En Windows se omiten las que simulan un disco lleno o una interrupción. Las que
+quitan permisos se omiten si el sistema no los aplica, como ocurre con `root`: ejecútalas con un usuario normal.
 
 ## Estructura
 
@@ -342,8 +357,8 @@ simulan un fallo de escritura.
 | `app/models.py` | Modelos de datos y validaciones |
 | `app/routers/empleados.py` | Endpoints de empleados |
 | `app/routers/contratos.py` | Endpoints de contratos |
-| `app/storage.py` | Carga y guardado de los datos |
-| `db/empleados.json` | Datos guardados |
+| `app/storage.py` | Lectura y guardado de los datos en SQLite |
+| `db/empleados.db` | Datos guardados. Se crea al arrancar la API |
 | `tests/` | Pruebas |
 | `mypy.ini` | Configuración de la comprobación de tipos |
 | `docs/` | Enunciado, backlog, especificación y sprints |
@@ -359,9 +374,10 @@ proyecto, en [AGENTS.md](AGENTS.md).
 | 2. Modelo Contrato y relación con un empleado existente | `app/models.py`, `app/routers/contratos.py` | `test_ca105_registro_devuelve_201_y_el_contrato`, `test_ca111_registro_para_un_id_inexistente_da_404_y_no_guarda` |
 | 3. Endpoints de empleados: `POST`, `GET` lista, `GET` por id, `PUT` y `DELETE` | `app/routers/empleados.py` | `test_ca62_listado_devuelve_a_todos_los_dados_de_alta`, `test_ca22_39_id_inexistente_da_404`, `test_ca78_actualizacion_devuelve_y_conserva_los_datos_nuevos`, `test_ca96_baja_deja_al_empleado_inactivo_y_consultable` |
 | 4. Endpoints de contratos, con filtro `vencidos=true` | `app/routers/contratos.py` | `test_ca140_listado_solo_contiene_los_contratos_del_empleado`, `test_ca147_148_153_154_155_156_160_161_filtro_vencidos` |
-| 5. Pruebas con pytest y `TestClient` | `tests/` | 413 pruebas, todas en verde. Las cuatro que pide el enunciado: alta correcta (`test_ca01_…`), validación rechazada (`test_ca03_04_…`), listado con filtros (`test_ca71_filtros_combinados`) y registro de contrato (`test_ca105_…`) |
+| 5. Pruebas con pytest y `TestClient` | `tests/` | 500 pruebas, todas en verde. Las cuatro que pide el enunciado: alta correcta (`test_ca01_…`), validación rechazada (`test_ca03_04_…`), listado con filtros (`test_ca71_filtros_combinados`) y registro de contrato (`test_ca105_…`) |
 
-La persistencia en JSON, que también pide el enunciado, está en `app/storage.py`. La comprueban, por ejemplo,
+El enunciado también pide guardar los datos en `empleados.json`. Esta versión los guarda en SQLite por decisión
+propia; la que usa JSON está en la rama `entrega`. La persistencia está en `app/storage.py`, y la comprueban, por ejemplo,
 `test_ca10_alta_se_conserva_al_volver_a_arrancar` y `test_ca108_contratos_se_conservan_al_volver_a_arrancar`.
 
 ## Decisiones donde el enunciado no era claro
@@ -375,7 +391,7 @@ La persistencia en JSON, que también pide el enunciado, está en `app/storage.p
 | ¿Se puede registrar un contrato a un empleado de baja? | No: se responde `409`. Sus contratos anteriores se conservan | Primero hay que reactivarlo |
 | ¿Cuándo está vencido un contrato? | Cuando su `fecha_fin` es anterior a hoy | El último día todavía está en vigor |
 | ¿`prácticas` lleva tilde? | Sí | Es como lo escribe el enunciado |
-| ¿Dónde van los ficheros? | El código, en el paquete `app/`, y los datos, en `db/empleados.json` | El enunciado recomienda una estructura; se respeta la división y se separan código, datos y pruebas |
+| ¿Dónde van los ficheros? | El código, en el paquete `app/`, y los datos, en `db/empleados.db` | El enunciado recomienda una estructura; se respeta la división y se separan código, datos y pruebas |
 
 El resto de las decisiones está en la sección 9 de [docs/spec.md](docs/spec.md).
 
@@ -387,7 +403,7 @@ hace en cada momento, **SDD** define con exactitud qué debe hacer y **TDD** com
 ### Agile: trabajo por sprints
 
 El enunciado se convirtió en diez historias de usuario, repartidas en cuatro sprints. Después se añadieron seis más,
-con ideas propias, en un quinto sprint. Todas están en [docs/backlog.md](docs/backlog.md), y cada sprint termina con
+con ideas propias, en un quinto sprint, y una en el sexto, para guardar los datos en SQLite. Todas están en [docs/backlog.md](docs/backlog.md), y cada sprint termina con
 una versión que funciona:
 
 | Sprint | Objetivo | Historias | Pruebas acumuladas |
@@ -397,6 +413,7 @@ una versión que funciona:
 | [3](docs/sprints/sprint-03.md) | Actualizar y dar de baja empleados | HU-06 y HU-07 | 132 |
 | [4](docs/sprints/sprint-04.md) | Registrar y consultar contratos | HU-08 a HU-10 | 228 |
 | [5](docs/sprints/sprint-05.md) | Consultar, corregir y anular contratos, ver los que terminan entre dos fechas y los solapados, y buscar empleados por nombre | HU-11 a HU-16 | 413 |
+| [6](docs/sprints/sprint-06.md) | Guardar los datos en SQLite, sin cambiar las respuestas de la API | HU-17 | 500 |
 
 Antes hubo un sprint 0, con el esqueleto vacío del proyecto. Cada sprint se cerró con una revisión de lo que había
 funcionado y de lo que convenía cambiar. Por ejemplo, en el sprint 1 la especificación se reabrió varias veces por
