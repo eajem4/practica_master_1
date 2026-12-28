@@ -22,7 +22,7 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-14 | Ver los contratos que terminan entre dos fechas | Media | S | Terminada (sprint 05) |
 | HU-15 | Buscar empleados por nombre | Media | S | Terminada (sprint 05) |
 | HU-16 | Ver los contratos solapados | Baja | M | Terminada (sprint 05) |
-| HU-17 | Guardar los datos en una base de datos SQLite | Alta | M | En sprint 06 |
+| HU-17 | Guardar los datos en una base de datos SQLite | Alta | M | Terminada (sprint 06) |
 
 Estados: Pendiente, En sprint NN, Terminada (sprint NN), Descartada.
 
@@ -45,7 +45,8 @@ Ninguno. Ya están hechos:
 Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
 usuario no gana nada nuevo, ni ajustes, porque tocan la spec o los tests. Los lleva a la spec el `arquitecto`.
 
-No queda nada pendiente: la spec v5.2 lo recoge todo.
+No queda nada pendiente: la spec v6.3 recoge todas las historias. Solo si algún día se reabre, conviene precisar RN-35 y P-48
+en los dos casos que señalan W-7 y W-9, en el cierre de `docs/sprints/sprint-06.md`.
 
 ## Cobertura del enunciado
 
@@ -798,15 +799,15 @@ en un fichero JSON, para que no se pierdan ni queden a medias si la API se reini
   arrancar (C16) como en una consulta o un cambio (C12, C18). Si el bloqueo termina durante la espera, arranca o responde con
   normalidad; si no, falla. Mientras espera, las demás peticiones también pueden tener que esperar.
 
-**Choca con:** `AGENTS.md` ya recoge la decisión del humano de usar SQLite, pero la spec aún describe el fichero JSON:
-- **Reglas que hay que sustituir o adaptar:** RN-28 (formato JSON), RN-09 (los datos se cargan en memoria), RN-10 y P-06
+**Choca con:** nada pendiente en la spec: la v6.3 ya describe SQLite, y `AGENTS.md` recoge la decisión del humano. Estos eran
+los choques:
+- **Reglas sustituidas o adaptadas en la spec:** RN-28 (formato JSON), RN-09 (los datos se cargan en memoria), RN-10 y P-06
   (cuándo se crea el fichero: el humano aprueba sustituir P-06 por C8; si no se puede crear, C15), RN-11, P-07, P-38 y P-42
   (qué es un fichero dañado: se mantiene la exigencia, C9 a C11; además, la API tampoco arranca en los casos de C15 y C16,
   aunque la base de datos no esté dañada), P-11 (el error al guardar se extiende a las consultas, C12) y RN-13 (el guardado
   seguro habla del fichero y de los datos en memoria; sus garantías siguen).
-- **Spec v6.0 (borrador):** el humano ha rechazado P-53, que comprobaba la base de datos entera en cada petición. Chocan con
-  C12, C13 y C17 la propia P-53, lo que RN-40 dice de un fichero dañado y los CA que dependen de ello. Los corrige el
-  arquitecto.
+- **Spec v6.0 (borrador), ya corregida:** el humano rechazó P-53, que comprobaba la base de datos entera en cada petición y
+  chocaba con C12, C13 y C17. La v6.3 recoge su decisión en P-53 y RN-40.
 - **`AGENTS.md`, "Storage":** ya no choca. El humano ha precisado que, al arrancar, `storage.crear_tablas()` solo se usa si el
   fichero no existe, y que un fichero al que le falta una tabla está dañado, como dice C10 (D-35).
 - **Reglas pensadas para un JSON:** P-13 y P-19 (campos desconocidos del fichero) y, en lo que dicen del fichero de datos,

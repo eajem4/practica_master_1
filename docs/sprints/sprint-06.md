@@ -1,8 +1,8 @@
 # Sprint 06
 
-**Estado:** Aprobado
+**Estado:** Cerrado
 **Inicio:** 2026-12-28
-**Cierre:** —
+**Cierre:** 2026-12-28
 
 El humano aprobó el objetivo y la historia el 2026-12-28. Ese mismo día decidió que es el `último sprint`.
 
@@ -22,7 +22,7 @@ una base de datos SQLite, que no pierde datos ni los deja a medias si la API se 
 
 | ID | Historia | Tamaño | Resultado |
 |----|----------|--------|-----------|
-| HU-17 | Guardar los datos en una base de datos SQLite | M | — |
+| HU-17 | Guardar los datos en una base de datos SQLite | M | Terminada |
 
 El detalle y los criterios están en `docs/backlog.md`.
 
@@ -266,9 +266,51 @@ Para el `tester`:
 ## Cierre
 
 <!-- La rellena el product-owner en modo cerrar -->
-- **Historias terminadas:**
-- **Vuelven al backlog, y por qué:**
+- **Historias terminadas:** HU-17. Objetivo cumplido. No queda ninguna historia pendiente en el backlog.
+- **Vuelven al backlog, y por qué:** ninguna.
 - **Resultados de los informes (tests, mypy, qa-tester, criticator):**
-- **Deuda técnica:**
-- **Qué ha funcionado:**
-- **Qué cambiar en el próximo sprint:**
+  - **Tests y mypy:** 500 tests en verde, 0 omitidos, con un usuario normal, en unos 41 segundos. `mypy app` sin errores en 7
+    ficheros.
+  - **`qa-tester` (spec v6.3):** OK con avisos, 0 KO y 13 WARNING. En OK los 92 CA del sprint: 35 nuevos, 49 modificados y 8
+    eliminados. Sin hallazgos de estilo ni nada fuera de la spec. No ha visto que los tests anteriores hayan dejado de
+    comprobar nada de la API.
+  - **`criticator` (`final`):** APTO, sin BLOQUEANTE. Definición de hecho cumplida. Sus hallazgos:
+    - **I1:** no estaba claro en qué rama se entrega. Resuelto por el humano: ver "Rama", más abajo.
+    - **I2:** textos superados en el backlog. Corregido en este cierre.
+    - **S2:** si algún día se reabre la spec, precisar lo que señalan W-7 y W-9.
+    - **S3:** SQLite en lugar de `empleados.json`. Es una decisión del humano, ya explicada en `README.md`.
+  - **Rúbrica:** cubiertos los cinco criterios.
+- **Decisiones del humano sobre los avisos:** dejar el código como está y completar `README.md` con W-2, W-3 y W-4 (hecho).
+  - **W-4, resuelto:** `README.md` ya explica qué hacer con el fichero `-journal` al copiar o restaurar.
+  - **W-10 y W-11:** el humano decide ignorarlos; no se corrigen ni se anotan como deuda.
+  - **W-13, ya aceptado al aprobar la spec:** al arrancar puede no detectarse un corte de pocos bytes (RN-38).
+  - **Diario huérfano:** acepta que la API borre un `-journal` sin base de datos al crear la nueva. No tiene CA propio; lo
+    ampara HU-17-C8.
+- **Rama:** `sprint-06` se unirá a la rama `sqlite`, y `entrega` se queda como está, con la versión JSON del enunciado. Al
+  escribir este cierre faltan la unión y la etiqueta `cierre-06`, que hará el humano.
+- **Deuda técnica:** no hay historias para ella; el humano ha decidido dejar el código como está.
+  - **W-1:** si dos procesos arrancan a la vez sin base de datos, comparten `empleados.db.tmp` y puede fallar el arranque. En
+    400 intentos, falló uno de los dos en 110 y los dos en 7. Ninguna base de datos quedó corrupta.
+  - **W-5:** un fichero WAL huérfano, dejado por otro programa, hace reaparecer datos antiguos en una base de datos nueva.
+  - **W-6:** si las columnas están declaradas con otras mayúsculas, el arranque falla con un `KeyError` en lugar del aviso de
+    la spec. No toca el fichero.
+  - **W-7:** una restricción `CHECK` ajena que no se cumple se da por daño, aunque RN-35 dice que las restricciones no se
+    miran.
+  - **W-8:** con tablas ajenas que tienen una columna extra `NOT NULL` o un `REFERENCES` sin clave única, la API arranca, pero
+    da 500 al escribir.
+  - **W-9:** RN-35 y P-48 son ambiguas si hay un texto que no es UTF-8 en una columna desconocida.
+  - **W-12:** si la carpeta `db/` no tiene permiso de búsqueda, el aviso es "No se puede crear" en lugar de "No se puede leer".
+  - **Limitaciones ya documentadas en `README.md`:** dos procesos que escriben a la vez pueden repetir un email o deshacer una
+    anulación (W-2), y la API no puede crear la base de datos en discos sin enlaces duros, como los exFAT (W-3, simulado).
+  - **Sin probar:** Windows, Python 3.13, `root`, un disco exFAT real y rutas de red.
+- **Qué ha funcionado:** (propuestas; las revisa el humano)
+  - El `criticator` probó con `sqlite3` lo que el `arquitecto` había supuesto y encontró una afirmación falsa.
+  - El `tester` validó los tests con un prototipo desechable, y el `desarrollador` los puso en verde sin cambiar ninguno.
+  - Ningún KO ni BLOQUEANTE en los pasos 7 y 8.
+- **Qué cambiar en el próximo sprint:** es el `último sprint`; valen si se retoma el proyecto. (propuestas; las revisa el
+  humano)
+  - Que el `arquitecto` pruebe lo que afirma sobre una herramienta, como SQLite, antes de escribirlo en la spec, y no lo deje
+    como suposición.
+  - Preguntar al humano cuánto hay que comprobar antes de escribir los CA que dependen de ello. Rechazó P-53 por comprobar
+    demasiado, y la spec pasó por las versiones 6.0 a 6.3 antes de aprobarse.
+  - Validar los tests con un prototipo desechable cuando un sprint cambie la tecnología de base.
