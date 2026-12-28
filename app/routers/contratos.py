@@ -131,7 +131,15 @@ async def listar_contratos_por_fin(
 # Antes que `/{id_contrato}`: FastAPI usa la primera ruta que coincide y, si
 # no, tomaría `solapados` por un id no válido y respondería 422.
 @router_contratos.get(
-    "/solapados", response_model=list[Solape], status_code=status.HTTP_200_OK
+    "/solapados",
+    response_model=list[Solape],
+    status_code=status.HTTP_200_OK,
+    # FastAPI no lo declara solo, porque `SinFiltros` no tiene campos.
+    responses={
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": "La consulta lleva algún parámetro"
+        }
+    },
 )
 async def listar_solapes(
     filtros: Annotated[SinFiltros, Query()],
