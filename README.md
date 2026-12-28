@@ -48,7 +48,7 @@ La API queda en <http://127.0.0.1:8000>, y la documentación interactiva, en
 <http://127.0.0.1:8000/docs>.
 
 Arráncala con un solo proceso, sin `--workers`: si dos procesos guardan a la vez, podría repetirse un
-email o fallar uno de los cambios con un `500`.
+email, fallar uno de los cambios con un `500` o perderse, por ejemplo, la anulación de un contrato.
 
 ### Dar de alta a un empleado: `POST /empleados`
 
@@ -324,6 +324,9 @@ Al arrancar:
   la API tampoco arranca, y el aviso lo distingue de un fichero dañado: `No se puede crear el fichero de datos`
   o `No se puede leer el fichero de datos`.
 
+Para crear el fichero, el disco debe admitir enlaces duros. Algunos no los admiten, como las memorias USB en exFAT:
+ahí la API no puede crearlo y no arranca.
+
 Con la API en marcha:
 
 - **Si un guardado falla o la API se cierra a medias**, no se pierde ni se mezcla ningún dato: quedan completos
@@ -335,8 +338,13 @@ Con la API en marcha:
 - **Si aparece un daño**, solo fallan las peticiones que necesitan los datos dañados. El fichero entero se
   comprueba al arrancar.
 
-Para hacer una copia o editar el fichero con otro programa, para antes la API. Si al lado hay un
-`empleados.db-journal`, no lo borres: SQLite lo necesita para recuperar los datos tras una interrupción.
+Para copiar, restaurar o editar el fichero con otro programa, para antes la API. Si al lado hay un
+`empleados.db-journal`, es de una escritura interrumpida, y SQLite lo necesita para recuperar los datos:
+
+- **Al hacer una copia**, arranca y para antes la API, para que los recupere, o copia los dos ficheros juntos.
+- **Al restaurar una copia**, aparta el fichero actual junto con su `empleados.db-journal`. Si ese diario se queda
+  al lado de la copia, la daña.
+- **Si solo queda el diario**, sin `empleados.db`, la API lo borra al crear el fichero nuevo.
 
 ## Pruebas
 
