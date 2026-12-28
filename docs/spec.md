@@ -1,6 +1,6 @@
 # SPEC — Directorio de empleados
 
-**Versión:** 6.3
+**Versión:** 7.3
 **Estado:** Aprobada (2026-12-28)
 **Última actualización:** 2026-12-28
 
@@ -11,7 +11,7 @@ contratos laborales. Permite dar de alta empleados, consultarlos por su id, list
 buscarlos por nombre, actualizarlos y darlos de baja sin borrarlos. También permite registrar los contratos de un
 empleado y consultarlos, todos o solo los vencidos; consultar, corregir y anular un contrato, y ver en toda la
 empresa los que terminan entre dos fechas y los que se solapan. Todo se recupera al volver a arrancar la API,
-porque los datos se guardan en una base de datos SQLite.
+porque los datos se guardan en una base de datos PostgreSQL, cuya dirección se configura fuera del código.
 
 ## 2. Alcance
 
@@ -30,18 +30,19 @@ porque los datos se guardan en una base de datos SQLite.
 - Listado de los contratos de toda la empresa que terminan entre dos fechas (HU-14).
 - Búsqueda de empleados por una parte del nombre, dentro del listado (HU-15).
 - Consulta de los contratos solapados de toda la empresa (HU-16).
-- Guardado en la base de datos SQLite `db/empleados.db` tras cada alta, actualización, baja y registro, corrección o
-  anulación de contrato (HU-01, HU-06, HU-07, HU-08, HU-12, HU-13, HU-17), y recuperación de los datos al arrancar
-  (HU-03, HU-17).
+- Guardado en una base de datos PostgreSQL tras cada alta, actualización, baja y registro, corrección o anulación de
+  contrato (HU-01, HU-06, HU-07, HU-08, HU-12, HU-13, HU-17, HU-18), y recuperación de los datos al arrancar (HU-03,
+  HU-17, HU-18).
+- Configuración de la conexión con la variable `DATABASE_URL`, del sistema o de `.env` (HU-18).
 
 ### Fuera de alcance
 
 Con el sprint 4 no queda ningún requisito del enunciado sin especificar. El sprint 5 añade ideas del humano que el
-enunciado no pide. El sprint 6 guarda los datos en SQLite en lugar del `empleados.json` del enunciado, por decisión del
-humano (HU-17).
+enunciado no pide. Los datos se guardan en PostgreSQL en lugar del `empleados.json` del enunciado, por decisión del
+humano (HU-18); el sprint 6 los guardaba en SQLite (HU-17).
 
 Queda fuera borrar empleados de forma definitiva, actualizar solo algunos datos sin enviar los demás
-(HU-06-C8), proteger el fichero de datos ante un corte de luz (RN-39) y, en el listado, buscar por
+(HU-06-C8), proteger los datos ante un corte de luz, que depende del servidor PostgreSQL, y, en el listado, buscar por
 email, elegir el orden y repartirlo en páginas, porque no lo pide el enunciado. Por el mismo motivo
 queda fuera borrar contratos de forma definitiva y filtrarlos por otros datos, como el tipo.
 
@@ -50,8 +51,12 @@ datos de un contrato sin enviar los demás (HU-12-C2), impedir los solapes o avi
 (HU-16-C8), filtrar los solapes (HU-16-C9) ni pedir los contratos que terminan antes o después de una sola fecha
 (HU-14-C12).
 
-La API no lee ni migra un `empleados.json` anterior, porque no hay datos antiguos, y no repara una base de datos dañada:
-avisa y no la toca (HU-17).
+La API no lee ni migra un `empleados.json` ni un `db/empleados.db` anteriores, porque no hay datos antiguos, y no repara
+una base de datos dañada: avisa y no la toca (HU-18-C13).
+
+La API no crea el servidor PostgreSQL ni la base de datos: los prepara el humano (HU-18-C8). También quedan fuera los
+usuarios y permisos en la API, el pool de conexiones, varios procesos de la API a la vez, las migraciones con Alembic, las
+copias de seguridad y el despliegue en un servidor (HU-18).
 
 ## 3. Glosario
 
@@ -71,14 +76,16 @@ avisa y no la toca (HU-17).
 | Vencido | Contrato con `fecha_fin` anterior a hoy (RN-30) |
 | Corrección | Sustitución de los datos de un contrato ya registrado, salvo su `id_contrato` y su `id_empleado` (RN-26) |
 | Anulación | Marca que se pone a un contrato registrado por error, sin borrarlo (RN-27) |
-| Anulado | Contrato con `anulado=true`, que en el fichero de datos es la columna `anulado` a 1. Con ella a 0 no está anulado |
+| Anulado | Contrato con `anulado=true`, que en la base de datos es la columna `anulado` a verdadero. Con ella a falso no está anulado |
 | Solape | Pareja de contratos sin anular del mismo empleado que tienen al menos un día en común (RN-34) |
 | Carácter de espaciado | Todo carácter para el que `str.isspace()` de Python es verdadero: espacio, tabulador, salto de línea, retorno de carro, espacio de no separación (U+00A0) y los demás que cumplen esa condición |
 | Texto no codificable | Texto que no se puede codificar en UTF-8 porque contiene un sustituto Unicode suelto (U+D800 a U+DFFF), por ejemplo el escape JSON `\ud800`. Una pareja válida, como `\ud83d\ude00`, forma un solo carácter y sí se puede codificar |
 | Número no finito | `NaN`, `Infinity`, `-Infinity` o un número que desborda, como `1e999`, escritos sin comillas en el JSON. No son JSON estándar, pero se aceptan al leer el cuerpo de un alta, de una actualización o de un contrato (RN-14, RN-18, RN-23, RN-26). Entre comillas son texto normal |
-| Fichero de datos | Base de datos SQLite, en un solo fichero, indicada por `storage.RUTA_DB` |
-| Dañado | Fichero de datos que existe y se puede leer, pero no cumple RN-35 |
-| Bloqueado | Fichero de datos que otro programa tiene reservado, de modo que SQLite no deja leerlo |
+| Carácter nulo | U+0000, que en JSON se escribe `\u0000`. No es un carácter de espaciado, y PostgreSQL no puede guardarlo |
+| Base de datos | La de PostgreSQL que indica `storage.URL_DB`, con las tablas de la sección 4 |
+| Fichero de datos | Nombre que conservan las reglas, las decisiones y los CA escritos antes del sprint 7. Significa lo mismo que "base de datos": ya no hay ningún fichero. "El fichero", a secas, también |
+| Dañada (o dañado) | Base de datos que se puede leer y tiene alguna de las dos tablas, pero no cumple RN-41 |
+| Bloqueada (o bloqueado) | Base de datos cuyas tablas tiene reservadas otro programa, de modo que PostgreSQL no deja leerlas |
 | Arrancar | Inicio de la aplicación, antes de atender peticiones |
 
 ## 4. Modelo de datos
@@ -88,7 +95,7 @@ avisa y no la toca (HU-17).
 | Campo | Tipo | Obligatorio | Por defecto | Restricciones | Descripción |
 |-------|------|-------------|-------------|---------------|-------------|
 | `id` | int | Sí (generado) | — | > 0, único (RN-01) | Identificador |
-| `nombre` | str | Sí | — | Al menos un carácter que no sea de espaciado; en el alta y en la actualización se recorta (RN-04); sin texto no codificable (RN-12) | Nombre |
+| `nombre` | str | Sí | — | Al menos un carácter que no sea de espaciado; en el alta y en la actualización se recorta (RN-04); sin texto no codificable (RN-12) ni carácter nulo (RN-47) | Nombre |
 | `email` | str | Sí | — | Email válido, único; en el alta y en la actualización se pasa a minúsculas (RN-02) | Correo electrónico |
 | `cargo` | enum (str) | Sí | — | Exactamente `desarrollador`, `analista`, `manager` o `soporte` | Puesto |
 | `activo` | bool | Sí (generado en el alta; se envía en la actualización) | `true` en el alta (RN-03) | En la actualización, el booleano JSON `true` o `false` (P-29) | Si está activo o de baja |
@@ -110,29 +117,36 @@ Cada contrato pertenece a un solo empleado del directorio, y un empleado puede t
 | `fecha_fin` | fecha o `null` | Solo con `temporal` y `prácticas` (RN-22) | `null` (P-33) | Como `fecha_inicio`, e igual o posterior a ella (RN-22) | Último día del contrato |
 | `salario_anual` | float | Sí | — | Número JSON finito, > 0, sin límite de decimales (P-35) | Salario anual |
 | `tipo` | enum (str) | Sí | — | Exactamente `indefinido`, `temporal` o `prácticas` | Tipo de contrato |
-| `anulado` | bool | No (lo genera la anulación) | Ausente: sin anular | En las respuestas, solo aparece en los anulados y siempre con `true` (RN-27). En el fichero de datos se guarda siempre, como 0 o 1 (RN-35) | Marca de contrato anulado |
+| `anulado` | bool | No (lo genera la anulación) | Ausente: sin anular | En las respuestas, solo aparece en los anulados y siempre con `true` (RN-27). En la base de datos se guarda siempre, como verdadero o falso (RN-41) | Marca de contrato anulado |
 
-En las respuestas y en el fichero, las fechas se escriben también como texto `AAAA-MM-DD`. Las respuestas llevan siempre
-`fecha_fin`, con `null` si no tiene valor, que en el fichero es `NULL` (RN-35).
+En las respuestas, las fechas se escriben también como texto `AAAA-MM-DD`; en la base de datos son `DATE`. Las respuestas
+llevan siempre `fecha_fin`, con `null` si no tiene valor, que en la base de datos es `NULL` (RN-41).
 
-### Tablas del fichero de datos
+### Tablas de la base de datos
 
-El fichero de datos tiene dos tablas, `empleados` y `contratos`. Sus columnas se llaman como los campos (RN-35, P-47):
+La base de datos tiene dos tablas, `empleados` y `contratos`. Sus columnas se llaman como los campos (RN-41, P-57):
 
-| Tabla | Columna | Valor guardado | Admite `NULL` |
-|-------|---------|----------------|---------------|
-| `empleados` | `id` | Entero | No |
-| `empleados` | `nombre` | Texto | No |
-| `empleados` | `email` | Texto | No |
-| `empleados` | `cargo` | Texto | No |
-| `empleados` | `activo` | Entero: 1 si está activo, 0 si está de baja | No |
-| `contratos` | `id_contrato` | Entero | No |
-| `contratos` | `id_empleado` | Entero | No |
-| `contratos` | `fecha_inicio` | Texto `AAAA-MM-DD` | No |
-| `contratos` | `fecha_fin` | Texto `AAAA-MM-DD` | Sí: sin fecha de fin |
-| `contratos` | `salario_anual` | Número, entero o decimal | No |
-| `contratos` | `tipo` | Texto | No |
-| `contratos` | `anulado` | Entero: 1 si está anulado, 0 si no | No |
+| Tabla | Columna | Tipo de PostgreSQL | Admite `NULL` |
+|-------|---------|--------------------|---------------|
+| `empleados` | `id` | `BIGINT` | No |
+| `empleados` | `nombre` | `TEXT` | No |
+| `empleados` | `email` | `TEXT` | No |
+| `empleados` | `cargo` | `TEXT` | No |
+| `empleados` | `activo` | `BOOLEAN`: verdadero si está activo, falso si está de baja | No |
+| `contratos` | `id_contrato` | `BIGINT` | No |
+| `contratos` | `id_empleado` | `BIGINT` | No |
+| `contratos` | `fecha_inicio` | `DATE` | No |
+| `contratos` | `fecha_fin` | `DATE` | Sí: sin fecha de fin |
+| `contratos` | `salario_anual` | `DOUBLE PRECISION` | No |
+| `contratos` | `tipo` | `TEXT` | No |
+| `contratos` | `anulado` | `BOOLEAN`: verdadero si está anulado, falso si no | No |
+
+Los ids los calcula la API (RN-01, RN-21): las columnas no son `SERIAL` ni `IDENTITY`. `email` no lleva `UNIQUE`, porque se
+admiten repetidos ya guardados (HU-17-C11); el alta y la actualización los siguen rechazando (RN-02).
+
+En las tablas que crea la API, `id` e `id_contrato` son la clave primaria de su tabla, e `id_empleado` es una clave ajena que
+referencia a `empleados (id)`, como hasta ahora. Unas tablas ya creadas sin esas restricciones también valen: al arrancar solo
+se comprueban las columnas y los datos (RN-41).
 
 ### Solape
 
@@ -160,7 +174,7 @@ No se guarda: se calcula en cada consulta con los contratos que hay en ese momen
 ## 5. Contrato de la API
 
 **Error común a todas las rutas:** cualquier petición, también una consulta, responde 500, con el cuerpo que da FastAPI por
-defecto (P-11), si no puede leer en el fichero de datos los que necesita o si no son válidos (RN-40). Vale aunque la tabla de
+defecto (P-11), si no puede leer en la base de datos los que necesita o si no son válidos (RN-45). Vale aunque la tabla de
 errores de la ruta no lo repita. Un 400 o un 422 prevalecen sobre este 500, porque no necesitan los datos; este 500 prevalece
 sobre el 404 y el 409 que se deciden con esos datos. Si se pueden leer y lo que falla es la escritura, prevalecen el 404 y el
 409 (P-51).
@@ -178,7 +192,7 @@ sobre el 404 y el 409 que se deciden con esos datos. Si se pueden leer y lo que 
 | `GET /contratos` y `GET /contratos/solapados` | Las filas de todos los contratos, también las que no aparecen en la respuesta |
 | `GET`, `PUT` y `DELETE /contratos/{id_contrato}` | La fila de ese contrato |
 
-Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otras filas (P-55). Cuando solo se necesitan el
+Una fila es válida si todas sus columnas cumplen RN-41, sin compararla con otras filas (P-55). Cuando solo se necesitan el
 `id`, el `email` o el `id_contrato` de las demás filas, basta con que tengan el tipo de la sección 4: entero o texto.
 
 ### 5.1 `POST /empleados` — Dar de alta a un empleado
@@ -194,7 +208,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   | 400 | El cuerpo llega con un `Content-Type` JSON, pero FastAPI no puede decodificarlo, por ejemplo `{"nombre":"\xff"}`, donde `\xff` es un solo byte (RN-14, P-16), o no puede leerlo porque supera un límite de lectura, por ejemplo con demasiados niveles o con un entero de demasiadas cifras en cualquier campo, también en los que se ignoran (RN-15, P-17, P-18) | `{"detail": "There was an error parsing the body"}`, el que da FastAPI |
   | 422 | Falta un campo obligatorio, su valor no cumple la sección 4 o el cuerpo no es un objeto JSON enviado con un `Content-Type` JSON (RN-14) | Formato estándar de FastAPI; si ese cuerpo no se puede enviar, la forma reducida de abajo |
   | 409 | Ya hay un empleado con ese email (RN-02) | `{"detail": "Ya existe un empleado con ese email"}` |
-  | 500 | No se puede escribir el fichero de datos (RN-39), también si es porque el `id` siguiente supera un límite de escritura (P-49) | El que da FastAPI por defecto, sin mensaje propio (P-11) |
+  | 500 | No se puede guardar en la base de datos (RN-44), también si es porque el `id` siguiente supera un límite de escritura (P-58) | El que da FastAPI por defecto, sin mensaje propio (P-11) |
 
 - **Forma reducida del 422** (P-15): el formato estándar incluye los datos recibidos (`input`), y hay
   datos que no se pueden enviar en una respuesta JSON en UTF-8: texto no codificable, números no finitos
@@ -246,7 +260,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   | 422 | El `id` de la ruta no es válido, como en la sección 5.2, falta un campo obligatorio, su valor no cumple la sección 4 o el cuerpo no es un objeto JSON enviado con un `Content-Type` JSON (RN-14) | Formato estándar de FastAPI o, si no se puede enviar, la forma reducida de la sección 5.1 (P-15) |
   | 404 | No hay ningún empleado con ese `id` | `{"detail": "Empleado no encontrado"}` |
   | 409 | Otro empleado ya tiene ese email (RN-02) | `{"detail": "Ya existe un empleado con ese email"}` |
-  | 500 | No se puede escribir el fichero de datos (RN-39) | El que da FastAPI por defecto (P-11) |
+  | 500 | No se puede guardar en la base de datos (RN-44) | El que da FastAPI por defecto (P-11) |
 
 ### 5.5 `DELETE /empleados/{id}` — Dar de baja a un empleado
 
@@ -258,7 +272,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   |--------|--------|--------|
   | 422 | El `id` de la ruta no es válido, como en la sección 5.2 | Formato estándar de FastAPI |
   | 404 | No hay ningún empleado con ese `id` | `{"detail": "Empleado no encontrado"}` (P-01) |
-  | 500 | No se puede escribir el fichero de datos (RN-39) | El que da FastAPI por defecto (P-11) |
+  | 500 | No se puede guardar en la base de datos (RN-44) | El que da FastAPI por defecto (P-11) |
 
 ### 5.6 `POST /empleados/{id}/contratos` — Registrar un contrato
 
@@ -273,7 +287,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   | 422 | El `id` de la ruta no es válido, como en la sección 5.2, los datos no cumplen RN-22 o el cuerpo no es un objeto JSON enviado con un `Content-Type` JSON (RN-14) | Formato estándar de FastAPI o, si no se puede enviar, la forma reducida de la sección 5.1 (P-15). El `loc` de cada dato no válido es `["body", "<campo>"]` (RN-22) |
   | 404 | No hay ningún empleado con ese `id` | `{"detail": "Empleado no encontrado"}` (P-31) |
   | 409 | El empleado está de baja (RN-23) | `{"detail": "El empleado está de baja"}` (P-31) |
-  | 500 | No se puede escribir el fichero de datos (RN-39) | El que da FastAPI por defecto (P-11) |
+  | 500 | No se puede guardar en la base de datos (RN-44) | El que da FastAPI por defecto (P-11) |
 
 ### 5.7 `GET /empleados/{id}/contratos` — Listar los contratos de un empleado
 
@@ -319,7 +333,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   | 422 | El `id_contrato` de la ruta no es válido, como en la sección 5.8, los datos no cumplen RN-22 o el cuerpo no es un objeto JSON enviado con un `Content-Type` JSON (RN-14) | Formato estándar de FastAPI o, si no se puede enviar, la forma reducida de la sección 5.1 (P-15). El `loc` de cada dato no válido es `["body", "<campo>"]` (RN-22) |
   | 404 | No hay ningún contrato con ese `id_contrato` | `{"detail": "Contrato no encontrado"}` |
   | 409 | El contrato está anulado (RN-26) | `{"detail": "El contrato está anulado"}` |
-  | 500 | No se puede escribir el fichero de datos (RN-39) | El que da FastAPI por defecto (P-11) |
+  | 500 | No se puede guardar en la base de datos (RN-44) | El que da FastAPI por defecto (P-11) |
 
 ### 5.10 `DELETE /contratos/{id_contrato}` — Anular un contrato
 
@@ -331,7 +345,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   |--------|--------|--------|
   | 422 | El `id_contrato` de la ruta no es válido, como en la sección 5.8 | Formato estándar de FastAPI |
   | 404 | No hay ningún contrato con ese `id_contrato` | `{"detail": "Contrato no encontrado"}` (P-41) |
-  | 500 | No se puede escribir el fichero de datos (RN-39) | El que da FastAPI por defecto (P-11) |
+  | 500 | No se puede guardar en la base de datos (RN-44) | El que da FastAPI por defecto (P-11) |
 
 ### 5.11 `GET /contratos` — Listar los contratos que terminan entre dos fechas
 
@@ -369,7 +383,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
 
 - **RN-01 (id):** el sistema asigna como `id` el mayor `id` del directorio más 1, contando a los
   empleados de baja, o 1 si el directorio está vacío. Un `id` nunca se reutiliza. Si ese `id` no se puede
-  escribir por un límite, el alta falla al guardar (RN-39, P-49).
+  escribir por un límite, el alta falla al guardar (RN-44, P-58).
 - **RN-02 (email único):** no puede haber dos empleados con el mismo email, sin distinguir mayúsculas
   y minúsculas, aunque uno esté de baja. Al actualizar un empleado, su propio email no cuenta como
   repetido, pero el de cualquier otro sí (P-30). En el alta y en la actualización, el email se pasa entero a
@@ -385,7 +399,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
 - **RN-04 (nombre):** en el alta y en la actualización se quitan todos los caracteres de espaciado del
   principio y del final del nombre, y así se guarda y se devuelve; los interiores no cambian (P-03). El
   nombre DEBE tener al menos un carácter que no sea de espaciado: si al quitarlos queda vacío, la petición se
-  rechaza.
+  rechaza. *Precisada por RN-47 (sprint 7): también se rechaza si contiene el carácter nulo.*
 - **RN-05 (datos ignorados):** si el alta incluye `id` o `activo`, se ignoran, tengan el valor que
   tengan, y el alta no se rechaza. Cualquier otro campo desconocido también se ignora (P-04). En la
   actualización se ignoran igual el `id` y los campos desconocidos, pero no `activo` (RN-18). La única
@@ -451,21 +465,21 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   - **Al consultar, actualizar o dar de baja a un empleado, al registrar o listar sus contratos y al consultar, corregir
     o anular un contrato:** si el `id` o el `id_contrato` de la ruta es un entero que no se puede leer por un límite, se
     responde 422 con el formato estándar de FastAPI, no 404 (P-21).
-  - **Al cargar el fichero de datos:** *Sustituido por RN-35 y RN-38 (sprint 6).* Si no se puede leer por un límite, está
+  - **Al cargar el fichero de datos:** *Sustituido por RN-35 y RN-38 (sprint 6), hoy RN-41 y RN-43.* Si no se puede leer por un límite, está
     dañado y se aplica RN-11: la API no arranca, avisa con el error de P-07 y no modifica el fichero.
-  - **Id que no cabe en el fichero de datos:** un `id` o un `id_contrato` de la ruta que sí se puede leer, pero es mayor o
-    menor que los enteros que admite SQLite, es un id que no existe: 404, no 500 (HU-17-C2).
+  - **Id que no cabe en la base de datos:** un `id` o un `id_contrato` de la ruta que sí se puede leer, pero es mayor o
+    menor que los enteros que admite un `BIGINT`, es un id que no existe: 404, no 500 (HU-17-C2, HU-18-C2).
   - **Cuándo no se aplica:** si el cuerpo o el `id` sí se puede leer, valen las demás reglas sin
     excepción: lo que se ignora se ignora, un valor no válido da 422 y un `id` que no existe da 404.
   - **Qué no justifica:** solo permite los tres resultados anteriores. Un 500, un 422 que no se puede enviar
     (P-15), un alta, una actualización, un contrato o una corrección rechazados que guardan algo (RN-06, RN-18, RN-23,
     RN-26) o un
-    fichero modificado o perdido (RN-38, RN-39) incumplen la spec, aunque los cause un límite.
+    dato guardado modificado o perdido (RN-43, RN-44) incumplen la spec, aunque los cause un límite.
   - **Única excepción al 500:** un alta válida da 500 si el `id` que le toca (RN-01) no se puede escribir en
-    el fichero por un límite, y un contrato válido, si no se puede escribir su `id_contrato` (RN-21). Es un
-    fallo al guardar, con todas las garantías de RN-39 (P-49). Solo ocurre si el fichero se editó a mano para
+    la base de datos por un límite, y un contrato válido, si no se puede escribir su `id_contrato` (RN-21). Es un
+    fallo al guardar, con todas las garantías de RN-44 (P-58). Solo ocurre si los datos se editaron a mano para
     poner un `id` o un `id_contrato` en ese límite; ningún otro 500 causado por un límite se admite, salvo el de un
-    texto que supera el tamaño máximo de SQLite (P-49).
+    texto que supera el tamaño máximo de PostgreSQL (P-58).
   - **Valores de los límites de lectura:** dependen de la versión de Python y de Pydantic y no son contrato. Como
     ejemplo, hoy un entero de más de 4300 cifras no se puede leer ni en el alta ni en la ruta de una consulta.
 - **RN-16 (listado):** sin filtros, el listado contiene a todos los empleados del directorio, activos y de
@@ -506,7 +520,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
 - **RN-21 (id_contrato e id_empleado):** el sistema asigna como `id_contrato` el mayor `id_contrato` de todos
   los contratos, sean del empleado que sean y estén anulados o no, más 1, o 1 si no hay ninguno. Nunca se reutiliza. El
   `id_empleado` es siempre el `id` de la ruta en la que se registra. Ninguno de los dos cambia después (RN-26).
-- **RN-22 (datos válidos de un contrato):** vale al registrar, al corregir y para los contratos del fichero de datos (RN-35). `fecha_inicio`, `salario_anual` y `tipo` son obligatorios.
+- **RN-22 (datos válidos de un contrato):** vale al registrar, al corregir y para los contratos del fichero de datos (RN-41). `fecha_inicio`, `salario_anual` y `tipo` son obligatorios.
   `fecha_fin` es obligatoria con `temporal` y `prácticas`, y opcional con `indefinido`; enviarla con `null`
   equivale a no enviarla (P-33). Si tiene valor, DEBE ser igual o posterior a `fecha_inicio`, sea cual sea el
   `tipo`. Las formas admitidas de las fechas y del salario están en P-34 y P-35.
@@ -543,8 +557,8 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   `id_contrato`, que no se reutiliza (RN-21). Da igual que su empleado esté activo o de baja, y el empleado no cambia.
   Anular un contrato ya anulado se acepta y lo deja anulado. Si el contrato no existe, no cambia nada. No se puede deshacer.
   - **Marca:** un contrato anulado tiene además `anulado=true` en todas las respuestas. Los que no lo están tienen
-    exactamente los otros seis campos, sin `anulado`, en todas las respuestas. En el fichero de datos, la columna `anulado`
-    vale 1 en los anulados y 0 en los demás (RN-35, sprint 6).
+    exactamente los otros seis campos, sin `anulado`, en todas las respuestas. En la base de datos, la columna `anulado`
+    es verdadera en los anulados y falsa en los demás (RN-41).
 - **RN-28 (formato del fichero de datos, con contratos anulados):** *Sustituida por RN-35 (sprint 6).* Sustituye a RN-20, que no preveía la marca de anulado. El
   fichero es un JSON en UTF-8 con un objeto que tiene dos listas, `empleados` y `contratos`, las dos obligatorias;
   cualquiera de ellas PUEDE estar vacía. Un fichero guardado con un formato anterior, sin contratos (HU-08-C8) o sin
@@ -613,7 +627,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
   - **Consulta:** es de toda la empresa, con los datos de ese momento. Que no haya ningún solape no es un error. No tiene
     filtros: con cualquier parámetro se rechaza con 422.
   - **Registro y corrección:** los contratos solapados se aceptan (RN-23, RN-26), y esas respuestas no avisan del solape.
-- **RN-35 (formato del fichero de datos, en SQLite):** sustituye a RN-28, que describía un JSON. El fichero es una base de
+- **RN-35 (formato del fichero de datos, en SQLite):** *Sustituida por RN-41 (sprint 7).* Sustituye a RN-28, que describía un JSON. El fichero es una base de
   datos SQLite con las tablas `empleados` y `contratos` y las columnas de la sección 4, todas obligatorias; cualquiera de
   las dos tablas PUEDE estar vacía. Una base de datos cumple el formato por sus tablas, sus columnas y sus datos, no por las
   restricciones con que se crearon las tablas (P-47).
@@ -631,21 +645,21 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
 - **RN-36 (lectura de los datos):** sustituye a RN-09, que los cargaba en memoria al arrancar. Los empleados y los contratos
   del directorio son siempre los que hay en el fichero de datos en el momento de cada petición; la API no guarda otra copia.
   Se devuelven con los mismos valores: ni el `email` se pasa a minúsculas ni el `nombre` se recorta (P-08). La API no lee ni
-  escribe ningún fichero JSON.
-- **RN-37 (arranque sin fichero de datos):** sustituye a RN-10. Si al arrancar no existe el fichero de datos, la API lo crea
+  escribe ningún fichero JSON. *Ampliada por HU-18-C1 (sprint 7): tampoco ningún fichero SQLite.*
+- **RN-37 (arranque sin fichero de datos):** *Sustituida por RN-42 (sprint 7).* Sustituye a RN-10. Si al arrancar no existe el fichero de datos, la API lo crea
   con las dos tablas vacías, y también su carpeta si falta, antes de atender peticiones (P-46).
   - **Creación completa o nada:** el fichero solo aparece en su ruta cuando ya cumple RN-35. Si la creación falla con un
     error, sigue sin existir y no queda ningún fichero temporal. Si el proceso se interrumpe, no existe o está completo;
     PUEDE quedar un fichero temporal, que no impide los arranques siguientes.
   - **Si no se puede crear:** la API no arranca y avisa con un error que indica la ruta (P-50).
-- **RN-38 (arranque con un fichero de datos que no sirve):** sustituye a RN-11. Si al arrancar existe el fichero de datos,
+- **RN-38 (arranque con un fichero de datos que no sirve):** *Sustituida por RN-43 (sprint 7).* Sustituye a RN-11. Si al arrancar existe el fichero de datos,
   pero está dañado, está bloqueado o la API no tiene permiso para leerlo, la API no arranca, avisa con un error que indica la
   ruta y no lo modifica: queda idéntico, y no se le añade ninguna tabla. El error de un fichero dañado está en P-47, y el de
   uno que no se puede leer, en P-50.
   - **Corte de pocos bytes:** si al fichero le falta menos de una página de SQLite (4096 bytes) y todas las filas siguen siendo
     válidas, el corte PUEDE no detectarse; en ese caso, la API arranca. El humano lo acepta como `WARNING`, no KO, y no se añade
     ninguna comprobación. Si alguna fila deja de ser válida, el fichero está dañado y la API no arranca.
-- **RN-39 (guardado seguro):** sustituye a RN-13, que hablaba de un fichero reescrito entero y de los datos en memoria. Sus
+- **RN-39 (guardado seguro):** *Sustituida por RN-44 (sprint 7).* Sustituye a RN-13, que hablaba de un fichero reescrito entero y de los datos en memoria. Sus
   garantías siguen.
   - **Si un guardado falla con un error,** el cambio no se acepta y no queda nada a medias: el fichero de datos conserva el
     contenido anterior, también al volver a arrancar, y no queda ningún fichero auxiliar. El `id` o el `id_contrato` que le
@@ -659,7 +673,7 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
     fichero. El corte de luz queda fuera de alcance.
   - **Un solo fichero:** al terminar cada petición, todos los datos están en el fichero de datos. En su carpeta la API no
     deja ningún otro, salvo si el proceso se interrumpe o si un guardado que falla no se puede deshacer.
-- **RN-40 (fichero de datos que deja de servir con la API en marcha):** una consulta o un cambio responde 500 (P-11) si no puede
+- **RN-40 (fichero de datos que deja de servir con la API en marcha):** *Sustituida por RN-45 (sprint 7).* Una consulta o un cambio responde 500 (P-11) si no puede
   leer o guardar los datos que necesita, o si esos datos no son válidos. En su lugar nunca responde una lista vacía ni un 404.
   Los datos que necesita cada petición están en la sección 5 (P-54).
   - **Siempre 500:** si el fichero se ha borrado, está bloqueado o la API ha perdido el permiso para leerlo, porque no se puede
@@ -677,6 +691,77 @@ Una fila es válida si todas sus columnas cumplen RN-35, sin compararla con otra
     rechaza con un 404 o un 409 recibe esa respuesta, no el 500 (P-51).
   - **Espera:** si el fichero está bloqueado, también solo para escribir, la API espera unos 5 segundos antes de fallar, aquí y
     al arrancar (RN-38). Si el bloqueo termina durante la espera, sigue con normalidad (P-52).
+- **RN-41 (formato de la base de datos, en PostgreSQL):** sustituye a RN-35, que describía SQLite. La base de datos tiene las
+  tablas `empleados` y `contratos` con las columnas de la sección 4, todas obligatorias; cualquiera de las dos tablas PUEDE
+  estar vacía. Cumple el formato por sus tablas, sus columnas y sus datos, no por las restricciones ni por el tipo con que se
+  declararon las columnas (P-57).
+  - **Empleados:** cada fila cumple las restricciones de `Empleado` de la sección 4, con un `id` que no se repite. No se
+    exige que el `email` sea único (HU-17-C11). Un `email` con mayúsculas o un `nombre` con espaciado al principio o al
+    final cumplen el formato (P-08).
+  - **Contratos:** cada fila cumple RN-22, también si está anulada, con un `id_contrato` mayor que 0 que no se repite y con
+    el `id_empleado` de un empleado de la tabla `empleados`, activo o de baja (P-38).
+  - **Valores:** son de los tipos de la sección 4, sin convertirlos: un 1 no vale como `activo`, ni el texto `"1"` como `id`.
+    Tampoco valen una fecha que no se puede escribir como `AAAA-MM-DD`, como la fecha `infinity` de PostgreSQL, ni un
+    salario infinito o `NaN`.
+  - **Tablas y columnas desconocidas:** se admiten y no aparecen en las respuestas (P-48).
+  - **No cumple el formato** una base de datos con una sola de las dos tablas o a la que le falta una columna. Si no tiene
+    ninguna de las dos, se aplica RN-42.
+- **RN-42 (tablas al arrancar):** sustituye a RN-37. Al arrancar, antes de atender peticiones, la API mira qué tablas hay:
+  - **Ninguna de las dos:** las crea vacías, las dos o ninguna. Si la creación falla, no queda ninguna, la API no arranca y
+    avisa (RN-43).
+  - **Las dos:** no las crea ni las cambia, y comprueba que la base de datos cumple RN-41.
+  - **Solo una:** la base de datos está dañada (RN-43). La que falta no se crea (HU-18-C7).
+
+  `storage.crear_tablas()` crea las tablas que falten, también si falta solo una, y nunca borra datos (sección 8). No choca con
+  HU-18-C7, porque al arrancar la API solo la usa si no hay ninguna.
+- **RN-43 (arranque que falla):** sustituye a RN-38. En estos casos la API no arranca, no atiende peticiones, no modifica la
+  base de datos y avisa con el error de P-59:
+  - `DATABASE_URL` falta o está vacía (RN-46);
+  - no se puede conectar: servidor parado, usuario o contraseña incorrectos, base de datos inexistente o dirección mal
+    escrita. La API no crea la base de datos;
+  - no se pueden crear las tablas (RN-42);
+  - no se pueden leer las tablas, por ejemplo porque están bloqueadas;
+  - la base de datos está dañada, porque no cumple RN-41.
+
+  Si no puede conectar, avisa en unos 5 segundos como mucho. Si las tablas están bloqueadas, espera unos 5 segundos: si el
+  bloqueo termina antes, arranca con normalidad (P-60). Si se pueden leer, pero no escribir, arranca (P-51).
+- **RN-44 (guardado seguro):** sustituye a RN-39, que hablaba del fichero de SQLite. Sus garantías sobre los datos siguen.
+  - **Si un guardado falla con un error,** el cambio no se acepta y no queda nada a medias: la base de datos conserva los datos
+    anteriores, también al volver a arrancar. El `id` o el `id_contrato` que le tocaba sigue libre para el siguiente. Vale
+    también si falla porque ese `id` supera un límite de escritura (P-58).
+  - **Si se corta la conexión o el proceso termina de repente durante un guardado,** quedan completos los datos de antes del
+    cambio o los de después, nunca una mezcla. Si se corta justo al confirmar, la API PUEDE responder 500 aunque el cambio haya
+    quedado guardado, porque no puede saberlo.
+- **RN-45 (base de datos que falla con la API en marcha):** sustituye a RN-40. Una consulta o un cambio responde 500 (P-11) si no
+  puede leer o guardar los datos que necesita, o si esos datos no son válidos. En su lugar nunca responde una lista vacía ni un
+  404. Los datos que necesita cada petición están en la sección 5 (P-54).
+  - **Siempre 500:** si PostgreSQL está parado, no se puede conectar o las tablas están bloqueadas, porque no se puede leer
+    ningún dato.
+  - **No se toca:** cuando una petición responde 500, la API no crea ninguna tabla ni modifica los datos, salvo lo que RN-44
+    dice de una conexión que se corta al confirmar.
+  - **Vuelta a la normalidad:** cuando PostgreSQL vuelve o termina el bloqueo, se sigue trabajando sin reiniciar la API, con los
+    datos de antes.
+  - **Daño en otros datos:** la base de datos entera solo se comprueba al arrancar (RN-43), nunca en una petición (P-53). Si el
+    daño está en datos que la petición no necesita, la petición responde con normalidad y, si es un cambio, se guarda, sin
+    tocar los datos dañados. El daño se nota al usar esos datos o al volver a arrancar.
+  - **Si se puede leer pero no escribir:** las consultas responden con normalidad y solo fallan los cambios. Un cambio que se
+    rechaza con un 404 o un 409 recibe esa respuesta, no el 500 (P-51).
+  - **Espera:** si las tablas están bloqueadas, también solo para escribir, la petición espera unos 5 segundos antes de fallar.
+    Si el bloqueo termina durante la espera, sigue con normalidad (P-60).
+- **RN-46 (configuración de la conexión):** la dirección, el usuario, la contraseña y el nombre de la base de datos se leen de la
+  variable `DATABASE_URL`, del sistema o de `.env` (P-61). Si está en los dos sitios, manda la del sistema, también si está
+  vacía. Si falta o está vacía, la API no arranca (RN-43).
+  - **Contraseña:** no aparece en el código, en git, en las respuestas ni en los avisos, tampoco en la traza del error ni con
+    una dirección mal escrita.
+- **RN-47 (carácter nulo en el nombre):** si el `nombre` de un alta o de una actualización contiene el carácter nulo, esté donde
+  esté, la petición se rechaza con 422 y no se guarda nada (RN-06, RN-18). En la búsqueda por nombre no se rechaza: se busca como
+  cualquier otro carácter y, como ningún nombre guardado lo tiene, no encuentra a nadie.
+- **RN-48 (base de datos de los tests):** la suite usa solo la base de datos de `TEST_DATABASE_URL`, que se lee como
+  `DATABASE_URL` (RN-46), y nunca se conecta a la de `DATABASE_URL`. Antes de conectarse y de borrar nada, se para entera, con un
+  aviso que nombra `TEST_DATABASE_URL` y no muestra la contraseña, si se da alguno de estos casos:
+  - `TEST_DATABASE_URL` falta o está vacía;
+  - el nombre de su base de datos no acaba en `_test`;
+  - apunta a la misma base de datos que `DATABASE_URL` (P-62).
 
 ## 7. Criterios de aceptación
 
@@ -712,42 +797,42 @@ Datos de ejemplo que usan los criterios:
 - "El email largo" de CA-61 tiene, en este orden: 20 letras `İ` (U+0130), `@`, tres grupos de 63 letras `a`
   seguidos cada uno de un punto, y `com`. En Python: `"\u0130" * 20 + "@" + ("a" * 63 + ".") * 3 + "com"`.
   Ocupa 236 bytes en UTF-8 y, en minúsculas, 256; el máximo es 254.
-- "El guardado falla" significa que, mientras dura la petición, el sistema solo deja escribir los primeros
-  50 bytes de cualquier fichero y después da un error de escritura, como con el disco lleno. Al terminar
-  la petición se puede volver a escribir. El código de la respuesta, 500 (P-11), solo se comprueba en
-  CA-49, CA-95, CA-102, CA-131, CA-190, CA-199, CA-291 a CA-300, CA-305 y CA-309; para recibirlo en un test hay que usar `TestClient(app, raise_server_exceptions=False)`. Si el
-  sistema no permite ese límite de escritura (Windows), los tests que lo usan se omiten, sin afectar a los
-  demás.
+- "El guardado falla" significa que, mientras dura la petición, PostgreSQL da un error cuando la fila ya se ha escrito, pero
+  no se ha confirmado, como con el disco lleno. El test lo consigue con un *trigger* `AFTER INSERT OR UPDATE` que lanza una
+  excepción en las dos tablas, y lo quita al terminar la petición. Las consultas siguen funcionando.
+- "La conexión se corta durante el guardado" es lo mismo, pero el *trigger* termina su propia conexión con
+  `pg_terminate_backend(pg_backend_pid())` en lugar de lanzar una excepción.
+- El código 500 (P-11) solo se comprueba en CA-49, CA-95, CA-102, CA-131, CA-190, CA-199, CA-291, CA-292, CA-294, CA-295,
+  CA-297, CA-299, CA-300, CA-305, CA-309 y CA-326 a CA-328; para recibirlo en un test hay que usar
+  `TestClient(app, raise_server_exceptions=False)`.
 - "La API ha arrancado con X, Y y Z guardados, en ese orden" significa que el fichero de datos se prepara
   antes, insertando las filas en ese orden, y después arranca la API. Es la única
   forma de tener empleados guardados en otro orden o con datos sin normalizar. Vale igual para los contratos.
 - Los datos se preparan en las tablas que crea `storage.crear_tablas()`. Si esas tablas no los admiten, por ejemplo con un
-  `id` repetido o un dato que falta, o reordenan las filas, se usan "tablas sin restricciones": las mismas tablas y columnas
-  de la sección 4, creadas por el test sin clave primaria, `NOT NULL` ni ninguna otra restricción. Cumplen RN-35.
-- Un empleado o un contrato guardado se escribe aquí como en las respuestas, aunque en el fichero de datos sea una fila
-  (sección 4): `true` y `false` son 1 y 0; `null` es `NULL`, y un contrato sin `anulado` tiene esa columna a 0. "Sin" un dato
-  o "le falta" un dato significa que su columna vale `NULL`.
+  `id` repetido o un dato que falta, se usan "tablas sin restricciones": las mismas tablas y columnas, con los mismos tipos de
+  la sección 4, creadas por el test sin clave primaria, `NOT NULL` ni ninguna otra restricción. Cumplen RN-41.
+- Un empleado o un contrato guardado se escribe aquí como en las respuestas, aunque en la base de datos sea una fila
+  (sección 4): `null` es `NULL`, y un contrato sin `anulado` tiene esa columna a falso. "Sin" un dato o "le falta" un dato
+  significa que su columna vale `NULL`.
 - "El fichero de datos contiene exactamente `{"empleados": [...], "contratos": [...]}`", o la lista de una de las dos, significa
   que cada tabla tiene exactamente esas filas, leídas en el orden de su `id` o su `id_contrato`. "No contiene `apodo`" (o
-  `departamento`) significa que ese texto no aparece en ninguna parte del fichero.
-- "El contenido del fichero es idéntico al de antes" se comprueba byte a byte.
-- "El fichero de datos está cortado" significa que contenía a Ana, Luis y Marta y se le ha quitado la segunda mitad de sus
-  bytes.
-- "El fichero de datos está bloqueado" significa que otra conexión, abierta por el test, lo tiene reservado con
-  `BEGIN EXCLUSIVE`, que no deja ni leerlo. "Bloqueado solo para escribir" es lo mismo con `BEGIN IMMEDIATE`. El contenido se
-  lee antes de bloquear y después de desbloquear.
+  `departamento`) significa que ese texto no aparece en los nombres de las tablas y sus columnas ni en ninguna fila.
+- "El contenido del fichero es idéntico al de antes", o el de la base de datos, significa que están las mismas tablas, con las
+  mismas columnas y los mismos tipos, y exactamente las mismas filas. Lo lee el test con otra conexión.
+- "`<nombre>`" es el nombre de la base de datos de los tests.
+- "El fichero de datos está bloqueado", o la base de datos, significa que otra conexión, abierta por el test, tiene reservadas
+  las dos tablas con `LOCK TABLE ... IN ACCESS EXCLUSIVE MODE`, que no deja ni leerlas. "Bloqueado solo para escribir" es lo
+  mismo con `IN EXCLUSIVE MODE`. El contenido se lee antes de bloquear y después de desbloquear.
+- "PostgreSQL está parado" significa que `storage.URL_DB` apunta a un puerto de `127.0.0.1` en el que no escucha nadie, y
+  "PostgreSQL vuelve", que recupera su valor (P-63).
+- "La base de datos es de solo lectura" significa que `storage.URL_DB` lleva la opción
+  `options=-c default_transaction_read_only=on`, codificada como pide una dirección.
+- "En otro proceso" significa que el test ejecuta Python en un proceso aparte, desde una carpeta temporal, con las variables y
+  el `.env` que se indican. Ese `.env` y esas direcciones son inventados: nunca los del proyecto.
 - "El bloqueo termina durante la espera" significa que el test lo suelta 1 segundo después de enviar la petición, o de empezar a
   arrancar la API, desde otro hilo. No se comprueba cuánto tarda la respuesta.
 - "Otro programa ha cambiado" un dato o ha borrado una tabla significa que lo hace el test con otra conexión, que cierra antes de
   seguir, cuando la API ya ha arrancado con datos válidos.
-- "La API no tiene permiso" para leer el fichero, para escribirlo o para escribir en su carpeta significa que el test se lo
-  quita y lo restaura al terminar. `root` y Windows no respetan esos permisos, así que el test DEBE comprobar antes que el
-  permiso se ha perdido de verdad y, si no, omitirse. Por eso esos casos tienen su propio CA (CA-285, CA-287, CA-296, CA-298
-  y CA-300), y ningún otro depende de ellos.
-- "La API se interrumpe en el byte N" significa que la API se ejecuta en otro proceso, que el sistema termina de golpe en
-  cuanto intenta escribir más allá del byte N de cualquier fichero: el mismo límite que en "el guardado falla", pero con la
-  señal `SIGXFSZ` en su acción por defecto. Si no llega a ese byte, el proceso termina con normalidad y el CA vale igual. En
-  Windows, estos tests se omiten.
 - "Las doce peticiones" son `GET /empleados`, `GET /empleados/1`, el alta de Eva, la actualización de Ana con
   `cargo="manager"`, `DELETE /empleados/1`, `GET /empleados/1/contratos`, el registro del temporal de Ana,
   `GET /contratos?fin_desde=2026-01-01&fin_hasta=2026-12-31`, `GET /contratos/solapados`, `GET /contratos/1`, la corrección del
@@ -788,8 +873,8 @@ Datos de ejemplo que usan los criterios:
 | CA-07 | `POST /empleados` · RN-06 · P-01 · HU-01-C5 | el directorio está vacío | envío el alta de Ana sin `cargo` | recibo 422 y no se guarda nada |
 | CA-08 | `POST /empleados` · RN-04, RN-06 · P-01 · HU-01-C10 | el directorio está vacío | envío el alta de Ana con `nombre=""` | recibo 422 y no se guarda nada |
 | CA-09 | `POST /empleados` · RN-04, RN-06 · P-01 · HU-01-C10 | el directorio está vacío | envío el alta de Ana con `nombre="   "` | recibo 422 y no se guarda nada |
-| CA-10 | `POST /empleados` · RN-08, RN-36 · HU-01-C6, HU-17-C3 | he dado de alta a Ana | paro la API, la vuelvo a arrancar y pido `GET /empleados/1` | recibo 200 y el cuerpo es exactamente el de Ana |
-| CA-11 | `POST /empleados` · RN-08, RN-35 · HU-01-C6 | el directorio está vacío | doy de alta a Ana | el fichero de datos contiene exactamente `{"empleados": [<Ana>], "contratos": []}`, sin parar la API |
+| CA-10 | `POST /empleados` · RN-08, RN-36 · HU-01-C6, HU-17-C3, HU-18-C3 | he dado de alta a Ana | paro la API, la vuelvo a arrancar y pido `GET /empleados/1` | recibo 200 y el cuerpo es exactamente el de Ana |
+| CA-11 | `POST /empleados` · RN-08, RN-41 · HU-01-C6 | el directorio está vacío | doy de alta a Ana | el fichero de datos contiene exactamente `{"empleados": [<Ana>], "contratos": []}`, sin parar la API |
 | CA-12 | `POST /empleados` · RN-01 · HU-01-C7 | el directorio está vacío | doy de alta a Ana y después a Luis | recibo `id=1` y después `id=2` |
 | CA-13 | `POST /empleados` · RN-01 · HU-01-C7 | la API ha arrancado con Ana, Luis y Marta guardados (Marta, la última, de baja) | doy de alta a Eva | recibo 201 con `id=4` |
 | CA-14 | `POST /empleados` · RN-03, RN-05 · HU-01-C8 | el directorio está vacío | envío el alta de Ana con `activo=false` | recibo 201 con `activo=true` |
@@ -806,7 +891,7 @@ Datos de ejemplo que usan los criterios:
 | CA-45 | `POST /empleados` · RN-12 · P-15 · HU-01-C3, HU-01-C4, HU-01-C6 | el directorio está vacío | envío el alta de Eva con el `nombre` de CA-42, el `email` de CA-43 o el `cargo` de CA-44 (un caso por campo) | recibo 422 y `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, y `loc` es `["body", "<campo>"]` |
 | CA-46 | `POST /empleados` · RN-06, RN-12 · P-15 · HU-01-C5 | el directorio está vacío | envío el alta de Eva sin `cargo` y con un campo desconocido `apodo="\ud800"` | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "cargo"]` y no se guarda nada |
 | CA-47 | `POST /empleados` · RN-05, RN-12 · P-04 · HU-01-C1 | el directorio está vacío | envío el alta de Ana con un campo desconocido `apodo="\ud800"` | recibo 201 y el cuerpo es exactamente el de Ana |
-| CA-49 | `POST /empleados` · RN-08, RN-39 · P-11 · HU-01-C6, HU-17-C5 | la API ha arrancado con Ana, Luis y Marta guardados | envío el alta de Eva y el guardado falla; después pido `GET /empleados/4` y repito el alta de Eva sin que falle el guardado | recibo 500, después 404 con `{"detail": "Empleado no encontrado"}` y, por último, 201 con `id=4` |
+| CA-49 | `POST /empleados` · RN-08, RN-44 · P-11 · HU-01-C6, HU-17-C5, HU-18-C2, HU-18-C9 | la API ha arrancado con Ana, Luis y Marta guardados | envío el alta de Eva y el guardado falla; después pido `GET /empleados/4` y repito el alta de Eva sin que falle el guardado | recibo 500, después 404 con `{"detail": "Empleado no encontrado"}` y, por último, 201 con `id=4` |
 | CA-51 | `POST /empleados` · RN-06, RN-12 · P-01 · HU-01-C3 | el directorio está vacío | envío el alta de Eva con `email="\"Eva \ud800\" <eva@empresa.com>"` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "email"]` y no se guarda nada |
 | CA-52 | `POST /empleados` · P-01, P-15 · HU-01-C3 | el directorio está vacío | envío el alta de Ana con `email="ana-empresa"` | recibo 422, `detail` tiene un solo elemento e incluye `input="ana-empresa"` |
 | CA-53 | `POST /empleados` · RN-06, RN-14 · P-15 · HU-01-C5 | el directorio está vacío | envío el alta de Eva con `nombre` `NaN`, `Infinity`, `-Infinity`, `1e999` o `[NaN]` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "nombre"]` y no se guarda nada |
@@ -818,6 +903,7 @@ Datos de ejemplo que usan los criterios:
 | CA-59 | `POST /empleados` · RN-06, RN-14 · P-16 · HU-01-C5 | el directorio está vacío | envío el cuerpo `{"nombre":"\xff"}` con `Content-Type: application/json` | recibo 400 con `{"detail": "There was an error parsing the body"}` y no se guarda nada |
 | CA-60 | `POST /empleados` · RN-06, RN-14 · P-15 · HU-01-C5 | el directorio está vacío | envío el alta completa de Ana sin `Content-Type` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body"]`, incluye `input` y no se guarda nada |
 | CA-61 | `POST /empleados` · RN-02, RN-06 · P-01 · HU-01-C3 | el directorio está vacío | envío el alta de Ana con el email largo | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "email"]`, su `input` es el email enviado y no se guarda nada |
+| CA-329 | `POST /empleados` · RN-06, RN-47 · P-01 · HU-18-C10 | he dado de alta a Ana | envío el alta de Eva con `nombre` `"Eva\u0000Gil"`, `"\u0000Eva"` o `"Eva\u0000"` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "nombre"]` y no se guarda nada |
 
 ### Consulta de un empleado
 
@@ -877,6 +963,7 @@ indican, y pido `GET /empleados` con los parámetros que se indican.
 | CA-261 | `GET /empleados` · RN-33 · P-44 · HU-15-C2, HU-15-C12, HU-15-C14 | Ana tiene `nombre="Eva Sørensen"` o `nombre="Łukasz Gil"` | envío `nombre` `SØRENSEN` o `sorensen` con el primer nombre, o `lukasz` con el segundo (un caso por búsqueda) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` guardado, con `SØRENSEN` y `[]` con las otras dos |
 | CA-279 | `GET /empleados` · RN-33 · P-44 · HU-15-C15 | Ana tiene `nombre="Eva Weiß"` o `nombre="Luis Weiss"` | envío `nombre=weiss` con el primero y `nombre=weiß` con el segundo (un caso por nombre) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` guardado |
 | CA-280 | `GET /empleados` · RN-33 · P-44 · HU-15-C16 | Ana tiene el `nombre` guardado con dos espacios entre `Ana` y `López` | envío `nombre=ana lopez`, con un solo espacio | recibo 200 y el cuerpo es `[]` |
+| CA-331 | `GET /empleados` · RN-33, RN-47 · HU-18-C10 | — | envío `nombre=ana%00`, donde `%00` es el carácter nulo ya codificado | recibo 200 y el cuerpo es `[]` |
 
 ### Actualización de un empleado
 
@@ -886,7 +973,7 @@ indique otra cosa.
 | ID | Endpoint / Regla | Dado | Cuando | Entonces |
 |----|------------------|------|--------|----------|
 | CA-78 | `PUT /empleados/{id}` · RN-18 · P-27 · HU-06-C1, HU-06-C6, HU-06-C15 | — | actualizo a Ana con `cargo="manager"` y después pido `GET /empleados/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el de Ana con `cargo="manager"` |
-| CA-79 | `PUT /empleados/{id}` · RN-08, RN-35 · HU-06-C4 | — | actualizo a Ana con `cargo="manager"` | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>, <Luis>, <Marta>], "contratos": []}`, con Ana con `cargo="manager"` |
+| CA-79 | `PUT /empleados/{id}` · RN-08, RN-41 · HU-06-C4 | — | actualizo a Ana con `cargo="manager"` | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>, <Luis>, <Marta>], "contratos": []}`, con Ana con `cargo="manager"` |
 | CA-80 | `PUT /empleados/{id}` · RN-08, RN-36 · HU-06-C4, HU-17-C3 | he actualizado a Ana con `cargo="manager"` | paro la API, la vuelvo a arrancar y pido `GET /empleados/1` | recibo 200 y el cuerpo es exactamente el de Ana con `cargo="manager"` |
 | CA-81 | `PUT /empleados/{id}` · RN-18 · P-01 · HU-06-C2 | — | actualizo a Ana con `email="ana-empresa"` o con `cargo="director"` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "<campo>"]` y Ana queda como estaba |
 | CA-82 | `PUT /empleados/{id}` · RN-04, RN-18 · P-01 · HU-06-C7 | — | actualizo a Ana con `nombre=""` o con `nombre="   "` (un caso por valor) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "nombre"]` y Ana queda como estaba |
@@ -902,8 +989,9 @@ indique otra cosa.
 | CA-92 | `PUT /empleados/{id}` · RN-05, RN-18 · P-27 · HU-06-C10 | — | actualizo a Ana con `cargo="manager"` y un campo `id=7` en el cuerpo, y después pido `GET /empleados/7` | recibo 200 con exactamente el cuerpo de Ana con `cargo="manager"` e `id=1`, y después 404 |
 | CA-93 | `PUT /empleados/{id}` · RN-05 · P-04, P-27 · HU-06-C11 | — | actualizo a Ana con `cargo="manager"` y un campo desconocido `apodo="Anita"`, y después pido `GET /empleados/1` | recibo 200 las dos veces, los dos cuerpos son exactamente el de Ana con `cargo="manager"` y el fichero de datos no contiene `apodo` |
 | CA-94 | `PUT /empleados/{id}` · RN-12, RN-18 · P-15 · HU-06-C4 | — | actualizo a Ana con `nombre="Ana \ud800"` | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "nombre"]` y Ana queda como estaba |
-| CA-95 | `PUT /empleados/{id}` · RN-08, RN-39 · P-11 · HU-06-C4, HU-17-C4 | — | actualizo a Ana con `cargo="manager"` y el guardado falla | recibo 500 y Ana queda como estaba |
+| CA-95 | `PUT /empleados/{id}` · RN-08, RN-44 · P-11 · HU-06-C4, HU-17-C4 | — | actualizo a Ana con `cargo="manager"` y el guardado falla | recibo 500 y Ana queda como estaba |
 | CA-104 | `PUT /empleados/{id}` · RN-02, RN-18 · P-01, P-30 · HU-06-C14 | la API ha arrancado con Ana y Luis guardados, en ese orden, y Luis con `email="ana@empresa.com"` | actualizo a Ana con `cargo="manager"` | recibo 409 con `{"detail": "Ya existe un empleado con ese email"}` y Ana queda como estaba |
+| CA-330 | `PUT /empleados/{id}` · RN-18, RN-47 · P-01 · HU-18-C10 | — | actualizo a Ana con `nombre="Ana\u0000López"` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "nombre"]` y Ana queda como estaba |
 
 ### Baja de un empleado
 
@@ -914,11 +1002,11 @@ indique otra cosa.
 |----|------------------|------|--------|----------|
 | CA-96 | `DELETE /empleados/{id}` · RN-19 · P-27 · HU-07-C1, HU-07-C5 | — | envío `DELETE /empleados/1` y después pido `GET /empleados/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el de Ana con `activo=false` |
 | CA-97 | `DELETE /empleados/{id}` · RN-19 · P-08 · HU-07-C1 | la API ha arrancado solo con Ana guardada, con `nombre=" Ana López "` y `email="Ana@EMPRESA.com"` | envío `DELETE /empleados/1` | el fichero de datos contiene exactamente a Ana con ese mismo `nombre` y ese mismo `email`, y con `activo=false` |
-| CA-98 | `DELETE /empleados/{id}` · RN-08, RN-35 · HU-07-C3 | — | envío `DELETE /empleados/1` | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>, <Luis>, <Marta>], "contratos": []}`, con Ana con `activo=false` |
+| CA-98 | `DELETE /empleados/{id}` · RN-08, RN-41 · HU-07-C3 | — | envío `DELETE /empleados/1` | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>, <Luis>, <Marta>], "contratos": []}`, con Ana con `activo=false` |
 | CA-99 | `DELETE /empleados/{id}` · RN-08, RN-36 · HU-07-C3, HU-17-C3 | he enviado `DELETE /empleados/1` | paro la API, la vuelvo a arrancar y pido `GET /empleados/1` | recibo 200 y el cuerpo es exactamente el de Ana con `activo=false` |
 | CA-100 | `DELETE /empleados/{id}` · RN-19 · P-01 · HU-07-C2 | — | envío `DELETE /empleados/4` | recibo 404 con `{"detail": "Empleado no encontrado"}` y el contenido del fichero de datos es idéntico al de antes |
 | CA-101 | `DELETE /empleados/{id}` · RN-19 · P-27 · HU-07-C4, HU-07-C5 | — | envío `DELETE /empleados/3` | recibo 200 y el cuerpo es exactamente el de Marta, con `activo=false` |
-| CA-102 | `DELETE /empleados/{id}` · RN-08, RN-39 · P-11 · HU-07-C3, HU-17-C4 | — | envío `DELETE /empleados/1` y el guardado falla | recibo 500 y Ana queda como estaba |
+| CA-102 | `DELETE /empleados/{id}` · RN-08, RN-44 · P-11 · HU-07-C3, HU-17-C4 | — | envío `DELETE /empleados/1` y el guardado falla | recibo 500 y Ana queda como estaba |
 | CA-103 | `DELETE /empleados/{id}` · P-05 · HU-07-C2 | — | envío `DELETE /empleados/abc` | recibo 422 |
 
 ### Registro de un contrato
@@ -930,7 +1018,7 @@ salvo que se indique otra cosa.
 |----|------------------|------|--------|----------|
 | CA-105 | `POST /empleados/{id}/contratos` · RN-21 · P-31 · HU-08-C1 | — | registro el temporal de Ana | recibo 201 y el cuerpo es exactamente el temporal de Ana, con `id_contrato=1` e `id_empleado=1` |
 | CA-106 | `POST /empleados/{id}/contratos` · RN-22 · HU-08-C2 | — | registro el temporal de Ana con `tipo` `indefinido`, `temporal` o `prácticas` (un caso por tipo) | recibo 201 y el mismo `tipo` |
-| CA-107 | `POST /empleados/{id}/contratos` · RN-08, RN-35 · HU-08-C7 | — | registro el temporal de Ana | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>, <Luis>, <Marta>], "contratos": [<Temporal de Ana>]}` |
+| CA-107 | `POST /empleados/{id}/contratos` · RN-08, RN-41 · HU-08-C7 | — | registro el temporal de Ana | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>, <Luis>, <Marta>], "contratos": [<Temporal de Ana>]}` |
 | CA-108 | `POST /empleados/{id}/contratos` · RN-08, RN-36 · HU-08-C7, HU-17-C3 | he registrado el temporal de Ana | paro la API, la vuelvo a arrancar y registro el indefinido de Luis | recibo 201 con `id_contrato=2` y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>, <Indefinido de Luis>]` |
 | CA-109 | `POST /empleados/{id}/contratos` · RN-21, RN-23 · HU-08-C3, HU-08-C9, HU-08-C16 | — | registro el temporal de Ana, el indefinido de Luis y las prácticas de Ana, en ese orden | recibo 201 las tres veces y los cuerpos son exactamente esos tres contratos, con `id_contrato` 1, 2 y 3 |
 | CA-110 | `POST /empleados/{id}/contratos` · RN-21 · HU-08-C9 | la API ha arrancado también con dos contratos guardados, en este orden: el temporal de Ana con `id_contrato=5` y el indefinido de Luis | registro otra vez el indefinido de Luis | recibo 201 con `id_contrato=6` |
@@ -954,7 +1042,7 @@ salvo que se indique otra cosa.
 | CA-128 | `POST /empleados/{id}/contratos` · RN-21, RN-23 · HU-08-C19 | — | registro el temporal de Ana con un campo `id_empleado=2` en el cuerpo | recibo 201, el cuerpo es exactamente el temporal de Ana, con `id_empleado=1`, y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>]` |
 | CA-129 | `POST /empleados/{id}/contratos` · RN-23 · HU-08-C20 | — | registro el temporal de Ana con un campo desconocido `departamento="Ventas"` | recibo 201, el cuerpo es exactamente el temporal de Ana y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>]` |
 | CA-130 | `POST /empleados/{id}/contratos` · RN-12, RN-23 · P-15 · HU-08-C5, HU-08-C6 | — | registro el temporal de Ana con `tipo="temporal\ud800"` o con `fecha_inicio="2026-01-01\ud800"` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "<campo>"]` y no se guarda ningún contrato |
-| CA-131 | `POST /empleados/{id}/contratos` · RN-08, RN-39 · P-11 · HU-08-C7, HU-17-C4, HU-17-C5 | — | registro el temporal de Ana y el guardado falla; después lo registro otra vez sin que falle | la primera vez recibo 500 y no se guarda ningún contrato; la segunda, 201 con `id_contrato=1`, y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>]` |
+| CA-131 | `POST /empleados/{id}/contratos` · RN-08, RN-44 · P-11 · HU-08-C7, HU-17-C4, HU-17-C5 | — | registro el temporal de Ana y el guardado falla; después lo registro otra vez sin que falle | la primera vez recibo 500 y no se guarda ningún contrato; la segunda, 201 con `id_contrato=1`, y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>]` |
 | CA-132 | `POST /empleados/{id}/contratos` · P-05 · HU-08-C4 | — | envío `POST /empleados/abc/contratos` con los datos del temporal de Ana | recibo 422 |
 | CA-162 | `POST /empleados/{id}/contratos` · RN-22, RN-23 · P-32 · HU-08-C23 | — | registro el temporal de Ana con `tipo="becario"` y `salario_anual=0` | recibo 422, `detail` tiene exactamente dos elementos, con `loc` `["body", "tipo"]` y `["body", "salario_anual"]`, en cualquier orden, y no se guarda ningún contrato |
 | CA-163 | `POST /empleados/{id}/contratos` · RN-22, RN-23 · P-32 · HU-08-C23 | — | registro el temporal de Ana con `tipo="becario"` y sin `fecha_fin` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "tipo"]` y no se guarda ningún contrato |
@@ -967,9 +1055,9 @@ Ana y el indefinido de Luis, en ese orden.
 
 | ID | Endpoint / Regla | Dado | Cuando | Entonces |
 |----|------------------|------|--------|----------|
-| CA-133 | `POST /empleados` · RN-08, RN-35 · HU-08-C7 | — | doy de alta a Eva | recibo 201 y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>, <Indefinido de Luis>]` |
-| CA-134 | `PUT /empleados/{id}` · RN-08, RN-35 · HU-08-C7 | — | actualizo a Ana con `cargo="manager"` | recibo 200 y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>, <Indefinido de Luis>]` |
-| CA-135 | `DELETE /empleados/{id}` · RN-08, RN-35 · P-38 · HU-08-C7, HU-08-C31 | — | envío `DELETE /empleados/1` | recibo 200 y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>, <Indefinido de Luis>]` |
+| CA-133 | `POST /empleados` · RN-08, RN-41 · HU-08-C7 | — | doy de alta a Eva | recibo 201 y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>, <Indefinido de Luis>]` |
+| CA-134 | `PUT /empleados/{id}` · RN-08, RN-41 · HU-08-C7 | — | actualizo a Ana con `cargo="manager"` | recibo 200 y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>, <Indefinido de Luis>]` |
+| CA-135 | `DELETE /empleados/{id}` · RN-08, RN-41 · P-38 · HU-08-C7, HU-08-C31 | — | envío `DELETE /empleados/1` | recibo 200 y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>, <Indefinido de Luis>]` |
 
 ### Listado de los contratos de un empleado
 
@@ -979,12 +1067,12 @@ salvo que se indique otra cosa.
 | ID | Endpoint / Regla | Dado | Cuando | Entonces |
 |----|------------------|------|--------|----------|
 | CA-140 | `GET /empleados/{id}/contratos` · RN-29 · HU-09-C1 | he registrado el temporal de Ana, el indefinido de Luis y las prácticas de Ana, en ese orden | pido `GET /empleados/1/contratos` | recibo 200 y el cuerpo es exactamente `[<Temporal de Ana>, <Prácticas de Ana>]` |
-| CA-141 | `GET /empleados/{id}/contratos` · RN-29, RN-35 · HU-09-C2 | — | pido `GET /empleados/1/contratos` | recibo 200 y el cuerpo es `[]` |
+| CA-141 | `GET /empleados/{id}/contratos` · RN-29, RN-41 · HU-09-C2 | — | pido `GET /empleados/1/contratos` | recibo 200 y el cuerpo es `[]` |
 | CA-142 | `GET /empleados/{id}/contratos` · P-01, P-36 · HU-09-C3, HU-09-C6 | — | pido `GET /empleados/4/contratos` | recibo 404 con `{"detail": "Empleado no encontrado"}` |
 | CA-143 | `GET /empleados/{id}/contratos` · RN-29, RN-36 · HU-09-C4 | la API ha arrancado también con tres contratos guardados, en este orden: las prácticas de Ana, el temporal de Ana y el indefinido de Luis con `id_empleado=1` | pido `GET /empleados/1/contratos` | recibo 200 y el cuerpo es exactamente la lista de esos tres contratos en el orden 1, 2, 3 de `id_contrato` |
 | CA-144 | `GET /empleados/{id}/contratos` · RN-29 · HU-09-C5 | — | pido `GET /empleados/1/contratos?tipo=temporal` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "tipo"]` |
 | CA-145 | `GET /empleados/{id}/contratos` · P-36 · HU-09-C3, HU-09-C5, HU-09-C6 | — | pido `GET /empleados/4/contratos?tipo=temporal` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "tipo"]` |
-| CA-146 | `GET /empleados/{id}/contratos` · RN-29, RN-35 · P-38 · HU-08-C31, HU-09-C1 | la API ha arrancado también con el temporal de Marta guardado | pido `GET /empleados/3/contratos` | recibo 200 y el cuerpo es exactamente `[<Temporal de Marta>]` |
+| CA-146 | `GET /empleados/{id}/contratos` · RN-29, RN-41 · P-38 · HU-08-C31, HU-09-C1 | la API ha arrancado también con el temporal de Marta guardado | pido `GET /empleados/3/contratos` | recibo 200 y el cuerpo es exactamente `[<Temporal de Marta>]` |
 
 ### Contratos vencidos
 
@@ -1033,7 +1121,7 @@ de ejemplo, en el orden de la tabla, salvo que se indique otra cosa.
 |----|------------------|------|--------|----------|
 | CA-173 | `PUT /contratos/{id_contrato}` · RN-26 · P-41 · HU-12-C1 | — | corrijo el temporal de Ana con `salario_anual=26000` y después pido `GET /contratos/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el temporal de Ana con `salario_anual=26000` |
 | CA-174 | `PUT /contratos/{id_contrato}` · RN-26 · HU-12-C2 | — | corrijo el temporal de Ana con `fecha_inicio="2026-02-01"`, `fecha_fin="2026-08-31"`, `salario_anual=26000.555` y `tipo="prácticas"` | recibo 200 y el cuerpo es exactamente el contrato 1 de Ana (`id_empleado=1`) con esos cuatro datos |
-| CA-175 | `PUT /contratos/{id_contrato}` · RN-08, RN-35 · HU-12-C1, HU-12-C6 | — | corrijo el temporal de Ana con `salario_anual=26000` | sin parar la API, el fichero de datos contiene exactamente a los mismos tres empleados y los mismos cuatro contratos, en el mismo orden, con el primero con `salario_anual=26000` |
+| CA-175 | `PUT /contratos/{id_contrato}` · RN-08, RN-41 · HU-12-C1, HU-12-C6 | — | corrijo el temporal de Ana con `salario_anual=26000` | sin parar la API, el fichero de datos contiene exactamente a los mismos tres empleados y los mismos cuatro contratos, en el mismo orden, con el primero con `salario_anual=26000` |
 | CA-176 | `PUT /contratos/{id_contrato}` · RN-08, RN-36 · HU-12-C6, HU-17-C3 | he corregido el temporal de Ana con `salario_anual=26000` | paro la API, la vuelvo a arrancar y pido `GET /contratos/1` | recibo 200 y el cuerpo es exactamente el temporal de Ana con `salario_anual=26000` |
 | CA-177 | `PUT /contratos/{id_contrato}` · RN-22, RN-26 · HU-12-C2 | — | corrijo el temporal de Ana sin `fecha_inicio`, sin `salario_anual` o sin `tipo` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "<campo>"]` y el contrato queda como estaba |
 | CA-178 | `PUT /contratos/{id_contrato}` · RN-22, RN-26 · HU-12-C3 | — | corrijo el temporal de Ana con `tipo` `"becario"` o `"practicas"`, con `salario_anual` `0` o `-1`, o con `fecha_inicio` o `fecha_fin` `"2026-02-30"` (un caso por campo y valor) | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "<campo>"]` y el contrato queda como estaba |
@@ -1048,7 +1136,7 @@ de ejemplo, en el orden de la tabla, salvo que se indique otra cosa.
 | CA-187 | `PUT /contratos/{id_contrato}` · RN-26 · P-04 · HU-12-C8 | — | corrijo el temporal de Ana con `salario_anual=26000` y un campo desconocido `departamento="Ventas"` | recibo 200, el cuerpo es exactamente el temporal de Ana con `salario_anual=26000` y el fichero de datos no contiene `departamento` |
 | CA-188 | `PUT /contratos/{id_contrato}` · RN-26 · HU-12-C10 | la API ha arrancado con el temporal de Ana y con las prácticas de Ana con `fecha_inicio="2026-07-01"`, que no se solapan | corrijo las prácticas de Ana con `fecha_inicio="2026-03-01"` | recibo 200 y el cuerpo es exactamente las prácticas de Ana |
 | CA-189 | `PUT /contratos/{id_contrato}` · RN-26 · HU-12-C11 | — | corrijo el temporal de Marta con `salario_anual=22000` y después pido `GET /empleados/3` | recibo 200 con exactamente el temporal de Marta con `salario_anual=22000`, y después 200 con exactamente Marta, con `activo=false` |
-| CA-190 | `PUT /contratos/{id_contrato}` · RN-08, RN-39 · P-11 · HU-12-C6, HU-12-C14, HU-17-C4 | — | corrijo el temporal de Ana con `salario_anual=26000` y el guardado falla | recibo 500 y el contrato queda como estaba |
+| CA-190 | `PUT /contratos/{id_contrato}` · RN-08, RN-44 · P-11 · HU-12-C6, HU-12-C14, HU-17-C4 | — | corrijo el temporal de Ana con `salario_anual=26000` y el guardado falla | recibo 500 y el contrato queda como estaba |
 | CA-191 | `PUT /contratos/{id_contrato}` · P-05 · HU-12-C5, HU-12-C13 | — | envío `PUT /contratos/abc` con los datos del temporal de Ana | recibo 422, `detail` tiene un solo elemento y su `loc` es `["path", "id_contrato"]` |
 
 ### Anulación de un contrato
@@ -1059,22 +1147,22 @@ de ejemplo, en el orden de la tabla, salvo que se indique otra cosa.
 | ID | Endpoint / Regla | Dado | Cuando | Entonces |
 |----|------------------|------|--------|----------|
 | CA-192 | `DELETE /contratos/{id_contrato}` · RN-27 · P-40, P-41 · HU-13-C1, HU-13-C9 | — | anulo el temporal de Ana y después pido `GET /contratos/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el temporal de Ana, anulado |
-| CA-193 | `DELETE /contratos/{id_contrato}` · RN-08, RN-27, RN-35 · HU-13-C1, HU-13-C14 | — | anulo el temporal de Ana | sin parar la API, el fichero de datos contiene exactamente a los mismos tres empleados y los mismos cuatro contratos, en el mismo orden, con el primero anulado y los demás sin `anulado` |
+| CA-193 | `DELETE /contratos/{id_contrato}` · RN-08, RN-27, RN-41 · HU-13-C1, HU-13-C14 | — | anulo el temporal de Ana | sin parar la API, el fichero de datos contiene exactamente a los mismos tres empleados y los mismos cuatro contratos, en el mismo orden, con el primero anulado y los demás sin `anulado` |
 | CA-194 | `DELETE /contratos/{id_contrato}` · RN-08, RN-27, RN-36 · HU-13-C3, HU-17-C3 | he anulado el temporal de Ana | paro la API, la vuelvo a arrancar y pido `GET /contratos/1` | recibo 200 y el cuerpo es exactamente el temporal de Ana, anulado |
 | CA-195 | `DELETE /contratos/{id_contrato}` · RN-27 · P-41 · HU-13-C2, HU-13-C24 | — | envío `DELETE /contratos/5` | recibo 404 con `{"detail": "Contrato no encontrado"}` y el contenido del fichero de datos es idéntico al de antes |
 | CA-196 | `DELETE /contratos/{id_contrato}` · RN-27 · HU-13-C4 | he anulado el temporal de Ana | lo anulo otra vez y después pido `GET /contratos/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el temporal de Ana, anulado |
 | CA-197 | `POST /empleados/{id}/contratos` · RN-21, RN-27 · HU-13-C5 | la API ha arrancado con el temporal de Ana y el indefinido de Luis, y he anulado el indefinido de Luis | registro las prácticas de Ana | recibo 201 con `id_contrato=3` |
 | CA-198 | `DELETE /contratos/{id_contrato}` · RN-27 · HU-13-C15 | — | anulo el temporal de Marta y después pido `GET /empleados/3` | recibo 200 con exactamente el temporal de Marta, anulado, y después 200 con exactamente Marta, con `activo=false` |
-| CA-199 | `DELETE /contratos/{id_contrato}` · RN-08, RN-39 · P-11 · HU-13-C3, HU-13-C27, HU-17-C4 | — | anulo el temporal de Ana y el guardado falla | recibo 500 y el contrato queda como estaba |
+| CA-199 | `DELETE /contratos/{id_contrato}` · RN-08, RN-44 · P-11 · HU-13-C3, HU-13-C27, HU-17-C4 | — | anulo el temporal de Ana y el guardado falla | recibo 500 y el contrato queda como estaba |
 | CA-200 | `DELETE /contratos/{id_contrato}` · P-05 · HU-13-C2, HU-13-C28 | — | envío `DELETE /contratos/abc` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["path", "id_contrato"]` |
 | CA-201 | `PUT /contratos/{id_contrato}` · RN-26 · P-41 · HU-13-C16, HU-13-C24 | he anulado el temporal de Ana | corrijo el temporal de Ana con `salario_anual=26000` | recibo 409 con `{"detail": "El contrato está anulado"}` y el contrato queda como estaba, anulado |
 | CA-202 | `PUT /contratos/{id_contrato}` · RN-26 · P-41 · HU-13-C17 | he anulado el temporal de Ana | corrijo el temporal de Ana con `salario_anual=0` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "salario_anual"]` y el contrato queda como estaba, anulado |
 | CA-203 | `PUT /contratos/{id_contrato}` · RN-26, RN-27 · P-41 · HU-13-C18, HU-13-C24 | he anulado el temporal de Ana | corrijo el temporal de Ana con un campo `anulado=false` en el cuerpo | recibo 409 con `{"detail": "El contrato está anulado"}` y el contrato queda como estaba, anulado |
-| CA-204 | `PUT /contratos/{id_contrato}` · RN-26, RN-27 · HU-13-C14, HU-13-C19, HU-13-C29 | — | corrijo las prácticas de Ana con `salario_anual=19000` y un campo `anulado` `true` o `"quizás"` en el cuerpo (un caso por valor), y después pido `GET /contratos/3` | recibo 200 las dos veces, los dos cuerpos son exactamente las prácticas de Ana con `salario_anual=19000`, sin `anulado`, y en el fichero de datos ningún contrato está anulado: la columna `anulado` vale 0 en los cuatro |
+| CA-204 | `PUT /contratos/{id_contrato}` · RN-26, RN-27 · HU-13-C14, HU-13-C19, HU-13-C29 | — | corrijo las prácticas de Ana con `salario_anual=19000` y un campo `anulado` `true` o `"quizás"` en el cuerpo (un caso por valor), y después pido `GET /contratos/3` | recibo 200 las dos veces, los dos cuerpos son exactamente las prácticas de Ana con `salario_anual=19000`, sin `anulado`, y en la base de datos ningún contrato está anulado: la columna `anulado` es falsa en los cuatro |
 | CA-205 | `POST /empleados/{id}/contratos` · RN-23, RN-27 · HU-13-C13, HU-13-C14, HU-13-C29 | la API ha arrancado sin contratos | registro el temporal de Ana con un campo `anulado` `true` o `"quizás"` en el cuerpo (un caso por valor) | recibo 201, el cuerpo es exactamente el temporal de Ana, sin `anulado`, y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>]` |
-| CA-206 | `GET /contratos/{id_contrato}` · RN-27, RN-35, RN-36 · HU-13-C9 | la API ha arrancado con el temporal de Ana, anulado | pido `GET /contratos/1` | recibo 200 y el cuerpo es exactamente el temporal de Ana, anulado |
-| CA-207 | `POST /empleados`, `PUT` y `DELETE /empleados/{id}` · RN-08, RN-35 · HU-13-C1, HU-13-C3, HU-13-C26 | la API ha arrancado con el temporal de Ana, anulado, y el indefinido de Luis, en ese orden | doy de alta a Eva, actualizo a Ana con `cargo="manager"` o envío `DELETE /empleados/1` (un caso por petición) | la petición se acepta y la lista `contratos` del fichero es exactamente `[<Temporal de Ana, anulado>, <Indefinido de Luis>]` |
-| CA-208 | `POST /empleados/{id}/contratos`, `PUT` y `DELETE /contratos/{id_contrato}` · RN-08, RN-35 · HU-13-C1, HU-13-C3, HU-13-C26 | la API ha arrancado con el temporal de Ana, anulado, y el indefinido de Luis, en ese orden | registro las prácticas de Ana, corrijo el indefinido de Luis con `salario_anual=31000` o anulo el indefinido de Luis (un caso por petición) | la petición se acepta y el primer contrato del fichero es exactamente el temporal de Ana, anulado |
+| CA-206 | `GET /contratos/{id_contrato}` · RN-27, RN-36, RN-41 · HU-13-C9 | la API ha arrancado con el temporal de Ana, anulado | pido `GET /contratos/1` | recibo 200 y el cuerpo es exactamente el temporal de Ana, anulado |
+| CA-207 | `POST /empleados`, `PUT` y `DELETE /empleados/{id}` · RN-08, RN-41 · HU-13-C1, HU-13-C3, HU-13-C26 | la API ha arrancado con el temporal de Ana, anulado, y el indefinido de Luis, en ese orden | doy de alta a Eva, actualizo a Ana con `cargo="manager"` o envío `DELETE /empleados/1` (un caso por petición) | la petición se acepta y la lista `contratos` del fichero es exactamente `[<Temporal de Ana, anulado>, <Indefinido de Luis>]` |
+| CA-208 | `POST /empleados/{id}/contratos`, `PUT` y `DELETE /contratos/{id_contrato}` · RN-08, RN-41 · HU-13-C1, HU-13-C3, HU-13-C26 | la API ha arrancado con el temporal de Ana, anulado, y el indefinido de Luis, en ese orden | registro las prácticas de Ana, corrijo el indefinido de Luis con `salario_anual=31000` o anulo el indefinido de Luis (un caso por petición) | la petición se acepta y el primer contrato del fichero es exactamente el temporal de Ana, anulado |
 
 ### Contratos anulados en el listado de un empleado
 
@@ -1153,35 +1241,52 @@ indican, en ese orden.
 | CA-24 | RN-36 · HU-03-C1 | el fichero de datos contiene a Ana, Luis y Marta | arranco la API y pido los `id` 1, 2 y 3 | recibo 200 en los tres y cada cuerpo es exactamente el empleado guardado |
 | CA-26 | RN-01, RN-36 · HU-03-C2 | el fichero de datos contiene a Ana, a Luis y a Marta con `id=5` en lugar de 3 | arranco la API y doy de alta a Eva | recibo 201 con `id=6` |
 | CA-27 | RN-08, RN-36 · HU-03-C2 | el fichero de datos contiene a Ana, Luis y Marta | arranco la API y doy de alta a Eva | el fichero sigue conteniendo a Ana, Luis y Marta sin cambios, además de a Eva |
-| CA-28 | RN-37 · P-46 · HU-03-C3, HU-17-C8 | el fichero de datos no existe | arranco la API y pido `GET /empleados/1` | la API arranca y recibo 404 con `{"detail": "Empleado no encontrado"}` |
-| CA-29 | RN-37 · P-46 · HU-03-C3, HU-17-C8 | el fichero de datos no existía y la API ha arrancado | doy de alta a Ana | recibo 201 con `id=1` y el fichero existe y contiene a Ana |
-| CA-30 | RN-35, RN-38 · P-47 · HU-03-C4, HU-17-C7, HU-17-C19 | el fichero de datos está cortado, o es el texto `{"empleados": [], "contratos": []}` (un caso por fichero) | arranco la API | el arranque falla con un `ValueError` con el mensaje `Fichero de datos dañado: <ruta>`, donde `<ruta>` es `storage.RUTA_DB`, y la API no atiende peticiones |
-| CA-32 | RN-38 · HU-03-C4, HU-17-C7 | el fichero de datos está cortado, como en CA-30 | intento arrancar la API | el contenido del fichero es idéntico al de antes |
-| CA-33 | RN-35, RN-38 · P-47 · HU-03-C4, HU-17-C9 | el fichero de datos es una base de datos válida, pero a Ana le falta el `email`, o la tabla `empleados`, con Ana, no tiene la columna `email` (un caso por forma) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-34 | RN-35, RN-38 · P-47 · HU-03-C4, HU-17-C9 | el fichero de datos contiene a Ana y a Luis, los dos con `id=1` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-37 | RN-35, RN-36 · P-08 · HU-03-C1 | el fichero de datos contiene a Ana con `email="Ana@EMPRESA.com"` | arranco la API y pido `GET /empleados/1` | recibo 200 con `email="Ana@EMPRESA.com"` |
-| CA-38 | RN-35, RN-36 · P-08 · HU-03-C1 | el fichero de datos contiene a Ana con `nombre=" Ana López "` | arranco la API y pido `GET /empleados/1` | recibo 200 con `nombre=" Ana López "` |
-| CA-40 | RN-35, RN-38 · P-47 · HU-03-C4, HU-17-C9 | el fichero de datos existe y tiene 0 bytes | arranco la API | el arranque falla con el error de CA-30 y el fichero sigue teniendo 0 bytes |
-| CA-41 | RN-35, RN-38 · P-08, P-47 · HU-03-C4, HU-17-C9 | el fichero de datos contiene a Ana con `nombre="   "` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-48 | RN-39 · HU-03-C2, HU-17-C4 | la API ha arrancado con Ana, Luis y Marta guardados | envío el alta de Eva y el guardado falla | el contenido del fichero de datos es idéntico al de antes |
-| CA-137 | RN-35, RN-38 · P-38, P-47 · HU-08-C4, HU-08-C30, HU-17-C9 | el fichero de datos contiene a Ana, y el temporal de Ana con `id_empleado=4` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-138 | RN-35, RN-38 · P-38, P-47 · HU-08-C9, HU-08-C30, HU-17-C9 | el fichero de datos contiene a Ana y a Luis, y el temporal de Ana y el indefinido de Luis, los dos con `id_contrato=1` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-139 | RN-22, RN-35, RN-38 · P-38, P-47 · HU-08-C6, HU-08-C10, HU-08-C12, HU-08-C14, HU-08-C30, HU-17-C9 | el fichero de datos contiene a Ana y el temporal de Ana sin `tipo`, con `fecha_inicio="2026-01-01T00:00:00"`, con `fecha_fin` `null`, con `fecha_fin="2025-12-31"` o con `salario_anual` `0` o infinito, que en SQLite es `9e999` (un caso por cambio) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-220 | RN-35, RN-38 · P-47 · HU-13-C11, HU-13-C25 | el fichero de datos contiene a Ana y el temporal de Ana con la columna `anulado` a `"quizás"`, `"true"`, `2` o `NULL` (un caso por valor) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-222 | RN-35, RN-36 · HU-13-C23 | el fichero de datos contiene a Ana y el temporal de Ana con `anulado=false` | arranco la API y pido `GET /empleados/1/contratos` | la API arranca, recibo 200 y el cuerpo es exactamente `[<Temporal de Ana>]`, sin `anulado` |
-| CA-223 | RN-08, RN-27, RN-35 · HU-13-C14, HU-13-C23 | la API ha arrancado con el fichero de CA-222 | registro el indefinido de Luis con `id_empleado=1`, es decir, para Ana | recibo 201 y la lista `contratos` del fichero contiene exactamente el temporal de Ana y ese contrato, con `id_contrato=2`, los dos sin `anulado` |
-| CA-224 | RN-22, RN-35, RN-38 · P-38, P-47 · HU-08-C30, HU-13-C1 | el fichero de datos contiene a Ana y el temporal de Ana, anulado, con `salario_anual=0` o con `id_empleado=4` (un caso por cambio) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-281 | RN-37 · P-46 · HU-17-C8 | no existen ni el fichero de datos ni su carpeta | arranco la API y no envío ninguna petición | la API arranca y el fichero de datos contiene exactamente `{"empleados": [], "contratos": []}` |
-| CA-282 | RN-35, RN-38 · P-47 · HU-17-C10 | el fichero de datos contiene a Ana, pero no tiene la tabla `contratos`, o solo tiene la tabla `contratos`, vacía (un caso por tabla que falta) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
-| CA-283 | RN-35 · P-47 · HU-17-C11 | el fichero de datos contiene a Ana y a Luis, los dos con `email="ana@empresa.com"` | arranco la API y pido `GET /empleados` | la API arranca, recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>]`, con Luis con ese `email` |
-| CA-284 | RN-37 · P-50 · HU-17-C15, HU-17-C19 | el fichero de datos no existe, y el guardado falla durante el arranque o la ruta de su carpeta la ocupa un fichero (un caso por causa) | arranco la API | el arranque falla con un `OSError` con el mensaje `No se puede crear el fichero de datos: <ruta>`, donde `<ruta>` es `storage.RUTA_DB`, el fichero de datos sigue sin existir y no queda ningún fichero nuevo |
-| CA-285 | RN-37 · P-50 · HU-17-C15 | el fichero de datos no existe y la API no tiene permiso para escribir en su carpeta | arranco la API | el arranque falla con el error de CA-284 y el fichero de datos sigue sin existir |
-| CA-286 | RN-38 · P-50, P-52 · HU-17-C16, HU-17-C19, HU-17-C20 | el fichero de datos contiene a Ana y está bloqueado | arranco la API | el arranque falla con un `OSError` con el mensaje `No se puede leer el fichero de datos: <ruta>`, donde `<ruta>` es `storage.RUTA_DB`, y el contenido del fichero es idéntico al de antes |
-| CA-287 | RN-38 · P-50 · HU-17-C16 | el fichero de datos contiene a Ana y la API no tiene permiso para leerlo | arranco la API | el arranque falla con el error de CA-286 y el contenido del fichero es idéntico al de antes |
-| CA-288 | RN-37 · HU-17-C6, HU-17-C8 | el fichero de datos no existe, y la API se interrumpe en el byte 50 o en el 10000 mientras arranca (un caso por byte) | arranco la API otra vez, sin interrupción | la API arranca y el fichero de datos contiene exactamente `{"empleados": [], "contratos": []}` |
-| CA-289 | RN-39 · HU-17-C6 | la API ha arrancado con Ana, Luis y Marta y los cuatro contratos de ejemplo, corrijo el temporal de Ana con `salario_anual=26000` y la API se interrumpe durante la petición en el byte 50 o en el 10000 (un caso por byte) | arranco la API otra vez, sin interrupción | la API arranca y el fichero de datos contiene exactamente a los tres empleados y los cuatro contratos, y el temporal de Ana es exactamente el de antes o el corregido |
-| CA-314 | RN-38, RN-40 · P-52 · HU-17-C20 | el fichero de datos contiene a Ana y está bloqueado | arranco la API, el bloqueo termina durante la espera y pido `GET /empleados/1` | la API arranca y recibo 200 con exactamente el cuerpo de Ana |
-| CA-315 | RN-35, RN-38 · P-47 · HU-17-C7, HU-17-C19 | el fichero de datos contiene a Ana con un `nombre` que no es UTF-8 válido, que en SQLite es `CAST(X'416E61FF' AS TEXT)` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-28 | RN-42 · P-56 · HU-03-C3, HU-18-C7 | la base de datos no tiene ninguna de las dos tablas | arranco la API y pido `GET /empleados/1` | la API arranca y recibo 404 con `{"detail": "Empleado no encontrado"}` |
+| CA-29 | RN-42 · P-56 · HU-03-C3, HU-18-C7 | la base de datos no tenía ninguna de las dos tablas y la API ha arrancado | doy de alta a Ana | recibo 201 con `id=1` y la base de datos contiene a Ana |
+| CA-30 | RN-41, RN-43 · P-57, P-59 · HU-03-C4, HU-17-C7, HU-17-C19, HU-18-C13, HU-18-C15 | la base de datos contiene a Ana con `cargo="director"` | arranco la API | el arranque falla con un `ValueError` con el mensaje `Base de datos dañada: <nombre>`, y la API no atiende peticiones |
+| CA-33 | RN-41, RN-43 · P-57 · HU-03-C4, HU-17-C9, HU-18-C13 | la base de datos tiene las dos tablas, pero a Ana le falta el `email`, o la tabla `empleados`, con Ana, no tiene la columna `email` (un caso por forma) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-34 | RN-41, RN-43 · P-57 · HU-03-C4, HU-17-C9 | el fichero de datos contiene a Ana y a Luis, los dos con `id=1` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-37 | RN-36, RN-41 · P-08 · HU-03-C1 | el fichero de datos contiene a Ana con `email="Ana@EMPRESA.com"` | arranco la API y pido `GET /empleados/1` | recibo 200 con `email="Ana@EMPRESA.com"` |
+| CA-38 | RN-36, RN-41 · P-08 · HU-03-C1 | el fichero de datos contiene a Ana con `nombre=" Ana López "` | arranco la API y pido `GET /empleados/1` | recibo 200 con `nombre=" Ana López "` |
+| CA-41 | RN-41, RN-43 · P-08, P-57 · HU-03-C4, HU-17-C9 | el fichero de datos contiene a Ana con `nombre="   "` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-48 | RN-44 · HU-03-C2, HU-17-C4 | la API ha arrancado con Ana, Luis y Marta guardados | envío el alta de Eva y el guardado falla | el contenido del fichero de datos es idéntico al de antes |
+| CA-137 | RN-41, RN-43 · P-38, P-57 · HU-08-C4, HU-08-C30, HU-17-C9 | el fichero de datos contiene a Ana, y el temporal de Ana con `id_empleado=4` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-138 | RN-41, RN-43 · P-38, P-57 · HU-08-C9, HU-08-C30, HU-17-C9 | el fichero de datos contiene a Ana y a Luis, y el temporal de Ana y el indefinido de Luis, los dos con `id_contrato=1` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-139 | RN-22, RN-41, RN-43 · P-38, P-57 · HU-08-C6, HU-08-C10, HU-08-C12, HU-08-C14, HU-08-C30, HU-17-C9, HU-18-C13 | la base de datos contiene a Ana y el temporal de Ana sin `tipo`, con `fecha_inicio` `'infinity'`, con `fecha_fin` `null`, con `fecha_fin="2025-12-31"` o con `salario_anual` `0`, `'Infinity'` o `'NaN'`, que son valores de PostgreSQL (un caso por cambio) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-220 | RN-41, RN-43 · P-57 · HU-13-C11, HU-13-C25, HU-18-C13 | la base de datos contiene a Ana y el temporal de Ana con la columna `anulado` a `NULL` | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-222 | RN-36, RN-41 · HU-13-C23 | el fichero de datos contiene a Ana y el temporal de Ana con `anulado=false` | arranco la API y pido `GET /empleados/1/contratos` | la API arranca, recibo 200 y el cuerpo es exactamente `[<Temporal de Ana>]`, sin `anulado` |
+| CA-223 | RN-08, RN-27, RN-41 · HU-13-C14, HU-13-C23 | la API ha arrancado con el fichero de CA-222 | registro el indefinido de Luis con `id_empleado=1`, es decir, para Ana | recibo 201 y la lista `contratos` del fichero contiene exactamente el temporal de Ana y ese contrato, con `id_contrato=2`, los dos sin `anulado` |
+| CA-224 | RN-22, RN-41, RN-43 · P-38, P-57 · HU-08-C30, HU-13-C1 | el fichero de datos contiene a Ana y el temporal de Ana, anulado, con `salario_anual=0` o con `id_empleado=4` (un caso por cambio) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-281 | RN-42 · P-56 · HU-18-C7 | la base de datos no tiene ninguna de las dos tablas | arranco la API y no envío ninguna petición | la API arranca y el fichero de datos contiene exactamente `{"empleados": [], "contratos": []}` |
+| CA-282 | RN-41, RN-42, RN-43 · P-57, P-59 · HU-17-C10, HU-18-C7, HU-18-C15 | el fichero de datos contiene a Ana, pero no tiene la tabla `contratos`, o solo tiene la tabla `contratos`, vacía (un caso por tabla que falta) | arranco la API | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes |
+| CA-283 | RN-41 · P-57 · HU-17-C11 | el fichero de datos contiene a Ana y a Luis, los dos con `email="ana@empresa.com"` | arranco la API y pido `GET /empleados` | la API arranca, recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>]`, con Luis con ese `email` |
+| CA-284 | RN-42, RN-43 · P-59 · HU-17-C15, HU-17-C19, HU-18-C7, HU-18-C15 | la base de datos no tiene ninguna de las dos tablas, y es de solo lectura o ya tiene un tipo enumerado llamado `contratos`, que impide crear la tabla con ese nombre (un caso por causa) | arranco la API | el arranque falla con un `OSError` con el mensaje `No se pueden crear las tablas en la base de datos: <nombre>`, y la base de datos sigue sin tener ninguna de las dos tablas |
+| CA-286 | RN-43 · P-59, P-60 · HU-17-C16, HU-17-C19, HU-17-C20, HU-18-C14, HU-18-C15 | la base de datos contiene a Ana y está bloqueada | arranco la API | el arranque falla con un `OSError` con el mensaje `No se puede leer la base de datos: <nombre>`, y su contenido es idéntico al de antes |
+| CA-314 | RN-43, RN-45 · P-60 · HU-17-C20, HU-18-C14 | el fichero de datos contiene a Ana y está bloqueado | arranco la API, el bloqueo termina durante la espera y pido `GET /empleados/1` | la API arranca y recibo 200 con exactamente el cuerpo de Ana |
+| CA-323 | RN-42 · HU-18-C3, HU-18-C7 | la base de datos contiene a Ana, Luis y Marta y los cuatro contratos de ejemplo | arranco la API, no envío ninguna petición y la paro | el contenido de la base de datos es idéntico al de antes |
+| CA-324 | RN-41 · P-57 · HU-18-C1 | la base de datos no tiene ninguna de las dos tablas | se llama a `storage.crear_tablas()` | las dos tablas tienen exactamente las columnas de la sección 4, con su tipo de PostgreSQL, y solo `fecha_fin` admite `NULL` |
+| CA-325 | `storage.crear_tablas()` · RN-42 · P-56 · HU-18-C7 | la base de datos solo tiene la tabla `empleados`, con Ana | se llama a `storage.crear_tablas()`, sin arrancar la API | la base de datos contiene exactamente `{"empleados": [<Ana>], "contratos": []}` |
+| CA-334 | RN-41, RN-42 · P-57 · HU-18-C13 | la base de datos tiene las dos tablas, sin filas y con todas sus columnas, pero `activo` está declarada `INTEGER` en lugar de `BOOLEAN` | arranco la API y pido `GET /empleados` | la API arranca, recibo 200 y el cuerpo es exactamente `[]` |
+
+### Configuración de la conexión
+
+| ID | Endpoint / Regla | Dado | Cuando | Entonces |
+|----|------------------|------|--------|----------|
+| CA-316 | RN-46 · P-61 · HU-18-C4 | en otro proceso, `DATABASE_URL` está en `.env` y no en el sistema | se importa `app.storage` | `storage.URL_DB` es la dirección de `.env` |
+| CA-317 | RN-46 · P-61 · HU-18-C4 | en otro proceso, `DATABASE_URL` tiene una dirección en el sistema y otra distinta en `.env` | se importa `app.storage` | `storage.URL_DB` es la dirección del sistema |
+| CA-318 | RN-43, RN-46 · P-59, P-61 · HU-18-C4, HU-18-C5, HU-18-C15 | en otro proceso, `DATABASE_URL` está vacía o tiene solo tres espacios en el sistema, y tiene una dirección en `.env` (un caso por valor) | arranco la API | el arranque falla con un `ValueError` con el mensaje `Falta la variable DATABASE_URL o está vacía` |
+| CA-319 | RN-43, RN-46 · P-59, P-61 · HU-18-C4, HU-18-C5, HU-18-C15 | en otro proceso, `DATABASE_URL` no está en el sistema ni en ningún `.env`, o solo está en un `.env` de la carpeta que contiene a la de trabajo (un caso por forma) | arranco la API | el arranque falla con el error de CA-318 |
+| CA-320 | RN-43 · P-59, P-60 · HU-18-C8, HU-18-C15 | PostgreSQL está parado, la contraseña de `storage.URL_DB` es incorrecta o su base de datos no existe (un caso por causa) | arranco la API | en menos de 8 segundos, el arranque falla con un `OSError` con el mensaje `No se puede conectar con la base de datos: revisa DATABASE_URL y que PostgreSQL esté en marcha` |
+| CA-321 | RN-43 · P-59, P-60, P-61 · HU-18-C4, HU-18-C8, HU-18-C15 | `storage.URL_DB` apunta a un puerto de `127.0.0.1` que acepta la conexión, pero no contesta nunca, sin opciones o con la opción `connect_timeout=60`, o a dos servidores así, `127.0.0.1:<p1>,127.0.0.1:<p2>`, sin opciones (un caso por dirección) | arranco la API | en menos de 8 segundos, el arranque falla con el error de CA-320 |
+| CA-322 | RN-46 · P-59 · HU-18-C6, HU-18-C8, HU-18-C15 | `storage.URL_DB` tiene la contraseña inventada `clave-inventada` y PostgreSQL la rechaza, o está mal escrita: `postgresql://usuario:clave-inventada%zz@127.0.0.1:5432/directorio` (un caso por dirección) | arranco la API | el arranque falla con el error de CA-320, y ni el mensaje ni la traza completa del error, como la escribe `traceback`, contienen `clave-inventada` |
+
+### Base de datos de los tests
+
+| ID | Endpoint / Regla | Dado | Cuando | Entonces |
+|----|------------------|------|--------|----------|
+| CA-332 | RN-48 · P-62 · HU-18-C12 | `TEST_DATABASE_URL` no está ni en el sistema ni en `.env`; está vacía; es `postgresql://usuario:clave-inventada@127.0.0.1:5432/empleados`, o es `postgresql://usuario:clave-inventada@127.0.0.1/directorio_test`, sin puerto, y `DATABASE_URL` es `postgresql://otro:otra-clave@localhost:5432/directorio_test` o la misma con `[::1]` en lugar de `localhost` (un caso por forma) | se ejecuta `pytest` en un proceso aparte: en el primer caso, desde una carpeta temporal sin `.env`, como en CA-335; en los demás, desde la carpeta del proyecto y con esas variables en el sistema | termina con un código distinto de 0 sin ejecutar ningún test, y su salida contiene `TEST_DATABASE_URL` y no contiene `clave-inventada` ni `otra-clave` |
+| CA-333 | RN-48 · HU-18-C12 | la suite está en marcha | se consulta `storage.URL_DB` | es la dirección de `TEST_DATABASE_URL`, y el nombre de la base de datos con la que conecta acaba en `_test` |
+| CA-335 | RN-48 · P-62 · HU-18-C12 | `TEST_DATABASE_URL` está en el sistema, con la dirección de la base de datos de los tests, y `DATABASE_URL` no está ni en el sistema ni en `.env` | se ejecuta `pytest`, solo con el test de CA-333, en un proceso aparte y desde una carpeta temporal sin `.env` | termina con el código 0 y un test pasado |
 
 ### Fichero de datos con la API en marcha
 
@@ -1190,54 +1295,61 @@ de ejemplo, salvo que se indique otra cosa.
 
 | ID | Endpoint / Regla | Dado | Cuando | Entonces |
 |----|------------------|------|--------|----------|
-| CA-290 | RN-08, RN-36, RN-39 · HU-17-C1 | la API ha arrancado sin fichero de datos | doy de alta a Ana y registro el temporal de Ana | sin parar la API, el fichero de datos contiene exactamente `{"empleados": [<Ana>], "contratos": [<Temporal de Ana>]}` y en su carpeta no hay ningún otro fichero |
-| CA-291 | RN-39 · P-11 · HU-17-C4 | he enviado el alta de Eva y el guardado ha fallado, con un 500 | paro la API, la vuelvo a arrancar y pido `GET /empleados` | recibo 200, el cuerpo es exactamente `[<Ana>, <Luis>, <Marta>]` y en la carpeta del fichero de datos no hay ningún otro fichero |
-| CA-292 | RN-40 · P-11 · HU-17-C12, HU-17-C13 | se ha borrado el fichero de datos | envío cada una de las doce peticiones (un caso por petición) | recibo 500 y el fichero de datos sigue sin existir |
-| CA-293 | RN-40 · P-11 · HU-17-C12, HU-17-C13 | el fichero de datos ha quedado cortado: ha perdido la segunda mitad de sus bytes | envío cada una de las doce peticiones (un caso por petición) | recibo 500 y el contenido del fichero es idéntico al de después de cortarlo |
-| CA-294 | RN-40 · P-11, P-53, P-54 · HU-17-C12, HU-17-C13, HU-17-C17 | otro programa ha borrado la tabla `contratos` o ha cambiado a 0 el `salario_anual` del temporal de Ana | pido `GET /contratos/1`, `GET /empleados/1/contratos`, `GET /contratos?fin_desde=2026-01-01&fin_hasta=2026-12-31` o `GET /contratos/solapados`, corrijo el temporal de Ana con `salario_anual=26000` o lo anulo (un caso por daño y petición) | recibo 500 y el contenido del fichero es idéntico al de después del daño |
-| CA-295 | RN-40 · P-11, P-52 · HU-17-C12, HU-17-C13, HU-17-C20 | el fichero de datos está bloqueado | envío cada una de las tres peticiones (un caso por petición) | recibo 500 y el contenido del fichero es idéntico al de antes |
-| CA-296 | RN-40 · P-11 · HU-17-C12, HU-17-C13 | la API ha perdido el permiso para leer el fichero de datos | envío cada una de las tres peticiones (un caso por petición) | recibo 500 y el contenido del fichero es idéntico al de antes |
-| CA-297 | RN-40 · P-11, P-52 · HU-17-C14 | el fichero de datos está bloqueado y `GET /empleados` ha dado 500 | se desbloquea y, sin parar la API, pido `GET /empleados` y doy de alta a Eva | recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` y después 201 con `id=4` |
-| CA-298 | RN-40 · P-11 · HU-17-C14 | la API ha perdido el permiso para leer el fichero de datos y `GET /empleados` ha dado 500 | lo recupera y, sin parar la API, pido `GET /empleados` y doy de alta a Eva | recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` y después 201 con `id=4` |
-| CA-299 | RN-39, RN-40 · P-11, P-51, P-52 · HU-17-C2, HU-17-C4, HU-17-C18, HU-17-C20 | el fichero de datos está bloqueado solo para escribir, desde antes de arrancar | arranco la API, pido `GET /empleados` y envío el alta de Eva | la API arranca, recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` y después 500, y el contenido del fichero es idéntico al de antes |
-| CA-300 | RN-39, RN-40 · P-11, P-51 · HU-17-C2, HU-17-C4, HU-17-C18 | la API no tiene permiso para escribir el fichero de datos, pero sí para leerlo, desde antes de arrancar | arranco la API, pido `GET /empleados` y envío el alta de Eva | la API arranca, recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` y después 500, y el contenido del fichero es idéntico al de antes |
-| CA-301 | `GET /empleados` · RN-32, RN-40 · HU-17-C2, HU-17-C12 | se ha borrado el fichero de datos | pido `GET /empleados?cargo=director` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["query", "cargo"]` y el fichero de datos sigue sin existir |
+| CA-290 | RN-08, RN-36, RN-44 · HU-18-C1 | la API ha arrancado con una base de datos sin ninguna de las dos tablas, desde una carpeta de trabajo vacía | doy de alta a Ana y registro el temporal de Ana | sin parar la API, la base de datos contiene exactamente `{"empleados": [<Ana>], "contratos": [<Temporal de Ana>]}` y la carpeta de trabajo sigue vacía |
+| CA-291 | RN-44 · P-11 · HU-17-C4, HU-18-C9 | he enviado el alta de Eva y el guardado ha fallado, con un 500 | paro la API, la vuelvo a arrancar y pido `GET /empleados` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>, <Marta>]` |
+| CA-292 | RN-45 · P-11, P-63 · HU-17-C12, HU-17-C13, HU-18-C9 | PostgreSQL está parado | envío cada una de las doce peticiones (un caso por petición) | recibo 500, con el cuerpo que da FastAPI por defecto, y, cuando PostgreSQL vuelve, el contenido de la base de datos es idéntico al de antes |
+| CA-294 | RN-45 · P-11, P-53, P-54 · HU-17-C12, HU-17-C13, HU-17-C17 | otro programa ha borrado la tabla `contratos` o ha cambiado a 0 el `salario_anual` del temporal de Ana | pido `GET /contratos/1`, `GET /empleados/1/contratos`, `GET /contratos?fin_desde=2026-01-01&fin_hasta=2026-12-31` o `GET /contratos/solapados`, corrijo el temporal de Ana con `salario_anual=26000` o lo anulo (un caso por daño y petición) | recibo 500 y el contenido del fichero es idéntico al de después del daño |
+| CA-295 | RN-45 · P-11, P-60 · HU-17-C12, HU-17-C13, HU-17-C20, HU-18-C11 | el fichero de datos está bloqueado | envío cada una de las tres peticiones (un caso por petición) | recibo 500 y el contenido del fichero es idéntico al de antes |
+| CA-297 | RN-45 · P-11, P-60 · HU-17-C14 | el fichero de datos está bloqueado y `GET /empleados` ha dado 500 | se desbloquea y, sin parar la API, pido `GET /empleados` y doy de alta a Eva | recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` y después 201 con `id=4` |
+| CA-299 | RN-44, RN-45 · P-11, P-51, P-60 · HU-17-C2, HU-17-C4, HU-17-C18, HU-17-C20, HU-18-C14 | el fichero de datos está bloqueado solo para escribir, desde antes de arrancar | arranco la API, pido `GET /empleados` y envío el alta de Eva | la API arranca, recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` y después 500, y el contenido del fichero es idéntico al de antes |
+| CA-300 | RN-44, RN-45 · P-11, P-51, P-61 · HU-17-C2, HU-17-C4, HU-17-C18, HU-18-C2, HU-18-C4 | la base de datos es de solo lectura, desde antes de arrancar | arranco la API, pido `GET /empleados` y envío el alta de Eva | la API arranca, recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` y después 500, y el contenido del fichero es idéntico al de antes |
+| CA-301 | `GET /empleados` · RN-32, RN-45 · P-63 · HU-17-C2, HU-17-C12, HU-18-C2 | PostgreSQL está parado | pido `GET /empleados?cargo=director` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "cargo"]` |
 | CA-302 | `/empleados/{id}` y `/empleados/{id}/contratos` · RN-15 · P-01 · HU-17-C2 | — | envío `GET`, `PUT` (con los datos de Eva y `activo=true`) y `DELETE /empleados/99999999999999999999`, y `GET` y `POST /empleados/99999999999999999999/contratos` (con los datos del temporal de Ana), un caso por petición | recibo 404 con `{"detail": "Empleado no encontrado"}` |
 | CA-303 | `/contratos/{id_contrato}` · RN-15 · P-41 · HU-17-C2 | — | envío `GET`, `PUT` (con los datos del temporal de Ana) y `DELETE /contratos/99999999999999999999`, un caso por petición | recibo 404 con `{"detail": "Contrato no encontrado"}` |
 | CA-304 | `POST /empleados` · RN-02, RN-06 · P-01, P-20 · HU-17-C2 | la API ha arrancado con Ana guardada con `email="ÑANA@empresa.com"` | envío el alta de Eva con `email="ñana@empresa.com"` | recibo 409 con `{"detail": "Ya existe un empleado con ese email"}` y no se guarda nada |
-| CA-305 | RN-01, RN-15, RN-21, RN-39 · P-11, P-49 · HU-17-C4 | la API ha arrancado con Ana guardada con `id=9223372036854775807`, o con Ana y el temporal de Ana con `id_contrato=9223372036854775807` (un caso por tabla) | doy de alta a Eva en el primer caso o registro las prácticas de Ana en el segundo | recibo 500 y el contenido del fichero es idéntico al de antes |
-| CA-306 | `GET /empleados` · RN-40 · P-53, P-54 · HU-17-C17 | otro programa ha borrado la tabla `contratos` o ha cambiado a 0 el `salario_anual` del temporal de Ana (un caso por daño) | pido `GET /empleados` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>, <Marta>]` |
-| CA-307 | `POST /empleados` · RN-40 · P-53, P-54 · HU-17-C17 | otro programa ha cambiado a 0 el `salario_anual` del temporal de Ana | doy de alta a Eva | recibo 201 con `id=4`, la tabla `empleados` contiene exactamente a Ana, Luis, Marta y Eva, y el temporal de Ana sigue con `salario_anual` a 0 |
-| CA-308 | RN-38, RN-40 · P-47, P-53 · HU-17-C7, HU-17-C17 | otro programa ha cambiado a 0 el `salario_anual` del temporal de Ana y después he dado de alta a Eva | paro la API y la vuelvo a arrancar | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes de volver a arrancar |
-| CA-309 | RN-40 · P-11, P-54 · HU-17-C12, HU-17-C13 | otro programa ha cambiado a `NULL` el `email` de Luis | pido `GET /empleados`, `GET /empleados?cargo=desarrollador` o `GET /empleados/2`, doy de alta a Eva o actualizo a Ana con `cargo="manager"` (un caso por petición) | recibo 500 y el contenido del fichero es idéntico al de después del daño |
-| CA-310 | RN-40 · P-53, P-54 · HU-17-C17 | otro programa ha cambiado a `"director"` el `cargo` de Luis | pido `GET /empleados/1`, doy de alta a Eva o actualizo a Ana con `cargo="manager"` (un caso por petición) | recibo, respectivamente, 200 con exactamente el cuerpo de Ana, 201 con `id=4` o 200 con exactamente el cuerpo de Ana con `cargo="manager"` |
-| CA-311 | RN-40 · P-01, P-41, P-51 · HU-17-C18 | el fichero de datos está bloqueado solo para escribir | envío `PUT /empleados/4` con los datos de Eva y `activo=true`, `DELETE /empleados/4`, `POST /empleados/4/contratos` o `PUT /contratos/5` con los datos del temporal de Ana, o `DELETE /contratos/5` (un caso por petición) | recibo 404, con `{"detail": "Empleado no encontrado"}` en las tres primeras y `{"detail": "Contrato no encontrado"}` en las otras dos |
-| CA-312 | RN-40 · P-01, P-31, P-41, P-51 · HU-17-C18 | he anulado el temporal de Ana y después el fichero de datos está bloqueado solo para escribir | envío el alta de Eva con `email="ana@empresa.com"`, actualizo a Ana con `email="luis@empresa.com"`, registro el temporal de Marta o corrijo el temporal de Ana (un caso por petición) | recibo 409, con `{"detail": "Ya existe un empleado con ese email"}` en las dos primeras, `{"detail": "El empleado está de baja"}` en la tercera y `{"detail": "El contrato está anulado"}` en la última |
-| CA-313 | RN-40 · P-52 · HU-17-C20 | el fichero de datos está bloqueado y envío `GET /empleados` o el alta de Eva, o está bloqueado solo para escribir y envío el alta de Eva (un caso por bloqueo y petición) | el bloqueo termina durante la espera | recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` en la consulta y 201 con `id=4` en las altas |
+| CA-305 | RN-01, RN-15, RN-21, RN-44 · P-11, P-58 · HU-17-C4 | la API ha arrancado con Ana guardada con `id=9223372036854775807`, o con Ana y el temporal de Ana con `id_contrato=9223372036854775807` (un caso por tabla) | doy de alta a Eva en el primer caso o registro las prácticas de Ana en el segundo | recibo 500 y el contenido del fichero es idéntico al de antes |
+| CA-306 | `GET /empleados` · RN-45 · P-53, P-54 · HU-17-C17 | otro programa ha borrado la tabla `contratos` o ha cambiado a 0 el `salario_anual` del temporal de Ana (un caso por daño) | pido `GET /empleados` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Luis>, <Marta>]` |
+| CA-307 | `POST /empleados` · RN-45 · P-53, P-54 · HU-17-C17 | otro programa ha cambiado a 0 el `salario_anual` del temporal de Ana | doy de alta a Eva | recibo 201 con `id=4`, la tabla `empleados` contiene exactamente a Ana, Luis, Marta y Eva, y el temporal de Ana sigue con `salario_anual` a 0 |
+| CA-308 | RN-43, RN-45 · P-53, P-57 · HU-17-C7, HU-17-C17 | otro programa ha cambiado a 0 el `salario_anual` del temporal de Ana y después he dado de alta a Eva | paro la API y la vuelvo a arrancar | el arranque falla con el error de CA-30 y el contenido del fichero es idéntico al de antes de volver a arrancar |
+| CA-309 | RN-45 · P-11, P-54 · HU-17-C12, HU-17-C13 | otro programa ha cambiado a `NULL` el `email` de Luis | pido `GET /empleados`, `GET /empleados?cargo=desarrollador` o `GET /empleados/2`, doy de alta a Eva o actualizo a Ana con `cargo="manager"` (un caso por petición) | recibo 500 y el contenido del fichero es idéntico al de después del daño |
+| CA-310 | RN-45 · P-53, P-54 · HU-17-C17 | otro programa ha cambiado a `"director"` el `cargo` de Luis | pido `GET /empleados/1`, doy de alta a Eva o actualizo a Ana con `cargo="manager"` (un caso por petición) | recibo, respectivamente, 200 con exactamente el cuerpo de Ana, 201 con `id=4` o 200 con exactamente el cuerpo de Ana con `cargo="manager"` |
+| CA-311 | RN-45 · P-01, P-41, P-51 · HU-17-C18 | el fichero de datos está bloqueado solo para escribir | envío `PUT /empleados/4` con los datos de Eva y `activo=true`, `DELETE /empleados/4`, `POST /empleados/4/contratos` o `PUT /contratos/5` con los datos del temporal de Ana, o `DELETE /contratos/5` (un caso por petición) | recibo 404, con `{"detail": "Empleado no encontrado"}` en las tres primeras y `{"detail": "Contrato no encontrado"}` en las otras dos |
+| CA-312 | RN-45 · P-01, P-31, P-41, P-51 · HU-17-C18 | he anulado el temporal de Ana y después el fichero de datos está bloqueado solo para escribir | envío el alta de Eva con `email="ana@empresa.com"`, actualizo a Ana con `email="luis@empresa.com"`, registro el temporal de Marta o corrijo el temporal de Ana (un caso por petición) | recibo 409, con `{"detail": "Ya existe un empleado con ese email"}` en las dos primeras, `{"detail": "El empleado está de baja"}` en la tercera y `{"detail": "El contrato está anulado"}` en la última |
+| CA-313 | RN-45 · P-60 · HU-17-C20 | el fichero de datos está bloqueado y envío `GET /empleados` o el alta de Eva, o está bloqueado solo para escribir y envío el alta de Eva (un caso por bloqueo y petición) | el bloqueo termina durante la espera | recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` en la consulta y 201 con `id=4` en las altas |
+| CA-326 | RN-45 · P-11, P-60, P-61 · HU-18-C4, HU-18-C11 | la base de datos está bloqueada, y `storage.URL_DB` es la dirección de los tests, tal cual o con la opción `options=-c lock_timeout=60000`, codificada como pide una dirección (un caso por dirección) | pido `GET /empleados` | recibo 500, y la respuesta tarda entre 4 y 8 segundos |
+| CA-327 | RN-45 · P-11, P-63 · HU-18-C9 | PostgreSQL está parado y `GET /empleados` ha dado 500 | PostgreSQL vuelve y, sin parar la API, pido `GET /empleados` y doy de alta a Eva | recibo 200 con exactamente `[<Ana>, <Luis>, <Marta>]` y después 201 con `id=4` |
+| CA-328 | RN-44 · P-11 · HU-17-C6, HU-18-C2, HU-18-C9 | — | envío el alta de Eva y la conexión se corta durante el guardado; después la repito sin que se corte | la primera vez recibo 500 y el contenido de la base de datos es idéntico al de antes; la segunda, 201 con `id=4` |
 
 ## 8. Requisitos no funcionales
 
 - Plataforma: Python 3.13 o 3.14 con FastAPI.
-- Persistencia: base de datos SQLite `db/empleados.db`, con el formato de RN-35. Se usa el módulo `sqlite3` de la biblioteca
-  estándar, sin dependencias nuevas.
-- Tablas anteriores: N/A. Es la primera versión con SQLite y no hay datos que migrar.
+- Persistencia: base de datos PostgreSQL, con el formato de RN-41 y la codificación `UTF8`. Se usan `psycopg` (versión 3), sin
+  ORM, y `python-dotenv` para leer `.env`.
+- Conexiones: una por operación, que se cierra al terminar, sin pool. Esperan como mucho unos 5 segundos para conectar y otros 5
+  ante un bloqueo (P-60).
+- Procesos: un solo proceso de la API. Con varios, dos altas a la vez podrían calcular el mismo id.
+- Tablas anteriores: N/A. Es la primera versión con PostgreSQL y no hay datos que migrar.
+- Entorno: el servidor y las bases de datos, también la de los tests, los prepara el humano. Sin un PostgreSQL en marcha no se
+  pueden ejecutar ni la API ni los tests.
 - Autenticación: N/A.
 
 - Interfaz para pruebas (módulo `app/storage.py`):
-  - `storage.RUTA_DB`: ruta (`Path`) del fichero de datos, `db/empleados.db`.
-  - `storage.crear_tablas()`: sin argumentos, crea en `storage.RUTA_DB` la carpeta, el fichero y las dos tablas de la
-    sección 4, si no existen, y nunca borra datos. Las tablas admiten todo lo que cumple RN-35, también emails repetidos.
-    Al arrancar, la API solo la usa si el fichero no existe (RN-37, RN-38).
+  - `storage.URL_DB`: dirección (`str`) de la base de datos. Al importar el módulo toma el valor de `DATABASE_URL` (RN-46), o
+    `""` si falta. Importar el módulo no conecta con PostgreSQL ni falla si la variable falta: el error se da al arrancar.
+  - `storage.crear_tablas()`: sin argumentos, crea en la base de datos de `storage.URL_DB` las tablas de la sección 4 que
+    falten, y nunca borra datos. Las tablas admiten todo lo que cumple RN-41, también emails repetidos. Al arrancar, la API
+    solo la usa si no existe ninguna de las dos (RN-42).
   - `storage.hoy()`: sin argumentos, devuelve como `datetime.date` la fecha local del equipo en ese momento
     (P-37).
-  - `storage.RUTA_DB` se consulta en cada acceso a los datos, así que un test PUEDE cambiarla por
-    la ruta de un fichero temporal. Los tests preparan y leen los datos abriendo ese fichero con `sqlite3`.
+  - `storage.URL_DB` se consulta en cada acceso a los datos, así que un test PUEDE cambiarla por otra dirección. Los tests
+    ponen la de `TEST_DATABASE_URL` (RN-48), y preparan y leen los datos con su propia conexión de `psycopg`.
+  - `storage.RUTA_DB` deja de existir (sprint 7).
   - `storage.hoy` se consulta en cada listado con el filtro `vencidos`, nunca al arrancar ni al importar, y es
     la única fuente de la fecha de hoy. Así, un test PUEDE sustituirla en el módulo `storage` por otra función
     que devuelva una fecha fija, y el cambio vale desde la siguiente consulta. Lo restaura
     el test.
   - `storage.reset()` y `storage.cargar()` dejan de existir (sprint 6): no hay datos en memoria que vaciar ni que cargar.
-  - El fichero de datos se crea o se comprueba al arrancar la aplicación, no al importar sus módulos. En un test, arrancar
+  - La base de datos se prepara o se comprueba al arrancar la aplicación, no al importar sus módulos. En un test, arrancar
     es entrar en `with TestClient(app)`, y parar y volver a arrancar es salir y entrar de nuevo.
 
 ## 9. Preguntas abiertas
@@ -1245,13 +1357,23 @@ de ejemplo, salvo que se indique otra cosa.
 Las marcadas las decidió el humano, P-01 a P-39 el 2026-12-27 y P-40 a P-45 (sprint 5) el 2026-12-28: la suposición
 queda aprobada como está escrita, salvo en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22, P-26 y P-38, que llevan su
 decisión. P-46 a P-55 (sprint 6) las decidió el 2026-12-28: P-47 a P-52, P-54 y P-55 quedan aprobadas como están escritas, y
-P-46 y P-53 llevan su decisión. No queda ninguna pendiente.
+P-46 y P-53 llevan su decisión. P-56, P-58 y P-60 (sprint 7) recogen lo que decidió el 2026-12-28 en HU-18 y en
+`docs/criterios-postgresql.md`. P-57, P-59 y P-61 a P-63 (sprint 7) las decidió el 2026-12-28 y quedan aprobadas como están
+escritas. No queda ninguna pendiente.
+
+El 2026-12-28 el humano aprobó también las sustituciones del sprint 7: RN-35 por RN-41, RN-37 por RN-42, RN-38 por RN-43,
+RN-39 por RN-44, RN-40 por RN-45, P-46 por P-56, P-47 por P-57, P-49 por P-58, P-50 por P-59 y P-52 por P-60; y las reglas
+nuevas RN-46, RN-47 y RN-48.
+
+Desde el sprint 7, P-11, P-51, P-53, P-54 y P-55 siguen en vigor, porque tratan de los datos: donde dicen "el fichero", se
+entiende la base de datos (sección 3). Lo que dicen de un fichero borrado o sin permiso de lectura vale para una base de datos
+que no se puede leer (RN-45).
 
 Lo que P-01, P-02, P-03, P-09 y P-14 a P-20 dicen del alta vale también para la actualización, y lo que P-05,
 P-12 y P-21 dicen del `id` de la consulta, también para el de la actualización y el de la baja (sprint 3).
 
 Lo que P-11 y P-15 a P-18 dicen del alta vale también para el registro de un contrato; lo que P-05, P-12 y P-21
-dicen del `id` de la consulta, para el del empleado al registrar y al listar sus contratos, y lo que P-22, hoy P-49, dice
+dicen del `id` de la consulta, para el del empleado al registrar y al listar sus contratos, y lo que P-22, hoy P-58, dice
 del `id` siguiente, para el `id_contrato` siguiente (sprint 4).
 
 Lo que P-11, P-15 a P-18 y P-33 a P-35 dicen del registro de un contrato vale también para la corrección, y lo que dice
@@ -1302,7 +1424,8 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   ejemplo con el disco lleno? Suposición: 500 con el cuerpo que da FastAPI por defecto, sin mensaje
   propio. Dependen de ella CA-49, CA-95, CA-102, CA-131, CA-190 y CA-199, que solo comprueban el código. *Precisada por P-22 (sprint 1).*
   *Ampliada por decisión del humano, HU-17-C12 (sprint 6): el mismo 500 vale para las consultas y los cambios que no pueden
-  leer los datos que necesitan (RN-40). Dependen también de ella CA-291 a CA-300, CA-305 y CA-309.*
+  leer los datos que necesitan (hoy, RN-45). Dependen también de ella CA-291, CA-292, CA-294, CA-295, CA-297, CA-299, CA-300,
+  CA-305, CA-309 y CA-326 a CA-328.*
 - [x] **P-12 (formas del id al consultar):** ¿qué se hace con un `id` escrito como `01`, `+1` o `1.0`?
   Decisión: se interpreta como el entero 1 y se devuelve ese empleado; `abc`, `1.5` o `true` dan 422.
   Completa P-05. Sin CA propio.
@@ -1339,7 +1462,7 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   201 si el campo se ignora y 422 si es el `nombre`. Un fichero con ese entero o con más de 200 niveles en
   un campo desconocido está dañado. Esas cifras son ejemplos, no contrato. Precisa P-04, P-07, P-13, P-16 y
   P-17. Sin CA propio, porque los límites dependen de la versión: se comprueba en el paso 7. *Precisada por
-  P-21 y P-22 (sprint 1).* *Lo que dice del fichero está sustituido por RN-35 y P-49 (sprint 6).*
+  P-21 y P-22 (sprint 1).* *Lo que dice del fichero está sustituido por RN-35 y P-49 (sprint 6), hoy RN-41 y P-58.*
 - [x] **P-19 (números no finitos en el fichero):** *Sustituida por P-48 (sprint 6).* ¿Está dañado un fichero con `NaN` o `Infinity` en un campo
   desconocido, si no son JSON estándar? Decisión: no; se carga, y ese campo se pierde en el siguiente
   guardado, como cualquier otro desconocido. Lo mismo vale para `-Infinity` y `1e999`, ya comprobados con el
@@ -1410,8 +1533,8 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   en las respuestas y en el fichero, con `null` si no tiene valor. Al registrar, enviar `null` equivale a no
   enviarla: se acepta con `indefinido` y se rechaza con los otros tipos. Dependen de ella CA-118, CA-119,
   CA-171, CA-179 y CA-183.
-  *Precisada por P-38 para un fichero que no traiga la clave (sprint 4).* *En SQLite, sin valor es `NULL` y la columna no
-  puede faltar (RN-35, sprint 6).*
+  *Precisada por P-38 para un fichero que no traiga la clave (sprint 4).* *En la base de datos, sin valor es `NULL` y la columna no
+  puede faltar (RN-41).*
 - [x] **P-34 (formas de las fechas de un contrato):** Pydantic convierte por defecto en fecha un número
   (`1767225600`), ese número como texto o una fecha con hora (`"2026-01-01T00:00:00"`). ¿Se admiten? Suposición:
   no, como en P-29: solo un texto con la forma exacta `AAAA-MM-DD`, sin espacios, y que sea una fecha que exista.
@@ -1435,7 +1558,7 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   sus contratos. Decisión sobre `fecha_fin`: si falta en el fichero, equivale a `null`, igual que al registrar
   (P-33): vale con `indefinido`, y con `temporal` o `prácticas` el fichero está dañado. Los otros cinco campos son
   obligatorios. Dependen de ella CA-135, CA-137, CA-138, CA-139, CA-146 y CA-224. *Precisada por P-42 para
-  la marca de anulado, que es opcional (sprint 5).* *Precisada por P-47 (sprint 6): la exigencia sigue, pero en SQLite no
+  la marca de anulado, que es opcional (sprint 5).* *Precisada por P-47 (sprint 6), hoy P-57: la exigencia sigue, pero en la base de datos no
   puede faltar ninguna columna, tampoco `fecha_fin` ni `anulado`.*
 - [x] **P-39 (casos especiales de `vencidos`):** ¿se trata como `activo` en el listado de empleados? Suposición: sí.
   Vacío se rechaza con 422 (P-23), repetido cuenta solo el último valor (P-24) y se admiten las formas equivalentes
@@ -1476,9 +1599,9 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   `id_contrato_menor`, `id_contrato_mayor`, `primer_dia` y `ultimo_dia`, siempre los cinco. No se llaman `fecha_inicio` y
   `fecha_fin` para no confundirlos con las del contrato. Dependen de ella los CA de solapes que comprueban un aviso
   (CA-262, CA-263, CA-265, CA-268, CA-269 y CA-273 a CA-277).
-- [x] **P-46 (creación del fichero de datos):** sustituye a P-06. Decisión del humano (HU-17-C8): si al arrancar no existe, se
+- [x] **P-46 (creación del fichero de datos):** *Sustituida por P-56 (sprint 7).* Sustituye a P-06. Decisión del humano (HU-17-C8): si al arrancar no existe, se
   crea vacío en ese momento, con su carpeta si falta, no en la primera alta. Dependen de ella CA-28, CA-29 y CA-281.
-- [x] **P-47 (cómo se guardan los datos y qué es un fichero dañado):** sustituye a P-07 y P-42. HU-17-C7 y HU-17-C9 a
+- [x] **P-47 (cómo se guardan los datos y qué es un fichero dañado):** *Sustituida por P-57 (sprint 7).* Sustituye a P-07 y P-42. HU-17-C7 y HU-17-C9 a
   HU-17-C11 dicen qué es un daño, pero no cómo se guarda cada dato. Suposición: tablas y columnas con el nombre de los campos,
   y `activo` y `anulado` como 0 o 1, porque SQLite no tiene booleanos; cualquier otro valor, también `NULL`, es un daño. Está
   dañado lo que no cumple RN-35. Las restricciones de las tablas no se miran, solo las columnas y los datos. El aviso no
@@ -1487,12 +1610,12 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
 - [x] **P-48 (tablas y columnas desconocidas):** sustituye a P-13 y P-19. ¿Está dañada una base de datos con otras tablas u
   otras columnas? Suposición: no, como hasta ahora con los campos desconocidos; se ignoran y no se ven en las respuestas. No se
   garantiza que se conserven. Un número no finito solo importa en `salario_anual`, donde es un daño. Sin CA propio: se
-  comprueba en el paso 7.
-- [x] **P-49 (datos que no caben en SQLite):** sustituye a P-22. El mayor entero que admite SQLite es 9223372036854775807. Si un
+  comprueba en el paso 7. *Sigue en vigor con PostgreSQL (sprint 7).*
+- [x] **P-49 (datos que no caben en SQLite):** *Sustituida por P-58 (sprint 7).* Sustituye a P-22. El mayor entero que admite SQLite es 9223372036854775807. Si un
   `id` guardado a mano ya es ese, ¿qué responde un alta válida? Suposición: lo mismo que decidió el humano en P-22, 500 sin
   guardar nada. Vale igual para el `id_contrato` y para un texto que supera el tamaño máximo de SQLite, unos mil millones de
   bytes, que no tiene CA. Depende de ella CA-305.
-- [x] **P-50 (errores de arranque que no son un daño):** HU-17-C15 y HU-17-C16 piden un aviso con el fichero, sin fijar el
+- [x] **P-50 (errores de arranque que no son un daño):** *Sustituida por P-59 (sprint 7).* HU-17-C15 y HU-17-C16 piden un aviso con el fichero, sin fijar el
   texto. Suposición: un `OSError` con `No se puede crear el fichero de datos: <ruta>` o con
   `No se puede leer el fichero de datos: <ruta>`, distintos del de fichero dañado para no hacer pensar que se han perdido los
   datos. Si falla la creación, la carpeta recién creada PUEDE quedar, vacía. Dependen de ella CA-284 a CA-287.
@@ -1500,7 +1623,7 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   pasa si el fichero es de solo lectura o el bloqueo solo impide escribir? Suposición, propuesta por el `product-owner` a partir
   de HU-17-C2 y HU-17-C4: la API arranca, las consultas responden y solo falla el cambio, con el 500 de P-11 y sin guardar
   nada. Como los datos sí se pueden leer, un 404 o un 409 prevalecen sobre ese 500. Dependen de ella CA-299, CA-300, CA-311 y CA-312.
-- [x] **P-52 (espera ante un bloqueo):** ¿falla en el acto o espera por si se libera? Suposición: espera lo que `sqlite3` espera
+- [x] **P-52 (espera ante un bloqueo):** *Sustituida por P-60 (sprint 7).* ¿Falla en el acto o espera por si se libera? Suposición: espera lo que `sqlite3` espera
   por defecto, 5 segundos, y después falla. Así, un bloqueo breve no se nota; a cambio, mientras espera la API no atiende otras
   peticiones. Los CA no comprueban el tiempo. Dependen de ella CA-286, CA-295, CA-297, CA-299,
   CA-313 y CA-314.
@@ -1522,9 +1645,55 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   La alternativa es exigir que todas las filas de la tabla sean válidas también en esas altas, actualizaciones y registros,
   con más errores por daños que no les afectan. Dependen de ella CA-294, CA-306, CA-307, CA-309 y CA-310.
 - [x] **P-55 (daños entre filas con la API en marcha):** un `id` repetido o un contrato de un empleado que no existe no están en
-  una sola fila: solo se ven al comparar varias. ¿Los detecta una petición? Suposición: no, solo el arranque (RN-38). Por ejemplo,
+  una sola fila: solo se ven al comparar varias. ¿Los detecta una petición? Suposición: no, solo el arranque (hoy, RN-43). Por ejemplo,
   consultar un contrato cuyo empleado ha borrado otro programa devuelve el contrato. Detectarlos obligaría a leer datos que la
   petición no necesita, que es lo que P-53 descarta. Sin CA propio: se comprueba en el paso 7.
+- [x] **P-56 (creación de las tablas):** sustituye a P-46. Decisión del humano (HU-18-C7): al arrancar, si no hay ninguna de las
+  dos tablas, se crean vacías; si solo hay una, la API no arranca y no crea la otra. Llamada
+  directamente, `storage.crear_tablas()` crea la que falte; al arrancar solo se usa si no hay ninguna (RN-42). Dependen de ella
+  CA-28, CA-29, CA-281 y CA-325.
+- [x] **P-57 (cómo se guardan los datos y qué es una base de datos dañada):** sustituye a P-47. Los tipos de las columnas los
+  decidió el humano, y HU-18-C13, que los datos no válidos o una columna que falta impiden arrancar. Falta saber qué pasa si una
+  columna está declarada con otro tipo, por ejemplo `INTEGER` en lugar de `BIGINT`. Suposición: no se comprueba el tipo
+  declarado, solo que los valores que se leen sean del tipo de la sección 4. Una columna de otro tipo, sin filas, no impide
+  arrancar. La recoge HU-18-C13. Dependen de ella CA-30, CA-33, CA-34, CA-41, CA-137 a CA-139, CA-220, CA-224, CA-282, CA-283,
+  CA-308, CA-324 y CA-334.
+- [x] **P-58 (datos que no caben en PostgreSQL):** sustituye a P-49. HU-18-C2 pide responder igual. El mayor entero de un
+  `BIGINT` es 9223372036854775807, el mismo que en SQLite: si un `id` guardado a mano ya es ese, un alta válida da 500 sin guardar
+  nada. Vale igual para el `id_contrato` y para un texto que supera el tamaño máximo de PostgreSQL, 1 GB, que no tiene CA. Depende
+  de ella CA-305.
+- [x] **P-59 (avisos de arranque):** sustituye a P-50. HU-18-C5 a C8, C13 y C14 piden avisos sin fijar el texto. Suposición: los de
+  esta tabla, donde `<nombre>` es el nombre de la base de datos. El aviso de conexión es el mismo para todas las causas y no
+  repite el error original, porque ese error puede incluir la contraseña si la dirección está mal escrita.
+
+  | Caso | Error | Mensaje |
+  |------|-------|---------|
+  | `DATABASE_URL` falta o está vacía | `ValueError` | `Falta la variable DATABASE_URL o está vacía` |
+  | No se puede conectar | `OSError` | `No se puede conectar con la base de datos: revisa DATABASE_URL y que PostgreSQL esté en marcha` |
+  | No se pueden crear las tablas | `OSError` | `No se pueden crear las tablas en la base de datos: <nombre>` |
+  | No se pueden leer las tablas | `OSError` | `No se puede leer la base de datos: <nombre>` |
+  | Datos no válidos, o falta una tabla o una columna | `ValueError` | `Base de datos dañada: <nombre>` |
+
+  La recogen HU-18-C7 y HU-18-C15. Dependen de ella CA-30, CA-282, CA-284, CA-286 y CA-318 a CA-322.
+- [x] **P-60 (esperas):** sustituye a P-52. Decisión del humano (HU-18-C8, HU-18-C11 y HU-18-C14, y las decisiones técnicas): 5
+  segundos como mucho para conectar y 5 para esperar a un bloqueo, al arrancar y en cada petición. Mientras espera, las demás
+  peticiones también PUEDEN tener que esperar. Los CA que miden el tiempo dejan un margen. Dependen de ella CA-286, CA-295,
+  CA-297, CA-299, CA-313, CA-314, CA-320, CA-321 y CA-326.
+- [x] **P-61 (de dónde se lee la dirección):** HU-18-C4 no dice en qué carpeta está `.env` ni qué se hace con las demás opciones de
+  una dirección. Suposición: el `.env` de la carpeta desde la que se arranca la API, sin buscar en otras; con los comandos de
+  `AGENTS.md`, la del proyecto. Una dirección formada solo por espaciado cuenta como vacía. Las opciones que lleve la dirección
+  se respetan, salvo el tiempo de espera para conectar y ante un bloqueo, que son siempre los de P-60. La recogen HU-18-C4 y
+  HU-18-C5. Dependen de ella CA-300, CA-316 a CA-319, CA-321 y CA-326.
+- [x] **P-62 (cuándo son la misma base de datos):** HU-18-C12 para la suite si `TEST_DATABASE_URL` y `DATABASE_URL` apuntan a la
+  misma. Suposición: lo son si coinciden el servidor, el puerto (5432 si falta) y el nombre de la base de datos, aunque cambien el
+  usuario o la contraseña; `localhost`, `127.0.0.1` y `::1` cuentan como el mismo servidor. Se comparan las direcciones, sin
+  conectarse a la de `DATABASE_URL`, así que no se detecta el mismo servidor escrito con otros dos nombres distintos. Si
+  `DATABASE_URL` falta, no hay nada que comparar y la suite sigue. La recoge HU-18-C12. Dependen de ella CA-332 y
+  CA-335.
+- [x] **P-63 (parar PostgreSQL en los tests):** la suite no puede parar el servidor del humano. Suposición: "PostgreSQL está parado"
+  se simula con un puerto en el que no escucha nadie. La parada de verdad (HU-18-C3 y HU-18-C9) la comprueba el humano una vez, a
+  mano, durante el paso 7: parar PostgreSQL con la API en marcha, hacer una consulta, volver a arrancarlo y comprobar que los
+  datos siguen ahí. Dependen de ella CA-292, CA-301 y CA-327.
 
 ## 10. Historial de cambios
 
@@ -1553,3 +1722,7 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
 | 6.1 | 2026-12-28 | Sprint 06 (HU-17): el humano acepta P-47 a P-52 como están escritas y rechaza la suposición de P-53, que queda con su decisión: el fichero entero solo se comprueba al arrancar, y una petición falla solo por los datos que necesita. Cambian con ella RN-40 y la sección 5, que enumera esos datos. RN-40 recoge también la espera de P-52 y que un 404 o un 409 prevalecen si solo falla la escritura (P-51). Los CA citan los criterios HU-17-C17 a HU-17-C20. Se abren P-54 y P-55 | Nuevos: CA-306…CA-314 (HU-17). Modificados respecto a la 6.0: CA-294 (HU-17), con las peticiones que necesitan los contratos en lugar de `GET /empleados`; solo la referencia, CA-30 (HU-03, HU-17), que sigue siendo Modificado en el sprint, y CA-284, CA-286, CA-295, CA-299 y CA-300 (HU-17), que siguen siendo Nuevos, como CA-294. Eliminados: ninguno |
 | 6.2 | 2026-12-28 | Sprint 06 (HU-17): correcciones de la revisión del plan. RN-40 limita el "siempre 500" de un fichero cortado al que le falta al menos una página entera. RN-39 recoge que, si un guardado falla y no se puede deshacer, SQLite recupera los datos anteriores al volver a abrir el fichero, y RN-40 lo cita. El humano acepta P-54 y P-55 como están escritas, junto con HU-17-C15 y HU-17-C17 a HU-17-C20 | Nuevos: CA-315 (HU-17), un texto que no es UTF-8 al arrancar. Modificados respecto a la 6.1: CA-299 (HU-17), con el bloqueo desde antes de arrancar, que sigue siendo Nuevo en el sprint. Eliminados: ninguno |
 | 6.3 | 2026-12-28 | Sprint 06 (HU-17): RN-38 recoge una salvedad que acepta el humano, y RN-35 la cita: al arrancar puede no detectarse un corte de menos de una página si todas las filas siguen siendo válidas. El humano aprueba la spec | Nuevos: ninguno. Modificados: ninguno. Eliminados: ninguno |
+| 7.0 | 2026-12-28 | Sprint 07 (HU-18): los datos se guardan en PostgreSQL, con la dirección en `DATABASE_URL`, y las respuestas no cambian, salvo el 422 de un nombre con el carácter nulo. RN-41 sustituye a RN-35, RN-42 a RN-37, RN-43 a RN-38, RN-44 a RN-39 y RN-45 a RN-40; RN-36 sigue en vigor, ampliada. Se crean RN-46 (configuración), RN-47 (carácter nulo, que precisa RN-04) y RN-48 (base de datos de los tests), y se adaptan RN-01, RN-15, RN-22, RN-27, el glosario y las secciones 1, 2, 4, 5, 7 y 8. P-56 sustituye a P-46, P-57 a P-47, P-58 a P-49, P-59 a P-50 y P-60 a P-52; siguen en vigor P-48, P-51 y P-53 a P-55. P-56, P-58 y P-60 ya las decidió el humano; se abren P-57, P-59 y P-61 a P-63 | Nuevos: CA-316…CA-333 (HU-18). Modificados: CA-28…CA-30, CA-33, CA-139, CA-220, CA-281, CA-284, CA-286, CA-290…CA-292, CA-300 y CA-301 (HU-18, además de su historia de origen); CA-204 (HU-13), solo la redacción; solo la referencia, CA-10, CA-11, CA-48 y CA-49, CA-34, CA-37, CA-38, CA-41, CA-79, CA-95, CA-98, CA-102, CA-107, CA-131, CA-133…CA-135, CA-137, CA-138, CA-141, CA-146, CA-175, CA-190, CA-193, CA-199, CA-206…CA-208, CA-222…CA-224, CA-282, CA-283, CA-294, CA-295, CA-297, CA-299 y CA-305…CA-314. Eliminados: CA-32 y CA-40 (HU-03), CA-285, CA-287…CA-289, CA-293, CA-296, CA-298 y CA-315 (HU-17), que trataban del fichero de SQLite |
+| 7.1 | 2026-12-28 | Sprint 07 (HU-18): el humano aprueba P-57, P-59 y P-61 a P-63 como están escritas, las sustituciones de la 7.0 (RN-41 a RN-45 y P-56 a P-60) y las reglas nuevas RN-46 a RN-48. No cambia ningún comportamiento. La spec sigue en borrador hasta que la revise el `criticator` (`plan`) | Nuevos: ninguno. Modificados: ninguno. Eliminados: ninguno |
+| 7.2 | 2026-12-28 | Sprint 07 (HU-18): los CA citan HU-18-C15 y comprueban lo que P-57, P-59, P-61 y P-62 precisan en HU-18-C4, C5, C12 y C13; lo de C7 ya lo comprobaba CA-284. No cambia ningún comportamiento | Nuevos: CA-334 y CA-335 (HU-18). Modificados respecto a la 7.1: CA-318, CA-319, CA-321, CA-326 y CA-332 (HU-18), con casos nuevos, que siguen siendo Nuevos en el sprint; solo la referencia, CA-320 y CA-322 (HU-18), que siguen siendo Nuevos, y CA-30, CA-282, CA-284, CA-286 y CA-300, que siguen siendo Modificados. Eliminados: ninguno |
+| 7.3 | 2026-12-28 | Sprint 07 (HU-18): correcciones de la revisión del plan. CA-332 prueba también que falta `TEST_DATABASE_URL`, y CA-321, que el límite para conectar es total con dos servidores. CA-328 cubre HU-17-C6, que se quedó sin CA al eliminar CA-288 y CA-289: si la API se interrumpe, PostgreSQL deshace la transacción igual que si se corta la conexión. P-56 ya no cita `AGENTS.md`, y el humano mantiene CA-325. La sección 4 recoge las claves primarias y la ajena, que ya tenían las tablas. No cambia ningún comportamiento. El humano aprueba la spec | Nuevos: ninguno. Modificados respecto a la 7.2: CA-321 y CA-332 (HU-18), con un caso nuevo cada uno; solo la referencia, CA-325 (HU-18), a P-56, y CA-328 (HU-18), a HU-17-C6; los cuatro siguen siendo Nuevos en el sprint. Eliminados: ninguno |
