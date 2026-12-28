@@ -1,6 +1,6 @@
 # SPEC — Directorio de empleados
 
-**Versión:** 5.0
+**Versión:** 5.1
 **Estado:** Borrador (sprint 05)
 **Última actualización:** 2026-12-28
 
@@ -249,7 +249,7 @@ No se guarda: se calcula en cada consulta con los contratos que hay en ese momen
 ### 5.8 `GET /contratos/{id_contrato}` — Consultar un contrato
 
 - **Entrada:** `id_contrato` (int) en la ruta. Se lee igual que el `id` de un empleado (sección 5.2): `01`, `+1` o
-  `1.0` equivalen al entero 1 (P-12).
+  `1.0` equivalen al entero 1 (P-12). Los parámetros de la consulta se ignoran (P-40).
 - **Respuesta OK:** `200 OK` → `Contrato`, esté anulado o no y esté su empleado activo o de baja.
 - **Errores:**
 
@@ -714,12 +714,12 @@ indican, y pido `GET /empleados` con los parámetros que se indican.
 | CA-244 | `GET /empleados` · RN-32, RN-33 · P-40 · HU-15-C1 | — | envío `nombre=lóp` | recibo 200 y el cuerpo es exactamente `[<Ana>]` |
 | CA-245 | `GET /empleados` · RN-33 · HU-15-C2 | — | envío `nombre` `lopez`, `LÓPEZ` o `López` (un caso por valor) | recibo 200 y el cuerpo es exactamente `[<Ana>]` |
 | CA-246 | `GET /empleados` · RN-33 · HU-15-C2 | Ana tiene `nombre="Eva Lopez"` | envío `nombre=lópez` | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con `nombre="Eva Lopez"` |
-| CA-247 | `GET /empleados` · RN-33 · P-44 · HU-15-C2 | Ana tiene el `nombre` con la `ó` compuesta o descompuesta (`o` y `U+0301`) | envío `nombre=lópez` con la `ó` escrita de la otra forma (un caso por combinación) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` tal como está guardado |
+| CA-247 | `GET /empleados` · RN-33 · P-44 · HU-15-C2, HU-15-C13 | Ana tiene el `nombre` con la `ó` compuesta o descompuesta (`o` y `U+0301`) | envío `nombre=lópez` con la `ó` escrita de la otra forma (un caso por combinación) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` tal como está guardado |
 | CA-248 | `GET /empleados` · RN-32 · HU-15-C3 | Luis tiene `nombre="Juan López"` | envío `nombre=lopez&cargo=analista` | recibo 200 y el cuerpo es exactamente `[<Luis>]`, con `nombre="Juan López"` |
 | CA-249 | `GET /empleados` · RN-32 · HU-15-C3 | Marta tiene `nombre="Marta López"` | envío `nombre=lopez&activo=true` | recibo 200 y el cuerpo es exactamente `[<Ana>]` |
 | CA-250 | `GET /empleados` · RN-32 · HU-15-C4 | Marta tiene `nombre="Marta López"` | envío `nombre=lopez` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Marta>]`, con Marta con `nombre="Marta López"` y `activo=false` |
 | CA-251 | `GET /empleados` · RN-32 · HU-15-C5 | — | envío `nombre=garcía` | recibo 200 y el cuerpo es `[]` |
-| CA-252 | `GET /empleados` · RN-32, RN-33 · P-01, P-23, P-44 · HU-15-C6 | — | envío `nombre` vacío, dos espacios, un tabulador o solo `U+0301` (un caso por valor) | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "nombre"]` |
+| CA-252 | `GET /empleados` · RN-32, RN-33 · P-01, P-23, P-44 · HU-15-C6, HU-15-C17 | — | envío `nombre` vacío, dos espacios, un tabulador o solo `U+0301` (un caso por valor) | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "nombre"]` |
 | CA-253 | `GET /empleados` · RN-33 · HU-15-C7 | — | envío `nombre` con ` lopez `, con un espacio delante y otro detrás | recibo 200 y el cuerpo es exactamente `[<Ana>]` |
 | CA-254 | `GET /empleados` · RN-33 · HU-15-C7 | — | envío `nombre` `ana lopez` o `lopez ana` (un caso por valor) | recibo 200 y el cuerpo es exactamente `[<Ana>]` con el primero y `[]` con el segundo |
 | CA-255 | `GET /empleados` · RN-16, RN-32 · HU-15-C8 | los empleados guardados son Marta, con `nombre="Marta López"`, Luis y Ana, en ese orden | envío `nombre=lopez` | recibo 200 y el cuerpo es exactamente `[<Ana>, <Marta>]`, con Marta con `nombre="Marta López"` |
@@ -728,7 +728,9 @@ indican, y pido `GET /empleados` con los parámetros que se indican.
 | CA-258 | `GET /empleados` · RN-32 · P-01, P-26 · HU-15-C10 | — | envío `nombre=lopez&puesto=analista` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["query", "puesto"]` |
 | CA-259 | `GET /empleados` · RN-33 · HU-15-C11 | Ana tiene `nombre="Eva Muñoz"` o `nombre="Luis Munoz"` | envío `nombre=munoz` con el primero y `nombre=muñoz` con el segundo (un caso por nombre) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` guardado |
 | CA-260 | `GET /empleados` · RN-33 · HU-15-C12 | Ana tiene `nombre` `Juan Agüero`, `Rosa Aguero` o `Eva Françoise` | envío `nombre` `aguero`, `agüero` o `francoise`, respectivamente (un caso por nombre) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` guardado |
-| CA-261 | `GET /empleados` · RN-33 · P-44 · HU-15-C2, HU-15-C12 | Ana tiene `nombre="Eva Sørensen"` | envío `nombre` `SØRENSEN` o `sorensen` (un caso por valor) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` guardado, con el primero y `[]` con el segundo |
+| CA-261 | `GET /empleados` · RN-33 · P-44 · HU-15-C2, HU-15-C12, HU-15-C14 | Ana tiene `nombre="Eva Sørensen"` o `nombre="Łukasz Gil"` | envío `nombre` `SØRENSEN` o `sorensen` con el primer nombre, o `lukasz` con el segundo (un caso por búsqueda) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` guardado, con `SØRENSEN` y `[]` con las otras dos |
+| CA-279 | `GET /empleados` · RN-33 · P-44 · HU-15-C15 | Ana tiene `nombre="Eva Weiß"` o `nombre="Luis Weiss"` | envío `nombre=weiss` con el primero y `nombre=weiß` con el segundo (un caso por nombre) | recibo 200 y el cuerpo es exactamente `[<Ana>]`, con el `nombre` guardado |
+| CA-280 | `GET /empleados` · RN-33 · P-44 · HU-15-C16 | Ana tiene el `nombre` guardado con dos espacios entre `Ana` y `López` | envío `nombre=ana lopez`, con un solo espacio | recibo 200 y el cuerpo es `[]` |
 
 ### Actualización de un empleado
 
@@ -870,10 +872,11 @@ de ejemplo, en el orden de la tabla.
 | ID | Endpoint / Regla | Dado | Cuando | Entonces |
 |----|------------------|------|--------|----------|
 | CA-168 | `GET /contratos/{id_contrato}` · P-40, P-41 · HU-11-C1 | — | pido `GET /contratos/1` | recibo 200 y el cuerpo es exactamente el temporal de Ana |
-| CA-169 | `GET /contratos/{id_contrato}` · P-05, P-41 · HU-11-C2 | — | pido `GET /contratos/5`, `GET /contratos/0` o `GET /contratos/-1` (un caso por id) | recibo 404 con `{"detail": "Contrato no encontrado"}` |
+| CA-169 | `GET /contratos/{id_contrato}` · P-05, P-41 · HU-11-C2, HU-11-C5, HU-11-C7 | — | pido `GET /contratos/5`, `GET /contratos/0` o `GET /contratos/-1` (un caso por id) | recibo 404 con `{"detail": "Contrato no encontrado"}` |
 | CA-170 | `GET /contratos/{id_contrato}` · HU-11-C3 | — | pido `GET /contratos/4` | recibo 200 y el cuerpo es exactamente el temporal de Marta |
 | CA-171 | `GET /contratos/{id_contrato}` · P-33 · HU-11-C4 | — | pido `GET /contratos/2` | recibo 200 y el cuerpo es exactamente el indefinido de Luis, con `fecha_fin` presente y a `null` |
-| CA-172 | `GET /contratos/{id_contrato}` · P-05 · HU-11-C2 | — | pido `GET /contratos/abc` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["path", "id_contrato"]` |
+| CA-172 | `GET /contratos/{id_contrato}` · P-05 · HU-11-C2, HU-11-C7 | — | pido `GET /contratos/abc` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["path", "id_contrato"]` |
+| CA-278 | `GET /contratos/{id_contrato}` · P-40 · HU-11-C6 | — | pido `GET /contratos/1?tipo=temporal` | recibo 200 y el cuerpo es exactamente el temporal de Ana |
 
 ### Corrección de un contrato
 
@@ -893,14 +896,14 @@ de ejemplo, en el orden de la tabla, salvo que se indique otra cosa.
 | CA-181 | `PUT /contratos/{id_contrato}` · RN-12, RN-14, RN-26 · P-15 · HU-12-C3 | — | corrijo el temporal de Ana con `salario_anual` `NaN` o con `tipo="temporal\ud800"` (un caso por campo) | recibo 422, `detail` tiene un solo elemento, con exactamente los campos `loc`, `msg` y `type`, `loc` es `["body", "<campo>"]` y el contrato queda como estaba |
 | CA-182 | `PUT /contratos/{id_contrato}` · RN-14, RN-26 · P-16, P-41 · HU-12-C3, HU-12-C9 | — | envío `PUT /contratos/5` con el cuerpo `{"tipo":"\xff"}` | recibo 400 con `{"detail": "There was an error parsing the body"}` |
 | CA-183 | `PUT /contratos/{id_contrato}` · RN-26 · P-33 · HU-12-C4 | — | corrijo el temporal de Ana con `tipo="indefinido"`, sin `fecha_fin` o con `fecha_fin` `null` (un caso por forma), y después pido `GET /contratos/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el temporal de Ana con `tipo="indefinido"` y `fecha_fin` presente y a `null` |
-| CA-184 | `PUT /contratos/{id_contrato}` · RN-26 · P-41 · HU-12-C5 | — | envío `PUT /contratos/5` con los datos del temporal de Ana y después pido `GET /contratos/5` | recibo 404 con `{"detail": "Contrato no encontrado"}` las dos veces y el contenido del fichero de datos es idéntico al de antes |
+| CA-184 | `PUT /contratos/{id_contrato}` · RN-26 · P-41 · HU-12-C5, HU-12-C12 | — | envío `PUT /contratos/5` con los datos del temporal de Ana y después pido `GET /contratos/5` | recibo 404 con `{"detail": "Contrato no encontrado"}` las dos veces y el contenido del fichero de datos es idéntico al de antes |
 | CA-185 | `PUT /contratos/{id_contrato}` · RN-22, RN-26 · P-41 · HU-12-C9 | — | envío `PUT /contratos/5` con los datos del temporal de Ana, `tipo="becario"` y `salario_anual=0` | recibo 422 y `detail` tiene exactamente dos elementos, con `loc` `["body", "tipo"]` y `["body", "salario_anual"]`, en cualquier orden |
 | CA-186 | `PUT /contratos/{id_contrato}` · RN-21, RN-26 · HU-12-C7 | — | corrijo el temporal de Ana con `salario_anual=26000` y los campos `id_contrato=50` e `id_empleado=2` en el cuerpo, y después pido `GET /contratos/50` | recibo 200 con exactamente el temporal de Ana con `salario_anual=26000`, con `id_contrato=1` e `id_empleado=1`, y después 404 |
 | CA-187 | `PUT /contratos/{id_contrato}` · RN-26 · P-04 · HU-12-C8 | — | corrijo el temporal de Ana con `salario_anual=26000` y un campo desconocido `departamento="Ventas"` | recibo 200, el cuerpo es exactamente el temporal de Ana con `salario_anual=26000` y el fichero de datos no contiene `departamento` |
 | CA-188 | `PUT /contratos/{id_contrato}` · RN-26 · HU-12-C10 | la API ha arrancado con el temporal de Ana y con las prácticas de Ana con `fecha_inicio="2026-07-01"`, que no se solapan | corrijo las prácticas de Ana con `fecha_inicio="2026-03-01"` | recibo 200 y el cuerpo es exactamente las prácticas de Ana |
 | CA-189 | `PUT /contratos/{id_contrato}` · RN-26 · HU-12-C11 | — | corrijo el temporal de Marta con `salario_anual=22000` y después pido `GET /empleados/3` | recibo 200 con exactamente el temporal de Marta con `salario_anual=22000`, y después 200 con exactamente Marta, con `activo=false` |
-| CA-190 | `PUT /contratos/{id_contrato}` · RN-08, RN-13 · P-11 · HU-12-C6 | — | corrijo el temporal de Ana con `salario_anual=26000` y el guardado falla | recibo 500 y el contrato queda como estaba |
-| CA-191 | `PUT /contratos/{id_contrato}` · P-05 · HU-12-C5 | — | envío `PUT /contratos/abc` con los datos del temporal de Ana | recibo 422, `detail` tiene un solo elemento y su `loc` es `["path", "id_contrato"]` |
+| CA-190 | `PUT /contratos/{id_contrato}` · RN-08, RN-13 · P-11 · HU-12-C6, HU-12-C14 | — | corrijo el temporal de Ana con `salario_anual=26000` y el guardado falla | recibo 500 y el contrato queda como estaba |
+| CA-191 | `PUT /contratos/{id_contrato}` · P-05 · HU-12-C5, HU-12-C13 | — | envío `PUT /contratos/abc` con los datos del temporal de Ana | recibo 422, `detail` tiene un solo elemento y su `loc` es `["path", "id_contrato"]` |
 
 ### Anulación de un contrato
 
@@ -912,20 +915,20 @@ de ejemplo, en el orden de la tabla, salvo que se indique otra cosa.
 | CA-192 | `DELETE /contratos/{id_contrato}` · RN-27 · P-40, P-41 · HU-13-C1, HU-13-C9 | — | anulo el temporal de Ana y después pido `GET /contratos/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el temporal de Ana, anulado |
 | CA-193 | `DELETE /contratos/{id_contrato}` · RN-08, RN-27, RN-28 · HU-13-C1, HU-13-C14 | — | anulo el temporal de Ana | sin parar la API, el fichero de datos contiene exactamente a los mismos tres empleados y los mismos cuatro contratos, en el mismo orden, con el primero anulado y los demás sin `anulado` |
 | CA-194 | `DELETE /contratos/{id_contrato}` · RN-08, RN-09, RN-27 · HU-13-C3 | he anulado el temporal de Ana | paro la API, la vuelvo a arrancar y pido `GET /contratos/1` | recibo 200 y el cuerpo es exactamente el temporal de Ana, anulado |
-| CA-195 | `DELETE /contratos/{id_contrato}` · RN-27 · P-41 · HU-13-C2 | — | envío `DELETE /contratos/5` | recibo 404 con `{"detail": "Contrato no encontrado"}` y el contenido del fichero de datos es idéntico al de antes |
+| CA-195 | `DELETE /contratos/{id_contrato}` · RN-27 · P-41 · HU-13-C2, HU-13-C24 | — | envío `DELETE /contratos/5` | recibo 404 con `{"detail": "Contrato no encontrado"}` y el contenido del fichero de datos es idéntico al de antes |
 | CA-196 | `DELETE /contratos/{id_contrato}` · RN-27 · HU-13-C4 | he anulado el temporal de Ana | lo anulo otra vez y después pido `GET /contratos/1` | recibo 200 las dos veces y los dos cuerpos son exactamente el temporal de Ana, anulado |
 | CA-197 | `POST /empleados/{id}/contratos` · RN-21, RN-27 · HU-13-C5 | la API ha arrancado con el temporal de Ana y el indefinido de Luis, y he anulado el indefinido de Luis | registro las prácticas de Ana | recibo 201 con `id_contrato=3` |
 | CA-198 | `DELETE /contratos/{id_contrato}` · RN-27 · HU-13-C15 | — | anulo el temporal de Marta y después pido `GET /empleados/3` | recibo 200 con exactamente el temporal de Marta, anulado, y después 200 con exactamente Marta, con `activo=false` |
-| CA-199 | `DELETE /contratos/{id_contrato}` · RN-08, RN-13 · P-11 · HU-13-C3 | — | anulo el temporal de Ana y el guardado falla | recibo 500 y el contrato queda como estaba |
-| CA-200 | `DELETE /contratos/{id_contrato}` · P-05 · HU-13-C2 | — | envío `DELETE /contratos/abc` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["path", "id_contrato"]` |
-| CA-201 | `PUT /contratos/{id_contrato}` · RN-26 · P-41 · HU-13-C16 | he anulado el temporal de Ana | corrijo el temporal de Ana con `salario_anual=26000` | recibo 409 con `{"detail": "El contrato está anulado"}` y el contrato queda como estaba, anulado |
+| CA-199 | `DELETE /contratos/{id_contrato}` · RN-08, RN-13 · P-11 · HU-13-C3, HU-13-C27 | — | anulo el temporal de Ana y el guardado falla | recibo 500 y el contrato queda como estaba |
+| CA-200 | `DELETE /contratos/{id_contrato}` · P-05 · HU-13-C2, HU-13-C28 | — | envío `DELETE /contratos/abc` | recibo 422, `detail` tiene un solo elemento y su `loc` es `["path", "id_contrato"]` |
+| CA-201 | `PUT /contratos/{id_contrato}` · RN-26 · P-41 · HU-13-C16, HU-13-C24 | he anulado el temporal de Ana | corrijo el temporal de Ana con `salario_anual=26000` | recibo 409 con `{"detail": "El contrato está anulado"}` y el contrato queda como estaba, anulado |
 | CA-202 | `PUT /contratos/{id_contrato}` · RN-26 · P-41 · HU-13-C17 | he anulado el temporal de Ana | corrijo el temporal de Ana con `salario_anual=0` | recibo 422, `detail` tiene un solo elemento, su `loc` es `["body", "salario_anual"]` y el contrato queda como estaba, anulado |
-| CA-203 | `PUT /contratos/{id_contrato}` · RN-26, RN-27 · P-41 · HU-13-C18 | he anulado el temporal de Ana | corrijo el temporal de Ana con un campo `anulado=false` en el cuerpo | recibo 409 con `{"detail": "El contrato está anulado"}` y el contrato queda como estaba, anulado |
-| CA-204 | `PUT /contratos/{id_contrato}` · RN-26, RN-27 · HU-13-C14, HU-13-C19 | — | corrijo las prácticas de Ana con `salario_anual=19000` y un campo `anulado=true` en el cuerpo, y después pido `GET /contratos/3` | recibo 200 las dos veces, los dos cuerpos son exactamente las prácticas de Ana con `salario_anual=19000`, sin `anulado`, y el fichero de datos no contiene `anulado` |
-| CA-205 | `POST /empleados/{id}/contratos` · RN-23, RN-27 · HU-13-C13, HU-13-C14 | la API ha arrancado sin contratos | registro el temporal de Ana con un campo `anulado` `true` o `"quizás"` en el cuerpo (un caso por valor) | recibo 201, el cuerpo es exactamente el temporal de Ana, sin `anulado`, y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>]` |
+| CA-203 | `PUT /contratos/{id_contrato}` · RN-26, RN-27 · P-41 · HU-13-C18, HU-13-C24 | he anulado el temporal de Ana | corrijo el temporal de Ana con un campo `anulado=false` en el cuerpo | recibo 409 con `{"detail": "El contrato está anulado"}` y el contrato queda como estaba, anulado |
+| CA-204 | `PUT /contratos/{id_contrato}` · RN-26, RN-27 · HU-13-C14, HU-13-C19, HU-13-C29 | — | corrijo las prácticas de Ana con `salario_anual=19000` y un campo `anulado` `true` o `"quizás"` en el cuerpo (un caso por valor), y después pido `GET /contratos/3` | recibo 200 las dos veces, los dos cuerpos son exactamente las prácticas de Ana con `salario_anual=19000`, sin `anulado`, y el fichero de datos no contiene `anulado` |
+| CA-205 | `POST /empleados/{id}/contratos` · RN-23, RN-27 · HU-13-C13, HU-13-C14, HU-13-C29 | la API ha arrancado sin contratos | registro el temporal de Ana con un campo `anulado` `true` o `"quizás"` en el cuerpo (un caso por valor) | recibo 201, el cuerpo es exactamente el temporal de Ana, sin `anulado`, y la lista `contratos` del fichero es exactamente `[<Temporal de Ana>]` |
 | CA-206 | `GET /contratos/{id_contrato}` · RN-09, RN-27, RN-28 · HU-13-C9 | la API ha arrancado con el temporal de Ana, anulado | pido `GET /contratos/1` | recibo 200 y el cuerpo es exactamente el temporal de Ana, anulado |
-| CA-207 | `POST /empleados`, `PUT` y `DELETE /empleados/{id}` · RN-08, RN-28 · HU-13-C1, HU-13-C3 | la API ha arrancado con el temporal de Ana, anulado, y el indefinido de Luis, en ese orden | doy de alta a Eva, actualizo a Ana con `cargo="manager"` o envío `DELETE /empleados/1` (un caso por petición) | la petición se acepta y la lista `contratos` del fichero es exactamente `[<Temporal de Ana, anulado>, <Indefinido de Luis>]` |
-| CA-208 | `POST /empleados/{id}/contratos`, `PUT` y `DELETE /contratos/{id_contrato}` · RN-08, RN-28 · HU-13-C1, HU-13-C3 | la API ha arrancado con el temporal de Ana, anulado, y el indefinido de Luis, en ese orden | registro las prácticas de Ana, corrijo el indefinido de Luis con `salario_anual=31000` o anulo el indefinido de Luis (un caso por petición) | la petición se acepta y el primer contrato del fichero es exactamente el temporal de Ana, anulado |
+| CA-207 | `POST /empleados`, `PUT` y `DELETE /empleados/{id}` · RN-08, RN-28 · HU-13-C1, HU-13-C3, HU-13-C26 | la API ha arrancado con el temporal de Ana, anulado, y el indefinido de Luis, en ese orden | doy de alta a Eva, actualizo a Ana con `cargo="manager"` o envío `DELETE /empleados/1` (un caso por petición) | la petición se acepta y la lista `contratos` del fichero es exactamente `[<Temporal de Ana, anulado>, <Indefinido de Luis>]` |
+| CA-208 | `POST /empleados/{id}/contratos`, `PUT` y `DELETE /contratos/{id_contrato}` · RN-08, RN-28 · HU-13-C1, HU-13-C3, HU-13-C26 | la API ha arrancado con el temporal de Ana, anulado, y el indefinido de Luis, en ese orden | registro las prácticas de Ana, corrijo el indefinido de Luis con `salario_anual=31000` o anulo el indefinido de Luis (un caso por petición) | la petición se acepta y el primer contrato del fichero es exactamente el temporal de Ana, anulado |
 
 ### Contratos anulados en el listado de un empleado
 
@@ -1025,8 +1028,8 @@ indican, en ese orden.
 | CA-166 | RN-11, RN-28 · P-38 · HU-08-C30 | el fichero de datos es el de CA-137, el de CA-138 o el de CA-139 con `salario_anual=0` (un caso por fichero) | intento arrancar la API | el arranque falla con el `ValueError` y el mensaje de CA-31, y el contenido del fichero es idéntico al de antes |
 | CA-167 | RN-09, RN-22, RN-28 · P-33, P-38 · HU-08-C24, HU-08-C25, HU-08-C30 | el fichero de datos contiene a Luis y el indefinido de Luis sin la clave `fecha_fin` | arranco la API y pido `GET /empleados/2/contratos` | la API arranca, recibo 200 y el cuerpo es exactamente `[<Indefinido de Luis>]`, con `fecha_fin` presente y a `null` |
 | CA-219 | RN-09, RN-28 · HU-13-C10 | el fichero de datos tiene el formato anterior a las anulaciones: Ana, Luis y Marta, y el temporal de Ana y el indefinido de Luis, sin `anulado` | arranco la API y pido `GET /empleados/1/contratos` y `GET /empleados/1/contratos?anulados=true` | la API arranca, recibo 200 con exactamente `[<Temporal de Ana>]` y 200 con `[]`, y el contenido del fichero es idéntico al de antes |
-| CA-220 | RN-11, RN-28 · P-42 · HU-13-C11 | el fichero de datos contiene a Ana y el temporal de Ana con `anulado` `"quizás"`, `"true"`, `1` o `null` (un caso por valor) | se llama a `storage.cargar()` | lanza `ValueError` con el mensaje de CA-31 |
-| CA-221 | RN-11, RN-28 · P-42 · HU-13-C11 | el fichero de datos es el de CA-220 con `anulado="quizás"` | intento arrancar la API | el arranque falla con el `ValueError` y el mensaje de CA-31, y el contenido del fichero es idéntico al de antes |
+| CA-220 | RN-11, RN-28 · P-42 · HU-13-C11, HU-13-C25 | el fichero de datos contiene a Ana y el temporal de Ana con `anulado` `"quizás"`, `"true"`, `1` o `null` (un caso por valor) | se llama a `storage.cargar()` | lanza `ValueError` con el mensaje de CA-31 |
+| CA-221 | RN-11, RN-28 · P-42 · HU-13-C11, HU-13-C25 | el fichero de datos es el de CA-220, con `anulado` `"quizás"`, `"true"`, `1` o `null` (un caso por valor) | intento arrancar la API | el arranque falla con el `ValueError` y el mensaje de CA-31, y el contenido del fichero es idéntico al de antes |
 | CA-222 | RN-09, RN-28 · HU-13-C23 | el fichero de datos contiene a Ana y el temporal de Ana con `anulado=false` | arranco la API y pido `GET /empleados/1/contratos` | la API arranca, recibo 200 y el cuerpo es exactamente `[<Temporal de Ana>]`, sin `anulado` |
 | CA-223 | RN-08, RN-27, RN-28 · HU-13-C14, HU-13-C23 | la API ha arrancado con el fichero de CA-222 | registro el indefinido de Luis con `id_empleado=1`, es decir, para Ana | recibo 201 y la lista `contratos` del fichero contiene exactamente el temporal de Ana y ese contrato, con `id_contrato=2`, los dos sin `anulado` |
 | CA-224 | RN-11, RN-22, RN-28 · P-38 · HU-08-C30, HU-13-C1 | el fichero de datos contiene a Ana y el temporal de Ana, anulado, con `salario_anual=0` o con `id_empleado=4` (un caso por cambio) | se llama a `storage.cargar()` | lanza `ValueError` con el mensaje de CA-31 |
@@ -1059,9 +1062,9 @@ indican, en ese orden.
 
 ## 9. Preguntas abiertas
 
-Las marcadas las decidió el humano el 2026-12-27: la suposición queda aprobada como está escrita, salvo
-en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22, P-26 y P-38, que llevan su decisión. Quedan pendientes P-40 a P-45
-(sprint 5).
+Las marcadas las decidió el humano, P-01 a P-39 el 2026-12-27 y P-40 a P-45 (sprint 5) el 2026-12-28: la suposición
+queda aprobada como está escrita, salvo en P-02, P-03, P-12 a P-14, P-16, P-18 a P-22, P-26 y P-38, que llevan su
+decisión. No queda ninguna pendiente.
 
 Lo que P-01, P-02, P-03, P-09 y P-14 a P-20 dicen del alta vale también para la actualización, y lo que P-05,
 P-12 y P-21 dicen del `id` de la consulta, también para el de la actualización y el de la baja (sprint 3).
@@ -1139,7 +1142,7 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   (`{"nombre":"\xff"}`), 400 con `There was an error parsing the body`, en inglés. Si lo decodifica pero no
   es JSON (`\xff\xfe`), el 422 estándar. Si lo decodifica y es JSON, se valida como cualquier otra alta: una
   correcta en UTF-16 o UTF-32 se acepta con 201, y los bytes `\xed\xa0\x80` en el `nombre`, que se leen como
-  un sustituto suelto, dan 422 por RN-12. Completa P-01. Depende de ella CA-59. *Precisada por P-18 (sprint 1).*
+  un sustituto suelto, dan 422 por RN-12. Completa P-01. Dependen de ella CA-59 y CA-182. *Precisada por P-18 (sprint 1).*
 - [x] **P-17 (JSON con demasiados niveles):** un alta no válida con cientos o miles de listas u objetos
   anidados podría dar también un 422 que no se puede enviar. ¿Entra en la regla? Suposición: sí, P-15 vale
   para cualquier motivo; si FastAPI no llega a leer el cuerpo, se deja su 400, como en P-16. Sin CA propio,
@@ -1175,10 +1178,11 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   el mismo motivo que P-21: se comprueba en el paso 7.
 - [x] **P-23 (filtro vacío):** ¿qué se responde a `GET /empleados?cargo=` o `?activo=`? Suposición: se rechaza
   con el 422 estándar de FastAPI, como cualquier otro valor no válido (HU-05-C4 y HU-05-C6). Para no filtrar,
-  no se envía el parámetro. Depende de ella CA-74.
+  no se envía el parámetro. Dependen de ella CA-74 y, solo en el caso vacío, CA-232 y CA-252.
 - [x] **P-24 (filtro repetido):** ¿qué se hace con `GET /empleados?cargo=analista&cargo=soporte`? Suposición:
   se usa solo el último valor (`soporte`) y los anteriores se ignoran, aunque no sean válidos, que es lo que
-  hace FastAPI. No se pueden pedir varios cargos a la vez. Depende de ella CA-76 (sprint 3).
+  hace FastAPI. No se pueden pedir varios cargos a la vez. Dependen de ella CA-76 (sprint 3), CA-235 y CA-256
+  (sprint 5).
 - [x] **P-25 (valores de `activo` en la consulta):** ¿qué valores se admiten además de `true` y `false`?
   Suposición: los que Pydantic convierte en booleano, sin distinguir mayúsculas y minúsculas: `true`, `1`,
   `t`, `yes`, `y` y `on` para los activos, y `false`, `0`, `f`, `no`, `n` y `off` para los de baja. Cualquier
@@ -1190,11 +1194,11 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   el 422 estándar de FastAPI (P-01), con `loc` `["query", "<parámetro>"]`, aunque los filtros sean correctos.
   También es desconocido un nombre mal escrito o con mayúsculas, como `carg` o `Cargo`. No afecta a los
   cuerpos: P-04 no cambia, así que los campos desconocidos del alta se siguen ignorando, y la
-  consulta por id sigue igual. Depende de ella CA-75. *Ampliada al listado de contratos, donde el único
-  parámetro conocido es `vencidos`, por decisión del humano, HU-09-C5 y HU-10-C8 (sprint 4).* *Ampliada por decisión del
-  humano, HU-13 y HU-15 (sprint 5): en `GET /empleados` también es conocido `nombre`, y en el listado de contratos de un
-  empleado, `anulados`. Los demás se siguen rechazando, igual que en `GET /contratos` (HU-14-C10) y en
-  `GET /contratos/solapados` (HU-16-C9).*
+  consulta por id sigue igual. Dependen de ella CA-75, CA-218, CA-234, CA-258 y CA-272.
+  *Ampliada al listado de contratos, donde el único parámetro conocido es `vencidos`, por decisión del humano, HU-09-C5
+  y HU-10-C8 (sprint 4).* *Ampliada por decisión del humano, HU-13 y HU-15 (sprint 5): en `GET /empleados`
+  también es conocido `nombre`, y en el listado de contratos de un empleado, `anulados`. Los demás se siguen
+  rechazando, igual que en `GET /contratos` (HU-14-C10) y en `GET /contratos/solapados` (HU-16-C9).*
 - [x] **P-27 (respuesta de la actualización y de la baja):** ¿qué devuelven si van bien? Los criterios no lo
   dicen. Suposición: 200 con el empleado completo, tal como queda guardado, como el alta y la consulta. La
   alternativa para la baja es 204 sin contenido, que obliga a consultar al empleado para ver cómo ha quedado.
@@ -1221,20 +1225,21 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   hacer. Dependen de ella CA-113, CA-162 y CA-163.
 - [x] **P-33 (contrato sin fecha de fin):** ¿cómo se ve y cómo se envía? Suposición: `fecha_fin` aparece siempre,
   en las respuestas y en el fichero, con `null` si no tiene valor. Al registrar, enviar `null` equivale a no
-  enviarla: se acepta con `indefinido` y se rechaza con los otros tipos. Dependen de ella CA-118, CA-119 y CA-167.
+  enviarla: se acepta con `indefinido` y se rechaza con los otros tipos. Dependen de ella CA-118, CA-119, CA-167,
+  CA-171, CA-179 y CA-183.
   *Precisada por P-38 para un fichero que no traiga la clave (sprint 4).*
 - [x] **P-34 (formas de las fechas de un contrato):** Pydantic convierte por defecto en fecha un número
   (`1767225600`), ese número como texto o una fecha con hora (`"2026-01-01T00:00:00"`). ¿Se admiten? Suposición:
   no, como en P-29: solo un texto con la forma exacta `AAAA-MM-DD`, sin espacios, y que sea una fecha que exista.
-  Lo demás da 422. Depende de ella CA-117.
+  Lo demás da 422. Dependen de ella CA-117, CA-180 y CA-232.
 - [x] **P-35 (valores del salario):** ¿se admite un salario enviado como texto (`"24000.5"`) o como booleano, y
   cuántos decimales puede tener? Suposición: solo un número JSON, entero o decimal, finito y mayor que cero;
   cualquier otro valor da 422, como en P-29. No hay límite de decimales ni redondeo: se guarda y se devuelve el
   número recibido, con la precisión de un `float`. Tampoco hay un máximo propio. Dependen de ella CA-124, CA-125,
-  CA-126 y CA-164.
+  CA-126, CA-164 y CA-180.
 - [x] **P-36 (varios errores a la vez al listar contratos):** ¿qué se responde si el empleado no existe y además la
   consulta no es válida? Suposición: 422, y el 404 solo si la consulta es correcta: el mismo orden que al
-  registrar. Dependen de ella CA-142, CA-145 y CA-165.
+  registrar. Dependen de ella CA-142, CA-145, CA-165 y CA-217.
 - [x] **P-37 (qué fecha es "hoy"):** ¿con qué fecha se decide si un contrato ha vencido? Suposición: la fecha local
   del equipo donde se ejecuta la API, no la UTC, tomada en cada consulta y no al arrancar. Dependen de ella CA-151
   y CA-152. Un test no distingue la fecha local de la UTC cuando coinciden: eso se comprueba revisando el código en
@@ -1252,25 +1257,26 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   de los booleanos, como `1` y `0` (P-25). Dependen de ella CA-158, solo en el caso vacío, CA-159 y CA-160. *Ampliada al
   filtro `anulados` por decisión del humano, HU-13-C12, HU-13-C21 y HU-14-C13 (sprint 5): CA-214 a CA-216 y CA-240 a
   CA-242.*
-- [ ] **P-40 (rutas y nombres nuevos):** el humano ya aceptó `GET /contratos` para la consulta entre fechas; los criterios
+- [x] **P-40 (rutas y nombres nuevos):** el humano ya aceptó `GET /contratos` para la consulta entre fechas; los criterios
   no fijan lo demás. Suposición: `GET`, `PUT` y `DELETE /contratos/{id_contrato}` para consultar, corregir y anular, y
   `GET /contratos/solapados` para los solapes, que nunca se confunde con un `id_contrato`. Parámetros: `fin_desde` y
   `fin_hasta`, que dejan claro que se mira la fecha de fin; `anulados`, como `vencidos`, y `nombre` en `GET /empleados`.
   Al consultar un contrato por su id, un parámetro en la consulta se ignora, como al consultar un empleado. Dependen de
-  ella todos los CA que usan esas rutas y parámetros; la citan CA-168, CA-192, CA-210, CA-225, CA-244 y CA-270.
-- [ ] **P-41 (respuestas al consultar, corregir y anular un contrato):** los criterios no fijan los códigos ni los mensajes.
+  ella todos los CA que usan esas rutas y parámetros; la citan CA-168, CA-192, CA-210, CA-225, CA-244, CA-270
+  y CA-278.
+- [x] **P-41 (respuestas al consultar, corregir y anular un contrato):** los criterios no fijan los códigos ni los mensajes.
   Suposición, como en P-27, P-28 y P-31: 200 con el contrato completo; 404 con `Contrato no encontrado` si no existe, y 409
   con `El contrato está anulado` al corregir uno anulado. Si coinciden varios errores al corregir, el primero de este
   orden: 400, 422, 404 y 409. Dependen de ella CA-168, CA-169, CA-173, CA-182, CA-184, CA-185, CA-192, CA-195 y CA-201 a
   CA-203.
-- [ ] **P-42 (valores de la marca en el fichero):** HU-13-C11 da por dañado un fichero cuya marca no es verdadero ni falso.
+- [x] **P-42 (valores de la marca en el fichero):** HU-13-C11 da por dañado un fichero cuya marca no es verdadero ni falso.
   ¿Y `null`, `1` o `"true"`? Suposición: también, porque solo valen los booleanos JSON `true` y `false`, como en P-29. Para
   un contrato sin anular basta con que la marca falte. Un `null` no equivale a que falte, a diferencia de `fecha_fin`,
   donde sí tiene significado. Dependen de ella CA-220 y CA-221.
-- [ ] **P-43 (fechas al revés en la consulta):** si `fin_desde` es posterior a `fin_hasta`, ¿a qué dato se atribuye el error?
+- [x] **P-43 (fechas al revés en la consulta):** si `fin_desde` es posterior a `fin_hasta`, ¿a qué dato se atribuye el error?
   Suposición: a la segunda fecha, con `loc` `["query", "fin_hasta"]`, como la `fecha_fin` anterior a la de inicio (RN-22).
   Solo se comprueba si las dos son válidas. Dependen de ella CA-231 y CA-243.
-- [ ] **P-44 (qué letras son equivalentes al buscar por nombre):** HU-15 fija las tildes, la ñ, la diéresis, la cedilla y los
+- [x] **P-44 (qué letras son equivalentes al buscar por nombre):** HU-15 fija las tildes, la ñ, la diéresis, la cedilla y los
   demás signos que se añaden a una letra. Suposición para lo que no dice:
   - da igual que el carácter esté guardado o se busque compuesto o descompuesto en Unicode;
   - una letra con trazo o unida, que Unicode no separa en letra y signo, es una letra distinta: `sorensen` no encuentra a
@@ -1280,8 +1286,8 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
   - buscar solo un signo suelto, sin letra, se rechaza como si estuviera vacío, porque si no encontraría a todos.
 
   Ningún texto de la URL, tampoco con bytes que no son UTF-8, puede causar un 500: se comprueba en el paso 7. Dependen de
-  ella CA-247, CA-252, solo en el caso `U+0301`, y CA-261.
-- [ ] **P-45 (campos de un solape):** HU-16-C11 fija los datos, pero no sus nombres. Suposición: `id_empleado`,
+  ella CA-247, CA-252, solo en el caso `U+0301`, CA-261, CA-279 y CA-280.
+- [x] **P-45 (campos de un solape):** HU-16-C11 fija los datos, pero no sus nombres. Suposición: `id_empleado`,
   `id_contrato_menor`, `id_contrato_mayor`, `primer_dia` y `ultimo_dia`, siempre los cinco. No se llaman `fecha_inicio` y
   `fecha_fin` para no confundirlos con las del contrato. Dependen de ella los CA de solapes que comprueban un aviso
   (CA-262, CA-263, CA-265, CA-268, CA-269 y CA-273 a CA-277).
@@ -1307,3 +1313,4 @@ corregir y anular. P-23 a P-25 valen también para los filtros nuevos y P-34, pa
 | 4.1 | 2026-12-27 | Sprint 04 (HU-08, HU-09, HU-10): el humano aprueba P-31 a P-39 como están escritas y que RN-20 sustituya a RN-07. Los CA citan los criterios que las recogen (HU-08-C21 a HU-08-C31, HU-09-C6 y HU-10-C10 a HU-10-C14) y se añaden los que faltaban. No cambia ningún comportamiento | Nuevos: CA-162, CA-163, CA-164 y CA-166 (HU-08), CA-165 (HU-10). Modificados respecto a la 4.0, solo la referencia: CA-111…CA-113, CA-117…CA-119, CA-124…CA-126, CA-135 y CA-137…CA-139 (HU-08), CA-142, CA-145 y CA-146 (HU-09; CA-146, ahora también HU-08), CA-151, CA-152 y CA-158…CA-160 (HU-10); todos siguen siendo Nuevos en el sprint. Eliminados: ninguno |
 | 4.2 | 2026-12-27 | Sprint 04 (HU-08): correcciones de la revisión del plan. El humano decide que, al cargar el fichero, una `fecha_fin` ausente en un contrato equivale a `null`, igual que al registrar. Se precisan con ello RN-20, P-33, P-38 y la sección 4. El humano aprueba la spec | Nuevos: CA-167 (HU-08). Modificados respecto a la 4.1: CA-139 (HU-08), con los casos de salario no finito `Infinity` y `1e999`, que sigue siendo Nuevo en el sprint. Eliminados: ninguno |
 | 5.0 | 2026-12-28 | Sprint 05: consultar (HU-11), corregir (HU-12) y anular (HU-13) un contrato, contratos que terminan entre dos fechas (HU-14), búsqueda de empleados por nombre (HU-15) y contratos solapados (HU-16), con los endpoints de las secciones 5.8 a 5.12 y el esquema `Solape`. RN-28 sustituye a RN-20, RN-29 a RN-24, RN-30 a RN-25 y RN-32 a RN-17, y se amplía P-26, con los cambios que el humano aprobó el 2026-12-28. Se crean RN-26, RN-27, RN-31, RN-33 y RN-34, y se amplían RN-08, RN-13, RN-15, RN-21, RN-22, RN-23, P-04, P-38 y P-39. Se abren P-40 a P-45 | Nuevos: CA-168…CA-172 (HU-11), CA-173…CA-191 (HU-12), CA-192…CA-224 (HU-13), CA-225…CA-243 (HU-14), CA-244…CA-261 (HU-15), CA-262…CA-277 (HU-16). Modificados, solo la referencia a la regla sustituida: CA-11 (HU-01), CA-33, CA-34, CA-37, CA-38 y CA-41 (HU-03), CA-66…CA-77 (HU-05), CA-79 (HU-06), CA-98 (HU-07), CA-107, CA-133…CA-139, CA-166 y CA-167 (HU-08), CA-140, CA-141, CA-143, CA-144 y CA-146 (HU-09; CA-141 y CA-146, también HU-08), CA-147, CA-148, CA-150, CA-151, CA-153…CA-157 y CA-159…CA-161 (HU-10). Eliminados: ninguno |
+| 5.1 | 2026-12-28 | Sprint 05 (HU-11, HU-12, HU-13, HU-15): el humano aprueba P-40 a P-45 como están escritas. Los CA citan los criterios que las recogen (HU-11-C5 a HU-11-C7, HU-12-C12 a HU-12-C14, HU-13-C24 a HU-13-C29 y HU-15-C13 a HU-15-C17) y se cubren los casos que faltaban. La sección 5.8 recoge lo que P-40 dice de los parámetros de la consulta, y P-16, P-23, P-24, P-26, P-33 a P-36, P-40 y P-44 citan también los CA del sprint que dependen de ellas. No cambia ningún comportamiento | Nuevos: CA-278 (HU-11), CA-279 y CA-280 (HU-15). Modificados respecto a la 5.0: CA-204 y CA-221 (HU-13) y CA-261 (HU-15), con casos nuevos y su referencia; solo la referencia, CA-169 y CA-172 (HU-11), CA-184, CA-190 y CA-191 (HU-12), CA-195, CA-199…CA-201, CA-203, CA-205, CA-207, CA-208 y CA-220 (HU-13), CA-247 y CA-252 (HU-15); todos siguen siendo Nuevos en el sprint. Eliminados: ninguno |

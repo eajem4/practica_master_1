@@ -112,9 +112,10 @@ regla: sus tests no se modifican y deben seguir en verde.
 
 ### S5-T01 — Consultar un contrato
 
-- **Qué:** añadir `GET /contratos/{id_contrato}`, que devuelve el contrato o da 404 si no existe.
+- **Qué:** añadir `GET /contratos/{id_contrato}`, que devuelve el contrato o da 404 si no existe, e ignora los
+  parámetros de la consulta.
 - **Ficheros:** modifica `app/routers/contratos.py`, `app/storage.py` y `app/main.py`
-- **Criterios:** CA-168 a CA-172
+- **Criterios:** CA-168 a CA-172, CA-278
 - **Hecho cuando:** pasan los tests de esos CA y los de los sprints anteriores.
 
 ### S5-T02 — Corregir un contrato
@@ -164,7 +165,7 @@ regla: sus tests no se modifican y deben seguir en verde.
 
 - **Qué:** añadir el filtro opcional `nombre` a `GET /empleados`, con la comparación de RN-33.
 - **Ficheros:** modifica `app/models.py`, `app/storage.py` y `app/routers/empleados.py`
-- **Criterios:** CA-244 a CA-261. Solo la referencia (RN-17 → RN-32): CA-66 a CA-77
+- **Criterios:** CA-244 a CA-261, CA-279, CA-280. Solo la referencia (RN-17 → RN-32): CA-66 a CA-77
 - **Hecho cuando:** pasan los tests de esos CA y los de los sprints anteriores. No depende de S5-T01 a S5-T06.
 
 ### S5-T08 — Ver los contratos solapados
@@ -250,10 +251,10 @@ Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S
 | CA-166 | Modificado (solo la referencia) | HU-08-C30 | S5-T03 |
 | CA-167 | Modificado (solo la referencia) | HU-08-C24, HU-08-C25, HU-08-C30 | S5-T03 |
 | CA-168 | Nuevo | HU-11-C1 | S5-T01 |
-| CA-169 | Nuevo | HU-11-C2 | S5-T01 |
+| CA-169 | Nuevo | HU-11-C2, HU-11-C5, HU-11-C7 | S5-T01 |
 | CA-170 | Nuevo | HU-11-C3 | S5-T01 |
 | CA-171 | Nuevo | HU-11-C4 | S5-T01 |
-| CA-172 | Nuevo | HU-11-C2 | S5-T01 |
+| CA-172 | Nuevo | HU-11-C2, HU-11-C7 | S5-T01 |
 | CA-173 | Nuevo | HU-12-C1 | S5-T02 |
 | CA-174 | Nuevo | HU-12-C2 | S5-T02 |
 | CA-175 | Nuevo | HU-12-C1, HU-12-C6 | S5-T02 |
@@ -265,31 +266,31 @@ Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S
 | CA-181 | Nuevo | HU-12-C3 | S5-T02 |
 | CA-182 | Nuevo | HU-12-C3, HU-12-C9 | S5-T02 |
 | CA-183 | Nuevo | HU-12-C4 | S5-T02 |
-| CA-184 | Nuevo | HU-12-C5 | S5-T02 |
+| CA-184 | Nuevo | HU-12-C5, HU-12-C12 | S5-T02 |
 | CA-185 | Nuevo | HU-12-C9 | S5-T02 |
 | CA-186 | Nuevo | HU-12-C7 | S5-T02 |
 | CA-187 | Nuevo | HU-12-C8 | S5-T02 |
 | CA-188 | Nuevo | HU-12-C10 | S5-T02 |
 | CA-189 | Nuevo | HU-12-C11 | S5-T02 |
-| CA-190 | Nuevo | HU-12-C6 | S5-T02 |
-| CA-191 | Nuevo | HU-12-C5 | S5-T02 |
+| CA-190 | Nuevo | HU-12-C6, HU-12-C14 | S5-T02 |
+| CA-191 | Nuevo | HU-12-C5, HU-12-C13 | S5-T02 |
 | CA-192 | Nuevo | HU-13-C1, HU-13-C9 | S5-T04 |
 | CA-193 | Nuevo | HU-13-C1, HU-13-C14 | S5-T04 |
 | CA-194 | Nuevo | HU-13-C3 | S5-T04 |
-| CA-195 | Nuevo | HU-13-C2 | S5-T04 |
+| CA-195 | Nuevo | HU-13-C2, HU-13-C24 | S5-T04 |
 | CA-196 | Nuevo | HU-13-C4 | S5-T04 |
 | CA-197 | Nuevo | HU-13-C5 | S5-T04 |
 | CA-198 | Nuevo | HU-13-C15 | S5-T04 |
-| CA-199 | Nuevo | HU-13-C3 | S5-T04 |
-| CA-200 | Nuevo | HU-13-C2 | S5-T04 |
-| CA-201 | Nuevo | HU-13-C16 | S5-T04 |
+| CA-199 | Nuevo | HU-13-C3, HU-13-C27 | S5-T04 |
+| CA-200 | Nuevo | HU-13-C2, HU-13-C28 | S5-T04 |
+| CA-201 | Nuevo | HU-13-C16, HU-13-C24 | S5-T04 |
 | CA-202 | Nuevo | HU-13-C17 | S5-T04 |
-| CA-203 | Nuevo | HU-13-C18 | S5-T04 |
-| CA-204 | Nuevo | HU-13-C14, HU-13-C19 | S5-T04 |
-| CA-205 | Nuevo | HU-13-C13, HU-13-C14 | S5-T03 |
+| CA-203 | Nuevo | HU-13-C18, HU-13-C24 | S5-T04 |
+| CA-204 | Nuevo | HU-13-C14, HU-13-C19, HU-13-C29 | S5-T04 |
+| CA-205 | Nuevo | HU-13-C13, HU-13-C14, HU-13-C29 | S5-T03 |
 | CA-206 | Nuevo | HU-13-C9 | S5-T03 |
-| CA-207 | Nuevo | HU-13-C1, HU-13-C3 | S5-T03 |
-| CA-208 | Nuevo | HU-13-C1, HU-13-C3 | S5-T04 |
+| CA-207 | Nuevo | HU-13-C1, HU-13-C3, HU-13-C26 | S5-T03 |
+| CA-208 | Nuevo | HU-13-C1, HU-13-C3, HU-13-C26 | S5-T04 |
 | CA-209 | Nuevo | HU-13-C6 | S5-T05 |
 | CA-210 | Nuevo | HU-13-C7 | S5-T05 |
 | CA-211 | Nuevo | HU-13-C7, HU-13-C14 | S5-T05 |
@@ -301,8 +302,8 @@ Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S
 | CA-217 | Nuevo | HU-13-C22 | S5-T05 |
 | CA-218 | Nuevo | HU-09-C5, HU-13-C7 | S5-T05 |
 | CA-219 | Nuevo | HU-13-C10 | S5-T05 |
-| CA-220 | Nuevo | HU-13-C11 | S5-T03 |
-| CA-221 | Nuevo | HU-13-C11 | S5-T03 |
+| CA-220 | Nuevo | HU-13-C11, HU-13-C25 | S5-T03 |
+| CA-221 | Nuevo | HU-13-C11, HU-13-C25 | S5-T03 |
 | CA-222 | Nuevo | HU-13-C23 | S5-T03 |
 | CA-223 | Nuevo | HU-13-C14, HU-13-C23 | S5-T03 |
 | CA-224 | Nuevo | HU-08-C30, HU-13-C1 | S5-T03 |
@@ -328,12 +329,12 @@ Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S
 | CA-244 | Nuevo | HU-15-C1 | S5-T07 |
 | CA-245 | Nuevo | HU-15-C2 | S5-T07 |
 | CA-246 | Nuevo | HU-15-C2 | S5-T07 |
-| CA-247 | Nuevo | HU-15-C2 | S5-T07 |
+| CA-247 | Nuevo | HU-15-C2, HU-15-C13 | S5-T07 |
 | CA-248 | Nuevo | HU-15-C3 | S5-T07 |
 | CA-249 | Nuevo | HU-15-C3 | S5-T07 |
 | CA-250 | Nuevo | HU-15-C4 | S5-T07 |
 | CA-251 | Nuevo | HU-15-C5 | S5-T07 |
-| CA-252 | Nuevo | HU-15-C6 | S5-T07 |
+| CA-252 | Nuevo | HU-15-C6, HU-15-C17 | S5-T07 |
 | CA-253 | Nuevo | HU-15-C7 | S5-T07 |
 | CA-254 | Nuevo | HU-15-C7 | S5-T07 |
 | CA-255 | Nuevo | HU-15-C8 | S5-T07 |
@@ -342,7 +343,7 @@ Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S
 | CA-258 | Nuevo | HU-15-C10 | S5-T07 |
 | CA-259 | Nuevo | HU-15-C11 | S5-T07 |
 | CA-260 | Nuevo | HU-15-C12 | S5-T07 |
-| CA-261 | Nuevo | HU-15-C2, HU-15-C12 | S5-T07 |
+| CA-261 | Nuevo | HU-15-C2, HU-15-C12, HU-15-C14 | S5-T07 |
 | CA-262 | Nuevo | HU-16-C1, HU-16-C11 | S5-T08 |
 | CA-263 | Nuevo | HU-16-C2 | S5-T08 |
 | CA-264 | Nuevo | HU-16-C2 | S5-T08 |
@@ -359,6 +360,9 @@ Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S
 | CA-275 | Nuevo | HU-16-C13, HU-16-C14 | S5-T08 |
 | CA-276 | Nuevo | HU-16-C15 | S5-T08 |
 | CA-277 | Nuevo | HU-16-C16 | S5-T08 |
+| CA-278 | Nuevo | HU-11-C6 | S5-T01 |
+| CA-279 | Nuevo | HU-15-C15 | S5-T07 |
+| CA-280 | Nuevo | HU-15-C16 | S5-T07 |
 
 ## Cierre
 
