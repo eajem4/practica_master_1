@@ -3,7 +3,6 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from app import storage
 from app.main import app
 from tests.utilidades import (
     ALTA_EVA,
@@ -17,21 +16,20 @@ from tests.utilidades import (
     NO_CODIFICABLE,
     NO_ENCONTRADO,
     alta_con_literal,
-    cambiar_fichero,
+    borrar_tablas,
+    cambiar_base,
     comprobar_422,
     comprobar_422_de_un_campo,
     comprobar_422_de_un_parametro,
     comprobar_422_del_cuerpo,
     comprobar_422_reducido,
     comprobar_422_reducido_del_cuerpo,
+    comprobar_base_danada,
     comprobar_empleado,
-    comprobar_fichero_danado,
     comprobar_listado,
-    comprobar_no_arranca,
     comprobar_no_encontrado,
     comprobar_no_guarda_nada,
     comprobar_queda_como_estaba,
-    cortar_fichero,
     dar_de_alta,
     datos_actualizacion,
     datos_alta,
@@ -39,9 +37,9 @@ from tests.utilidades import (
     enviar_alta_con_escapes,
     enviar_cuerpo,
     escribir_empleados,
-    escribir_texto,
     guardado_que_falla,
-    leer_fichero,
+    leer_contenido,
+    leer_datos,
     sin_campo,
 )
 
@@ -78,7 +76,7 @@ def test_ca02_alta_acepta_cada_cargo(cliente, cargo):
     ],
 )
 def test_ca03_04_05_06_07_08_09_35_alta_no_valida_da_422_y_no_guarda(cliente, datos):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = cliente.post("/empleados", json=datos)
 
@@ -100,7 +98,7 @@ def test_ca10_alta_se_conserva_al_volver_a_arrancar():
 def test_ca11_alta_se_guarda_en_el_fichero_sin_parar_la_api(cliente):
     dar_de_alta(cliente, datos_alta(ANA))
 
-    assert leer_fichero() == {"empleados": [ANA], "contratos": []}
+    assert leer_datos() == {"empleados": [ANA], "contratos": []}
 
 
 def test_ca12_ids_consecutivos_desde_1(cliente):
@@ -129,7 +127,7 @@ def test_ca14_alta_ignora_activo(cliente):
 
 def test_ca15_email_repetido_da_409_y_no_guarda(cliente):
     dar_de_alta(cliente, datos_alta(ANA))
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = cliente.post("/empleados", json=ALTA_EVA | {"email": "ANA@empresa.com"})
 
@@ -151,7 +149,7 @@ def test_ca15_email_repetido_da_409_y_no_guarda(cliente):
 )
 def test_ca16_36_email_repetido_con_el_del_fichero_da_409(guardado, email):
     escribir_empleados(guardado)
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     with TestClient(app) as cliente:
         respuesta = cliente.post("/empleados", json=ALTA_EVA | {"email": email})
@@ -190,7 +188,7 @@ def test_ca52_422_sin_texto_no_codificable_conserva_input(cliente):
 
 
 def test_ca61_email_no_valido_en_minusculas_da_422_y_no_guarda(cliente_con_500):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = cliente_con_500.post("/empleados", json=datos_alta(ANA, email=EMAIL_LARGO))
 
@@ -212,7 +210,7 @@ def test_ca61_email_no_valido_en_minusculas_da_422_y_no_guarda(cliente_con_500):
 )
 def test_ca42_43_44_texto_no_codificable_da_422_y_no_guarda(cliente_con_500, cambio):
     dar_de_alta(cliente_con_500, datos_alta(ANA))
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_alta_con_escapes(cliente_con_500, ALTA_EVA | cambio)
 
@@ -235,7 +233,7 @@ def test_ca45_422_reducido_indica_el_campo(cliente_con_500, campo, valor):
 
 
 def test_ca46_422_reducido_si_el_texto_esta_en_un_campo_ignorado(cliente_con_500):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
     datos = sin_campo(ALTA_EVA, "cargo") | {"apodo": NO_CODIFICABLE}
 
     respuesta = enviar_alta_con_escapes(cliente_con_500, datos)
@@ -254,13 +252,34 @@ def test_ca47_texto_no_codificable_en_campo_ignorado_no_impide_el_alta(cliente_c
 
 
 def test_ca51_texto_no_codificable_en_el_nombre_del_email_da_422(cliente_con_500):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
     email = f'"Eva {NO_CODIFICABLE}" <eva@empresa.com>'
 
     respuesta = enviar_alta_con_escapes(cliente_con_500, ALTA_EVA | {"email": email})
 
     comprobar_422_de_un_campo(respuesta, "email")
     comprobar_no_guarda_nada(cliente_con_500, 1, contenido_antes)
+
+
+# --- alta: carácter nulo ---
+
+
+@pytest.mark.parametrize(
+    "nombre",
+    [
+        pytest.param("Eva\u0000Gil", id="en-medio"),
+        pytest.param("\u0000Eva", id="al-principio"),
+        pytest.param("Eva\u0000", id="al-final"),
+    ],
+)
+def test_ca329_alta_con_caracter_nulo_en_el_nombre_da_422(cliente_con_500, nombre):
+    dar_de_alta(cliente_con_500, datos_alta(ANA))
+    contenido_antes = leer_contenido()
+
+    respuesta = cliente_con_500.post("/empleados", json=ALTA_EVA | {"nombre": nombre})
+
+    comprobar_422_de_un_campo(respuesta, "nombre")
+    comprobar_no_guarda_nada(cliente_con_500, 2, contenido_antes)
 
 
 # --- alta: números no finitos ---
@@ -281,7 +300,7 @@ def test_ca51_texto_no_codificable_en_el_nombre_del_email_da_422(cliente_con_500
 def test_ca53_54_numero_no_finito_da_422_reducido_y_no_guarda(
     cliente_con_500, campo, literal
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_cuerpo(cliente_con_500, alta_con_literal(ALTA_EVA, campo, literal))
 
@@ -293,7 +312,7 @@ def test_ca53_54_numero_no_finito_da_422_reducido_y_no_guarda(
 def test_ca55_numero_no_finito_como_cuerpo_da_422_reducido_y_no_guarda(
     cliente_con_500, cuerpo
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_cuerpo(cliente_con_500, cuerpo)
 
@@ -304,7 +323,7 @@ def test_ca55_numero_no_finito_como_cuerpo_da_422_reducido_y_no_guarda(
 def test_ca56_422_reducido_si_el_numero_no_finito_esta_en_un_campo_ignorado(
     cliente_con_500,
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
     cuerpo = alta_con_literal(sin_campo(ALTA_EVA, "nombre"), "puntos", "NaN")
 
     respuesta = enviar_cuerpo(cliente_con_500, cuerpo)
@@ -336,7 +355,7 @@ def test_ca57_numero_no_finito_en_campo_ignorado_no_impide_el_alta(cliente_con_5
 def test_ca58_cuerpo_que_no_es_utf8_sin_content_type_json_da_422_reducido(
     cliente_con_500, cuerpo, tipo
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_cuerpo(cliente_con_500, cuerpo, tipo)
 
@@ -345,7 +364,7 @@ def test_ca58_cuerpo_que_no_es_utf8_sin_content_type_json_da_422_reducido(
 
 
 def test_ca59_cuerpo_que_no_es_utf8_con_content_type_json_da_400(cliente_con_500):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_cuerpo(cliente_con_500, b'{"nombre":"\xff"}')
 
@@ -355,7 +374,7 @@ def test_ca59_cuerpo_que_no_es_utf8_con_content_type_json_da_400(cliente_con_500
 
 
 def test_ca60_alta_sin_content_type_da_422_con_input_y_no_guarda(cliente_con_500):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_cuerpo(cliente_con_500, json.dumps(datos_alta(ANA)), tipo=None)
 
@@ -368,13 +387,13 @@ def test_ca60_alta_sin_content_type_da_422_con_input_y_no_guarda(cliente_con_500
 
 def test_ca48_guardado_fallido_conserva_el_fichero():
     escribir_empleados(ANA, LUIS, MARTA)
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     with TestClient(app, raise_server_exceptions=False) as cliente:
         with guardado_que_falla():
             cliente.post("/empleados", json=ALTA_EVA)
 
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 def test_ca49_alta_con_guardado_fallido_da_500_y_deja_libre_el_id():
@@ -732,6 +751,10 @@ def test_ca257_listado_sin_nombre_no_cambia(cliente_con_guardados, consulta, esp
     comprobar_listado(respuesta, esperados)
 
 
+def test_ca331_buscar_el_caracter_nulo_no_encuentra_a_nadie(cliente_con_guardados):
+    comprobar_listado(cliente_con_guardados.get("/empleados?nombre=ana%00"), [])
+
+
 # --- actualización ---
 
 
@@ -754,7 +777,7 @@ def test_ca79_actualizacion_se_guarda_en_el_fichero_sin_parar_la_api(
     respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
 
     assert respuesta.status_code == 200
-    assert leer_fichero() == {
+    assert leer_datos() == {
         "empleados": [ANA | {"cargo": "manager"}, LUIS, MARTA],
         "contratos": [],
     }
@@ -794,7 +817,7 @@ def test_ca80_actualizacion_se_conserva_al_volver_a_arrancar():
 def test_ca81_82_83_actualizacion_no_valida_da_422_y_no_cambia_nada(
     cliente_con_guardados, campo, datos
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
 
@@ -815,7 +838,7 @@ def test_ca81_82_83_actualizacion_no_valida_da_422_y_no_cambia_nada(
 def test_ca84_activo_que_no_es_booleano_da_422_y_no_cambia_nada(
     cliente_con_guardados, empleado, activo
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
     datos = datos_actualizacion(empleado, activo=activo)
 
     respuesta = enviar_actualizacion(cliente_con_guardados, empleado["id"], datos)
@@ -826,7 +849,7 @@ def test_ca84_activo_que_no_es_booleano_da_422_y_no_cambia_nada(
 
 def test_ca85_actualizar_un_id_inexistente_da_404_y_no_crea_nada():
     escribir_empleados(ANA)
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     with TestClient(app) as cliente:
         respuesta = enviar_actualizacion(cliente, 2, ALTA_EVA | {"activo": True})
@@ -836,7 +859,7 @@ def test_ca85_actualizar_un_id_inexistente_da_404_y_no_crea_nada():
     assert respuesta.json() == NO_ENCONTRADO
     assert listado.status_code == 200
     assert listado.json() == [ANA]
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 def test_ca86_id_inexistente_prevalece_sobre_email_repetido(cliente_con_guardados):
@@ -862,7 +885,7 @@ def test_ca87_datos_no_validos_prevalecen_sobre_id_inexistente(cliente_con_guard
     ],
 )
 def test_ca88_email_de_otro_empleado_da_409_y_no_cambia_nada(cliente_con_guardados, email):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_actualizacion(
         cliente_con_guardados, 1, datos_actualizacion(ANA, email=email)
@@ -937,11 +960,11 @@ def test_ca93_actualizacion_ignora_campos_desconocidos(cliente_con_guardados):
     comprobar_empleado(
         cliente_con_guardados.get("/empleados/1"), ANA | {"cargo": "manager"}
     )
-    assert b"apodo" not in storage.RUTA_DB.read_bytes()
+    assert "apodo" not in str(leer_contenido())
 
 
 def test_ca94_texto_no_codificable_al_actualizar_da_422_reducido(cliente_con_guardados):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
     datos = datos_actualizacion(ANA, nombre=f"Ana {NO_CODIFICABLE}")
 
     respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
@@ -953,7 +976,7 @@ def test_ca94_texto_no_codificable_al_actualizar_da_422_reducido(cliente_con_gua
 def test_ca95_actualizacion_con_guardado_fallido_da_500_y_no_cambia_nada(
     cliente_con_guardados,
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
     datos = datos_actualizacion(ANA, cargo="manager")
 
     with guardado_que_falla():
@@ -965,7 +988,7 @@ def test_ca95_actualizacion_con_guardado_fallido_da_500_y_no_cambia_nada(
 
 def test_ca104_email_ya_repetido_en_el_fichero_da_409_al_actualizar():
     escribir_empleados(ANA, LUIS | {"email": "ana@empresa.com"})
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     with TestClient(app) as cliente:
         respuesta = enviar_actualizacion(
@@ -975,6 +998,16 @@ def test_ca104_email_ya_repetido_en_el_fichero_da_409_al_actualizar():
         assert respuesta.status_code == 409
         assert respuesta.json() == EMAIL_REPETIDO
         comprobar_queda_como_estaba(cliente, ANA, contenido_antes)
+
+
+def test_ca330_actualizar_con_caracter_nulo_en_el_nombre_da_422(cliente_con_guardados):
+    contenido_antes = leer_contenido()
+    datos = datos_actualizacion(ANA, nombre="Ana\u0000López")
+
+    respuesta = enviar_actualizacion(cliente_con_guardados, 1, datos)
+
+    comprobar_422_de_un_campo(respuesta, "nombre")
+    comprobar_queda_como_estaba(cliente_con_guardados, ANA, contenido_antes)
 
 
 # --- baja ---
@@ -997,14 +1030,14 @@ def test_ca97_baja_no_normaliza_los_datos_del_fichero():
         respuesta = cliente.delete("/empleados/1")
 
     assert respuesta.status_code == 200
-    assert leer_fichero()["empleados"] == [ana | {"activo": False}]
+    assert leer_datos()["empleados"] == [ana | {"activo": False}]
 
 
 def test_ca98_baja_se_guarda_en_el_fichero_sin_parar_la_api(cliente_con_guardados):
     respuesta = cliente_con_guardados.delete("/empleados/1")
 
     assert respuesta.status_code == 200
-    assert leer_fichero() == {
+    assert leer_datos() == {
         "empleados": [ANA | {"activo": False}, LUIS, MARTA],
         "contratos": [],
     }
@@ -1020,13 +1053,13 @@ def test_ca99_baja_se_conserva_al_volver_a_arrancar():
 
 
 def test_ca100_baja_de_un_id_inexistente_da_404_y_no_cambia_nada(cliente_con_guardados):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = cliente_con_guardados.delete("/empleados/4")
 
     assert respuesta.status_code == 404
     assert respuesta.json() == NO_ENCONTRADO
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 def test_ca101_baja_de_quien_ya_esta_de_baja_se_acepta(cliente_con_guardados):
@@ -1036,7 +1069,7 @@ def test_ca101_baja_de_quien_ya_esta_de_baja_se_acepta(cliente_con_guardados):
 
 
 def test_ca102_baja_con_guardado_fallido_da_500_y_no_cambia_nada(cliente_con_guardados):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     with guardado_que_falla():
         respuesta = cliente_con_guardados.delete("/empleados/1")
@@ -1078,27 +1111,27 @@ def test_ca27_alta_conserva_los_empleados_del_fichero():
     with TestClient(app) as cliente:
         eva = dar_de_alta(cliente, ALTA_EVA)
 
-    empleados = leer_fichero()["empleados"]
+    empleados = leer_datos()["empleados"]
     assert len(empleados) == 4
     for empleado in (ANA, LUIS, MARTA, eva):
         assert empleado in empleados
 
 
-def test_ca28_arranca_vacia_si_no_existe_el_fichero():
-    storage.RUTA_DB.unlink()
+def test_ca28_arranca_vacia_si_no_hay_tablas():
+    borrar_tablas()
 
     with TestClient(app) as cliente:
         comprobar_no_encontrado(cliente, 1)
 
 
-def test_ca29_primera_alta_si_no_existia_el_fichero():
-    storage.RUTA_DB.unlink()
+def test_ca29_primera_alta_si_no_habia_tablas():
+    borrar_tablas()
 
     with TestClient(app) as cliente:
         ana = dar_de_alta(cliente, datos_alta(ANA))
 
     assert ana["id"] == 1
-    assert leer_fichero()["empleados"] == [ANA]
+    assert leer_datos()["empleados"] == [ANA]
 
 
 @pytest.mark.parametrize(
@@ -1118,30 +1151,13 @@ def test_ca37_38_arranque_no_normaliza_los_datos(cambio):
     assert respuesta.json() == ANA | cambio
 
 
-# --- fichero dañado ---
+# --- base de datos dañada ---
 
 
-@pytest.mark.parametrize(
-    "danar",
-    [
-        pytest.param(cortar_fichero, id="cortado"),
-        pytest.param(
-            lambda: escribir_texto('{"empleados": [], "contratos": []}'), id="json"
-        ),
-    ],
-)
-def test_ca30_fichero_que_no_se_puede_leer_entero_impide_arrancar(danar):
-    escribir_empleados(ANA, LUIS, MARTA)
-    danar()
+def test_ca30_arranque_con_un_cargo_no_valido():
+    escribir_empleados(ANA | {"cargo": "director"})
 
-    comprobar_no_arranca(ValueError, "Fichero de datos dañado")
-
-
-def test_ca32_arranque_fallido_no_modifica_el_fichero():
-    escribir_empleados(ANA, LUIS, MARTA)
-    cortar_fichero()
-
-    comprobar_fichero_danado()
+    comprobar_base_danada()
 
 
 @pytest.mark.parametrize(
@@ -1155,19 +1171,11 @@ def test_ca32_arranque_fallido_no_modifica_el_fichero():
 def test_ca33_34_41_arranque_con_datos_que_incumplen_el_formato(empleados):
     escribir_empleados(*empleados, sin_restricciones=True)
 
-    comprobar_fichero_danado()
+    comprobar_base_danada()
 
 
 def test_ca33_arranque_sin_la_columna_email():
     escribir_empleados(ANA, sin_restricciones=True)
-    cambiar_fichero("ALTER TABLE empleados DROP COLUMN email")
+    cambiar_base("ALTER TABLE empleados DROP COLUMN email")
 
-    comprobar_fichero_danado()
-
-
-def test_ca40_arranque_con_un_fichero_de_0_bytes():
-    escribir_texto("")
-
-    comprobar_fichero_danado()
-
-    assert storage.RUTA_DB.read_bytes() == b""
+    comprobar_base_danada()

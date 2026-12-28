@@ -24,7 +24,7 @@ as they are, never translated:
 ## Project context
 
 - An API for a directory of employees and their employment contracts, built with FastAPI and
-  persisted in SQLite (see "Storage" in `AGENTS.md`).
+  persisted in PostgreSQL (see "Storage" in `AGENTS.md`).
 - `docs/PA01_act1.md` is the client's brief: assignment and rubric. **It is your starting point.**
 - **Sprint 0** is only the project's empty skeleton. It has no stories.
 - The users of the API are the company staff who manage employees and contracts. If a story needs
@@ -41,8 +41,8 @@ as they are, never translated:
 ## Where you write
 
 Only in `docs/backlog.md` and `docs/sprints/sprint-NN.md`. Use `Edit` on files that already exist; do
-not rewrite them in full. Never touch `docs/spec.md`, `docs/PA01_act1.md`, `app/`, `tests/`, `db/`,
-`scripts/` or `README.md`.
+not rewrite them in full. Never touch `docs/spec.md`, `docs/PA01_act1.md`, `app/`, `tests/`, `db/`
+or `README.md`.
 
 ## Modes
 

@@ -23,12 +23,14 @@ Origen: `docs/PA01_act1.md` y las ideas del humano. El sprint 0 (esqueleto) no t
 | HU-15 | Buscar empleados por nombre | Media | S | Terminada (sprint 05) |
 | HU-16 | Ver los contratos solapados | Baja | M | Terminada (sprint 05) |
 | HU-17 | Guardar los datos en una base de datos SQLite | Alta | M | Terminada (sprint 06) |
+| HU-18 | Guardar los datos en PostgreSQL | Alta | M | Terminada (sprint 07) |
 
 Estados: Pendiente, En sprint NN, Terminada (sprint NN), Descartada.
 
 El orden de la tabla es el orden propuesto. HU-01 a HU-10 son `Alta` porque las pide el enunciado. HU-11 a HU-16
 son **ideas del humano** (2026-12-28), que también confirmó su prioridad: ni el enunciado ni la rúbrica las exigen.
-HU-17 también es idea suya (2026-12-28), con prioridad `Alta` confirmada por él.
+HU-17 también es idea suya (2026-12-28), con prioridad `Alta` confirmada por él. HU-18 es otra idea suya (2026-12-28),
+descrita en `docs/criterios-postgresql.md`, también con prioridad `Alta` confirmada por él.
 
 ## Ajustes pendientes
 
@@ -45,8 +47,8 @@ Ninguno. Ya están hechos:
 Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
 usuario no gana nada nuevo, ni ajustes, porque tocan la spec o los tests. Los lleva a la spec el `arquitecto`.
 
-No queda nada pendiente: la spec v6.3 recoge todas las historias. Solo si algún día se reabre, conviene precisar RN-35 y P-48
-en los dos casos que señalan W-7 y W-9, en el cierre de `docs/sprints/sprint-06.md`.
+No queda nada pendiente: la spec v7.3 recoge todas las historias terminadas. Lo que W-7 y W-9 señalaban en el cierre de
+`docs/sprints/sprint-06.md` era sobre SQLite y ya no se aplica: RN-41 sustituye a RN-35, y P-48 sigue en vigor con PostgreSQL.
 
 ## Cobertura del enunciado
 
@@ -64,8 +66,8 @@ en los dos casos que señalan W-7 y W-9, en el cierre de `docs/sprints/sprint-06
 | `DELETE /empleados/{id}`: baja lógica (activo=False) | HU-07 |
 | `POST /empleados/{id}/contratos`: registrar un contrato | HU-08 |
 | `GET /empleados/{id}/contratos`: listar contratos, con filtro `vencidos=true` | HU-09, HU-10 |
-| Persistencia en `empleados.json`: carga al iniciar | HU-03; HU-17 cambia el fichero JSON por SQLite |
-| Persistencia en `empleados.json`: guarda tras cada cambio | HU-01, HU-06, HU-07, HU-08; HU-17 cambia el fichero JSON por SQLite |
+| Persistencia en `empleados.json`: carga al iniciar | HU-03; HU-17 cambia el fichero JSON por SQLite, y HU-18, SQLite por PostgreSQL |
+| Persistencia en `empleados.json`: guarda tras cada cambio | HU-01, HU-06, HU-07, HU-08; HU-17 cambia el fichero JSON por SQLite, y HU-18, SQLite por PostgreSQL |
 | Prueba con pytest: alta correcta de empleado | HU-01 |
 | Prueba con pytest: validación rechazada (email inválido o cargo no permitido) | HU-01 |
 | Prueba con pytest: listado con filtros | HU-05 |
@@ -89,6 +91,7 @@ Las pidió el humano el 2026-12-28, con el enunciado ya cubierto por completo. N
 | Consultar, corregir y anular un contrato | HU-11, HU-12, HU-13 |
 | Avisar de contratos solapados | HU-16 |
 | Guardar los datos en SQLite en vez de en un fichero JSON | HU-17 |
+| Guardar los datos en PostgreSQL en vez de en SQLite, con la conexión configurada fuera del código | HU-18 |
 
 El humano dio el motivo de HU-15 y confirmó el beneficio ("para…") de las demás el 2026-12-28.
 
@@ -99,7 +102,14 @@ El humano dio el motivo de HU-15 y confirmó el beneficio ("para…") de las dem
   en los contratos anulados (HU-13-C14).
 - **Listado de empleados (criterio 3):** HU-15 añade un filtro opcional; sin él, responde igual.
 - **Persistencia:** HU-17 se aparta del enunciado, que pide `empleados.json`. Ninguno de los cinco criterios de la rúbrica
-  nombra el JSON, y las respuestas no cambian. Es una decisión del humano, recogida en `AGENTS.md`.
+  nombra el JSON, y las respuestas no cambian. Es una decisión del humano, recogida en `AGENTS.md`. HU-18 también se
+  aparta, con PostgreSQL, y es igualmente una decisión suya recogida ahí.
+- **Pruebas (criterio 5):** la rúbrica pide que todas pasen al ejecutar `pytest`. Desde HU-18 hace falta un PostgreSQL en
+  marcha con la base de datos de los tests: sin él, la suite no se puede ejecutar. El proyecto no usa Docker ni scripts para
+  prepararlo: lo hace el humano por su cuenta. `README.md` explica qué hace falta. El humano ha decidido entregar la rama
+  `postgresql`, así que el riesgo sigue vigente y conviene avisar al evaluador. La versión del enunciado, en la rama `entrega`,
+  no cambia.
+- **Modelo Empleado (criterio 1):** HU-18 rechaza además un nombre con el carácter nulo. Lo que pide la rúbrica no cambia.
 
 ## Detalle
 
@@ -846,3 +856,116 @@ C18 en los dos.
   RN-33.
 - C6 vale también para la creación de C8: si se interrumpe, no debe quedar un fichero a medias que C9 o C10 den por dañado
   en el siguiente arranque. Tampoco debe quedar si la creación falla (C15).
+
+### HU-18 — Guardar los datos en PostgreSQL
+
+Como responsable de la API, quiero que los datos se guarden en PostgreSQL y que la conexión se configure fuera del código,
+para poder usar un servidor de base de datos sin cambiar el programa.
+
+**Origen:** idea del humano, descrita en `docs/criterios-postgresql.md`. Los criterios C1 a C12 son los suyos, con el mismo
+número; C4, C10 y C12 incluyen además lo que él precisó el 2026-12-28, y C13 y C14 recogen otras dos decisiones suyas de ese día.
+C15, y lo que se precisa en C4, C5, C7, C12 y C13, sale de las `P-xx` que aprobó después (ver la nota de la revisión de la spec).
+El rol "responsable de la API" también lo ha puesto él.
+
+**Criterios**
+
+Datos:
+- **HU-18-C1:** los empleados y los contratos se guardan en PostgreSQL, y la API deja de usar el fichero SQLite: si doy de
+  alta a Ana y le registro un contrato, los dos quedan en PostgreSQL y no se crea ni se modifica ningún fichero SQLite.
+- **HU-18-C2:** todas las consultas y los cambios responden igual que en el sprint 06, con los mismos datos, orden, códigos y
+  mensajes. La única excepción es C10. Por ejemplo, un email repetido se rechaza con el aviso de siempre, y si falla el alta
+  de Eva, a la que le tocaba el id 4, al repetirla recibe el 4.
+- **HU-18-C3:** si paro la API, o PostgreSQL, y los vuelvo a arrancar, los datos siguen ahí.
+
+Configuración:
+- **HU-18-C4:** la dirección, el usuario y la contraseña se leen de la variable `DATABASE_URL`, que puede estar en `.env`. Si
+  la variable ya existe en el sistema, manda sobre `.env`: con una dirección distinta en cada sitio, se usa la del sistema. Si
+  la del sistema está vacía, la API no arranca (C5), aunque `.env` tenga una correcta. Solo se lee el `.env` de la carpeta desde
+  la que se arranca la API: no se busca en otras. Las demás opciones que lleve la dirección se respetan, salvo los tiempos de
+  espera, que son siempre los de C8, C11 y C14.
+- **HU-18-C5:** si falta `DATABASE_URL` o está vacía, la API no arranca y el aviso dice qué variable falta. Si solo tiene
+  espacios, cuenta como vacía.
+- **HU-18-C6:** la contraseña no aparece en el código, en git, en los avisos ni en las respuestas. Por ejemplo, si la
+  contraseña es incorrecta, el aviso de C8 no la muestra.
+
+Arranque:
+- **HU-18-C7:** si la base de datos existe pero no tiene ninguna de las dos tablas, la API las crea vacías. Si ya están las
+  dos, no borra ni cambia nada. Si solo hay una, la API no arranca, avisa y no modifica la base de datos. Si no puede crearlas
+  (por ejemplo, porque la base de datos es de solo lectura), no arranca, avisa y no deja ninguna de las dos.
+- **HU-18-C8:** si no se puede conectar (servidor parado, contraseña incorrecta o base de datos inexistente), la API no
+  arranca y avisa en unos 5 segundos como mucho. La API no crea la base de datos: el servidor y las bases de datos los prepara
+  el humano por su cuenta, sin Docker ni scripts del proyecto.
+- **HU-18-C13:** si al arrancar ya hay datos guardados que no son válidos (por ejemplo, un contrato con salario 0) o a una tabla
+  le falta una columna, la API no arranca, avisa y no modifica la base de datos, igual que en el sprint 06. Cuentan los valores
+  guardados, no el tipo con que se declaró la columna: una columna de otro tipo, en una tabla sin filas, no impide arrancar.
+- **HU-18-C14:** si al arrancar otro programa tiene bloqueadas las tablas y no deja leerlas, la API espera unos 5 segundos. Si
+  el bloqueo termina durante la espera, arranca con normalidad. Si no, no arranca, avisa de que no puede leer los datos, no de
+  que estén dañados, y no modifica la base de datos. Si el bloqueo solo impide escribir, arranca. Todo igual que en el sprint 06.
+- **HU-18-C15:** cuando la API no arranca, el aviso distingue cinco problemas: falta `DATABASE_URL` o está vacía (C5), no se puede
+  conectar (C8), no se pueden crear las tablas (C7), no se pueden leer (C14) o la base de datos está dañada (C13, o C7 si solo hay
+  una tabla). Los tres últimos indican el nombre de la base de datos. El de conexión es el mismo para todas las causas: con el
+  servidor parado o con la contraseña incorrecta, pide revisar `DATABASE_URL` y que PostgreSQL esté en marcha, sin repetir el
+  error original.
+
+Fallos con la API en marcha:
+- **HU-18-C9:** si PostgreSQL se para, las peticiones reciben el mismo error 500 que hasta ahora. Cuando vuelve, la API
+  funciona sin reiniciarla. Un cambio que falla no deja nada a medias.
+- **HU-18-C10:** un nombre con el carácter nulo (`\u0000`) se rechaza con 422, tanto en el alta como en la actualización, y no
+  se guarda nada: si actualizo a Ana con el nombre "Ana\u0000López", queda como estaba. Solo se rechaza al guardar: buscar por
+  nombre un texto con ese carácter responde como hasta ahora.
+- **HU-18-C11:** si otro programa bloquea las tablas, la petición espera unos 5 segundos y después falla con 500.
+
+Seguridad de los tests:
+- **HU-18-C12:** los tests usan solo la base de datos de `TEST_DATABASE_URL` y nunca la de `DATABASE_URL`. Si su nombre no
+  acaba en `_test` (por ejemplo, "empleados"), la suite se para antes de borrar nada. También se para si falta
+  `TEST_DATABASE_URL` o si apunta a la misma base de datos que `DATABASE_URL`. Son la misma si coinciden el servidor, el puerto
+  (5432 si no se indica) y el nombre, aunque cambien el usuario o la contraseña; `localhost`, `127.0.0.1` y `::1` son el mismo
+  servidor. Solo se comparan las direcciones: el mismo servidor escrito con otros dos nombres distintos no se detecta. Si falta
+  `DATABASE_URL`, no hay nada que comparar y la suite sigue.
+
+**Choca con:** nada pendiente: la spec v7.3 ya describe PostgreSQL. Estos eran los choques; el propio humano pidió sustituir o
+eliminar estas reglas en `docs/criterios-postgresql.md`:
+- **RN-35 a RN-40, P-47 a P-54 y los CA sobre el fichero** (cortado, con 0 bytes, sin permisos, bloqueado, con el disco
+  lleno): hablan de SQLite. El `arquitecto` decide uno por uno si se elimina, se sustituye por C7 a C11, C14 o C15, o sigue en vigor
+  porque trata de los datos y no del fichero. C13 y C14 ya deciden una parte: los datos no válidos y las tablas que no se pueden
+  leer por un bloqueo siguen impidiendo arrancar.
+- **P-46 y P-55**, que esa lista no nombra, tratan de lo mismo: cuándo se crea el fichero y qué daños entre filas se detectan.
+  También hay menciones a SQLite en RN-15 y en las secciones 1 a 4 y 8 de la spec. El `arquitecto` las revisa igual.
+- **RN-04 y la sección 4:** hoy admiten un nombre con el carácter nulo; C10 lo rechaza.
+- **HU-17:** sigue `Terminada`, pero sus criterios sobre el fichero dejan de aplicarse donde C1 a C11 o C13 a C15 dicen otra cosa.
+- **`AGENTS.md`, "Storage":** no choca. Dice que `storage.crear_tablas()` nunca borra datos y que, al arrancar, solo se usa si no
+  existe ninguna de las dos tablas; con una sola, la API no arranca (C7). Llamada directamente, la función crea la tabla que
+  falte: lo ha decidido el humano (P-56 y CA-325 de la spec).
+- **Enunciado y rúbrica:** ver "Efecto en lo que evalúa la rúbrica".
+
+**Datos ya guardados:** no hay datos antiguos que migrar, según el humano. Se empieza con el directorio vacío, y un
+`db/empleados.db` anterior no se importa ni se toca.
+**Dudas:** ninguna.
+
+**Confirmado por el humano (2026-12-28):** la prioridad `Alta`; los datos no válidos ya guardados (C13); las tablas bloqueadas al
+arrancar, que siguen como hoy (C14); el carácter nulo solo se rechaza al guardar (C10); `DATABASE_URL` vacía en el sistema
+(C4 y C5), y cuándo se para la suite (C12). C14 se añadió con el sprint ya aprobado. También ha aclarado que el proyecto no usa Docker ni `scripts/` (C8).
+
+**Nota (revisión de la spec, 2026-12-28):** con el sprint ya aprobado, el humano ha aprobado P-57, P-59, P-61, P-62 y P-63 con los
+supuestos del `arquitecto`.
+- **Pasan a criterios:** P-57 precisa C13; P-59 es C15 y el fallo al crear las tablas de C7; P-61 precisa C4 y C5, y P-62, C12.
+  El texto exacto de los avisos está en P-59.
+- **P-63 no añade criterios:** dice cómo se comprueba, no qué hace la API. Los tests simulan que PostgreSQL está parado. La parada
+  de verdad (C3 y C9) la comprueba el humano una vez, a mano, durante el paso 7. Está hecha: el resultado, y quién comprobó cada
+  parte, está en el cierre de `docs/sprints/sprint-07.md`.
+
+**Fuera de la historia, según el humano:** usuarios y permisos en la API, pool de conexiones, varios procesos, migraciones con
+Alembic, copias de seguridad y despliegue en un servidor.
+
+**Aviso para el arquitecto:**
+- Las decisiones técnicas del humano (librería, tipos de las columnas, id nuevo, email repetido, conexiones e interfaz de los
+  tests) están en `docs/criterios-postgresql.md`.
+- **Datos no válidos con la API en marcha:** C13 solo habla del arranque. Hoy solo fallan las peticiones que necesitan esos datos
+  (HU-17-C12 y HU-17-C17), y C2 pide responder igual.
+- **Dos empleados guardados con el mismo email** no son datos no válidos para C13: la API arranca, como en HU-17-C11.
+- **Tablas bloqueadas al arrancar:** ya está decidido por el humano (C14): se mantiene lo de hoy, que está en RN-38, RN-40, P-50,
+  P-51 y P-52 de la spec. C11 trata de las peticiones.
+- **C6 y C8:** el error original de la conexión puede incluir parte de la dirección. Hay que comprobar que la contraseña no
+  sale tampoco en ese detalle, también con una dirección mal escrita.
+- **C9:** si la conexión se corta justo al confirmar un cambio, la API puede dar 500 sin saber si se ha guardado. Lo exigible es
+  que esté completo o no esté, como en HU-17-C6.

@@ -1,17 +1,19 @@
-"""Empleados y contratos, guardados en una base de datos SQLite.
+"""Empleados y contratos, guardados en una base de datos PostgreSQL.
 
-No hay ninguna copia de los datos en memoria. `RUTA_DB` se consulta en cada
-acceso, así que puede sustituirse por otra ruta, como hacen los tests.
+No hay ninguna copia de los datos en memoria. `URL_DB` se consulta en cada
+acceso, así que puede sustituirse por otra dirección, como hacen los tests.
 """
 
 import os
-import sqlite3
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from concurrent.futures import Future
 from datetime import date
 from itertools import combinations, groupby
-from pathlib import Path
+from threading import Thread
 from typing import Any
+
+import psycopg
+from dotenv import load_dotenv
+from psycopg.rows import DictRow, dict_row
 
 from app.models import (
     Cargo,
@@ -25,27 +27,33 @@ from app.models import (
     normalizar_nombre,
 )
 
-RUTA_DB: Path = Path("db/empleados.db")
+# Con la ruta, solo se lee el `.env` de la carpeta de trabajo; sin ella, se
+# buscaría a partir de la de `app/`. La variable del sistema manda (P-61).
+load_dotenv(".env")
+URL_DB: str = os.environ.get("DATABASE_URL", "")
+
+# Segundos que se espera como mucho para conectar (P-60).
+ESPERA_CONEXION: int = 5
 
 TABLAS: tuple[str, ...] = (
     """
     CREATE TABLE IF NOT EXISTS empleados (
-        id INTEGER PRIMARY KEY,
+        id BIGINT PRIMARY KEY,
         nombre TEXT NOT NULL,
         email TEXT NOT NULL,
         cargo TEXT NOT NULL,
-        activo INTEGER NOT NULL
+        activo BOOLEAN NOT NULL
     )
     """,
     """
     CREATE TABLE IF NOT EXISTS contratos (
-        id_contrato INTEGER PRIMARY KEY,
-        id_empleado INTEGER NOT NULL REFERENCES empleados (id),
-        fecha_inicio TEXT NOT NULL,
-        fecha_fin TEXT,
-        salario_anual REAL NOT NULL,
+        id_contrato BIGINT PRIMARY KEY,
+        id_empleado BIGINT NOT NULL REFERENCES empleados (id),
+        fecha_inicio DATE NOT NULL,
+        fecha_fin DATE,
+        salario_anual DOUBLE PRECISION NOT NULL,
         tipo TEXT NOT NULL,
-        anulado INTEGER NOT NULL
+        anulado BOOLEAN NOT NULL
     )
     """,
 )
@@ -56,183 +64,170 @@ SELECT_CONTRATOS: str = (
     "SELECT id_contrato, id_empleado, fecha_inicio, fecha_fin, "
     "salario_anual, tipo, anulado FROM contratos"
 )
-# Códigos de SQLite que indican un fichero dañado. Los demás, como un bloqueo
-# o la falta de permiso, indican que no se puede leer (P-50).
-ERRORES_DE_CONTENIDO: tuple[int, ...] = (
-    sqlite3.SQLITE_ERROR,
-    sqlite3.SQLITE_CORRUPT,
-    sqlite3.SQLITE_NOTADB,
+# Errores que indican unos datos dañados. `DataError` es, por ejemplo, el de
+# una fecha `infinity`. Los demás de `psycopg`, como un bloqueo o la falta de
+# permiso, indican que no se pueden leer (P-59).
+ERRORES_DE_CONTENIDO: tuple[type[Exception], ...] = (
+    ValueError,
+    psycopg.DataError,
+    psycopg.errors.UndefinedColumn,
+    psycopg.errors.UndefinedTable,
 )
 
 
-# El fichero de datos solo se abre con SQLite, nunca con `open()` ni con
-# `read_bytes()`: en Linux, al cerrarlo se soltarían los bloqueos que tuviera
-# sobre él otra conexión de este mismo proceso.
+def conectar() -> psycopg.Connection[DictRow]:
+    """Abre una conexión con la base de datos de `URL_DB`.
 
+    Con `with`, se cierra al salir. Cada sentencia se confirma sola, salvo
+    dentro de `transaction()`.
 
-@contextmanager
-def conectar(ruta: Path, modo: str = "rw") -> Iterator[sqlite3.Connection]:
-    """Abre una conexión con una base de datos y la cierra al terminar.
-
-    No confirma los cambios: lo hace quien la usa. El modo de diario es el de
-    por defecto, que no deja otros ficheros al terminar (RN-39).
-
-    Args:
-        ruta: Ruta de la base de datos.
-        modo: Modo de apertura de SQLite. Con `rw`, un fichero que se ha
-            borrado es un error; con `rwc`, se crea.
-
-    Yields:
-        La conexión, con las claves ajenas activadas.
+    Returns:
+        La conexión, que espera unos 5 segundos ante un bloqueo y devuelve
+        las filas como diccionarios.
 
     Raises:
-        sqlite3.Error: Si no se puede abrir el fichero.
+        OSError: Si no se puede conectar en unos 5 segundos. No incluye el
+            error original, que puede repetir la contraseña (RN-46).
+        ValueError: Si `URL_DB` está vacía.
     """
-    uri = f"{ruta.absolute().as_uri()}?mode={modo}"
-    with closing(sqlite3.connect(uri, uri=True)) as conexion:
-        conexion.row_factory = sqlite3.Row
-        conexion.execute("PRAGMA foreign_keys = ON")
-        yield conexion
+    url = URL_DB
+    if not url.strip():
+        raise ValueError("Falta la variable DATABASE_URL o está vacía")
+    futuro: Future[psycopg.Connection[DictRow]] = Future()
+
+    def intentar() -> None:
+        try:
+            conexion = psycopg.connect(
+                url,
+                connect_timeout=ESPERA_CONEXION,
+                autocommit=True,
+                row_factory=dict_row,
+            )
+            # Se fija aquí y no en `options`, que borraría las opciones de
+            # la dirección (P-61).
+            conexion.execute("SET lock_timeout = '5s'")
+        except Exception as error:
+            futuro.set_exception(error)
+        else:
+            futuro.set_result(conexion)
+
+    # `connect_timeout` cuenta por cada servidor de la dirección, y
+    # `localhost` puede ser dos. Con el hilo, el límite es para el conjunto.
+    Thread(target=intentar, daemon=True).start()
+    try:
+        return futuro.result(timeout=ESPERA_CONEXION)
+    except Exception:
+        futuro.add_done_callback(cerrar_conexion_tardia)
+        raise OSError(
+            "No se puede conectar con la base de datos: revisa DATABASE_URL "
+            "y que PostgreSQL esté en marcha"
+        ) from None
+
+
+def cerrar_conexion_tardia(
+    futuro: Future[psycopg.Connection[DictRow]],
+) -> None:
+    """Cierra una conexión que se abre cuando ya nadie la espera.
+
+    Args:
+        futuro: Resultado, ya terminado, del intento de conexión. Si es un
+            error, no hay nada que cerrar.
+    """
+    if futuro.exception() is None:
+        futuro.result().close()
+
+
+def hay_tablas() -> bool:
+    """Indica si la base de datos ya tiene alguna de las tablas de la API.
+
+    Returns:
+        `True` si existe `empleados`, `contratos` o las dos.
+
+    Raises:
+        OSError: Si no se puede conectar con la base de datos o leerla.
+        ValueError: Si `URL_DB` está vacía.
+    """
+    with conectar() as conexion:
+        nombre = conexion.info.dbname
+        try:
+            filas = conexion.execute(
+                "SELECT to_regclass('empleados') IS NOT NULL "
+                "OR to_regclass('contratos') IS NOT NULL AS hay"
+            ).fetchall()
+        except psycopg.Error as error:
+            raise OSError(
+                f"No se puede leer la base de datos: {nombre}"
+            ) from error
+    return bool(filas[0]["hay"])
 
 
 def crear_tablas() -> None:
-    """Crea la carpeta, el fichero de datos y las tablas que falten.
+    """Crea las tablas que falten, todas o ninguna.
 
     Nunca borra datos.
 
     Raises:
-        OSError: Si no se puede crear el fichero o alguna tabla.
+        OSError: Si no se puede conectar o crear alguna tabla.
+        ValueError: Si `URL_DB` está vacía.
     """
-    try:
-        if RUTA_DB.exists():
-            ejecutar_tablas(RUTA_DB, "rw")
-        else:
-            crear_fichero()
-    except (OSError, sqlite3.Error) as error:
-        raise OSError(
-            f"No se puede crear el fichero de datos: {RUTA_DB}"
-        ) from error
+    with conectar() as conexion:
+        nombre = conexion.info.dbname
+        try:
+            with conexion.transaction():
+                for tabla in TABLAS:
+                    conexion.execute(tabla)
+        except psycopg.Error as error:
+            raise OSError(
+                f"No se pueden crear las tablas en la base de datos: {nombre}"
+            ) from error
 
 
-def ejecutar_tablas(ruta: Path, modo: str) -> None:
-    """Crea en una base de datos las tablas que falten.
-
-    Args:
-        ruta: Ruta de la base de datos.
-        modo: Modo de apertura, como en `conectar`.
-
-    Raises:
-        sqlite3.Error: Si no se puede abrir o escribir el fichero.
-    """
-    # El segundo `conexion` confirma los cambios o, si hay un error, los
-    # deshace.
-    with conectar(ruta, modo) as conexion, conexion:
-        for tabla in TABLAS:
-            conexion.execute(tabla)
-
-
-def crear_fichero() -> None:
-    """Crea el fichero de datos, con las tablas vacías, completo o nada.
-
-    Lo prepara con un nombre temporal y le pone el definitivo al final: si
-    el proceso se interrumpe, no queda un fichero a medias (RN-37).
-
-    Raises:
-        OSError: Si no se puede crear la carpeta o el fichero, o si este ya
-            existe.
-        sqlite3.Error: Si no se pueden crear las tablas.
-    """
-    RUTA_DB.parent.mkdir(parents=True, exist_ok=True)
-    temporal = RUTA_DB.with_name(f"{RUTA_DB.name}.tmp")
-    borrar_temporales(temporal)
-    try:
-        ejecutar_tablas(temporal, "rwc")
-        # Si queda el diario de una base de datos borrada, SQLite metería sus
-        # datos antiguos en la nueva.
-        borrar_diario(RUTA_DB)
-        # `os.link` falla si ya hay un fichero de datos; `os.replace` lo
-        # sustituiría sin avisar.
-        os.link(temporal, RUTA_DB)
-    finally:
-        borrar_temporales(temporal)
-
-
-def borrar_temporales(temporal: Path) -> None:
-    """Borra, si existen, el fichero temporal y su diario.
-
-    Args:
-        temporal: Ruta del fichero temporal.
-
-    Raises:
-        OSError: Si alguno existe y no se puede borrar.
-    """
-    temporal.unlink(missing_ok=True)
-    borrar_diario(temporal)
-
-
-def borrar_diario(ruta: Path) -> None:
-    """Borra, si existe, el diario (`-journal`) de una base de datos.
-
-    Args:
-        ruta: Ruta de la base de datos, no la del diario.
-
-    Raises:
-        OSError: Si el diario existe y no se puede borrar.
-    """
-    ruta.with_name(f"{ruta.name}-journal").unlink(missing_ok=True)
-
-
-def comprobar_fichero() -> None:
-    """Comprueba el fichero de datos entero, sin cambiar sus datos.
+def comprobar_base() -> None:
+    """Comprueba la base de datos entera, sin cambiar sus datos.
 
     Solo se usa al arrancar: cada petición valida únicamente las filas que
     lee (P-53).
 
     Raises:
-        OSError: Si no se puede leer, por ejemplo porque está bloqueado o
-            falta el permiso.
-        ValueError: Si está dañado, es decir, si no cumple RN-35.
+        OSError: Si no se puede conectar o leer, por ejemplo porque las
+            tablas están bloqueadas o falta el permiso.
+        ValueError: Si está dañada, es decir, si no cumple RN-41, o si
+            `URL_DB` está vacía.
     """
-    danado = f"Fichero de datos dañado: {RUTA_DB}"
-    try:
-        with conectar(RUTA_DB) as conexion:
-            # Una sola transacción, para que las tres lecturas vean los
-            # mismos datos.
-            conexion.execute("BEGIN")
-            integridad = conexion.execute("PRAGMA integrity_check").fetchall()
-            empleados = [
-                leer_empleado(fila)
-                for fila in conexion.execute(SELECT_EMPLEADOS)
-            ]
-            contratos = [
-                leer_contrato(fila)
-                for fila in conexion.execute(SELECT_CONTRATOS)
-            ]
-    except sqlite3.Error as error:
-        # Un texto que no es UTF-8 da un error sin código, y es un daño.
-        codigo = getattr(error, "sqlite_errorcode", sqlite3.SQLITE_ERROR)
-        # SQLite puede dar un código extendido; el básico es su último byte.
-        if codigo & 0xFF in ERRORES_DE_CONTENIDO:
-            raise ValueError(danado) from error
-        raise OSError(
-            f"No se puede leer el fichero de datos: {RUTA_DB}"
-        ) from error
-    except ValueError as error:
-        raise ValueError(danado) from error
+    with conectar() as conexion:
+        nombre = conexion.info.dbname
+        danada = f"Base de datos dañada: {nombre}"
+        # Así, las dos lecturas de la transacción ven los mismos datos.
+        conexion.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        try:
+            with conexion.transaction():
+                empleados = [
+                    leer_empleado(fila)
+                    for fila in conexion.execute(SELECT_EMPLEADOS)
+                ]
+                contratos = [
+                    leer_contrato(fila)
+                    for fila in conexion.execute(SELECT_CONTRATOS)
+                ]
+        except ERRORES_DE_CONTENIDO as error:
+            raise ValueError(danada) from error
+        except psycopg.Error as error:
+            raise OSError(
+                f"No se puede leer la base de datos: {nombre}"
+            ) from error
     # Los ids repetidos y los contratos sin empleado se buscan aquí porque las
-    # tablas pueden no tener las restricciones que los impiden (P-47).
+    # tablas pueden no tener las restricciones que los impiden (P-57).
     ids = {empleado.id for empleado in empleados}
     ids_contrato = {contrato.id_contrato for contrato in contratos}
     if (
-        [fila[0] for fila in integridad] != ["ok"]
-        or len(ids) != len(empleados)
+        len(ids) != len(empleados)
         or len(ids_contrato) != len(contratos)
         or any(contrato.id_empleado not in ids for contrato in contratos)
     ):
-        raise ValueError(danado)
+        raise ValueError(danada)
 
 
-def leer_empleado(fila: sqlite3.Row) -> Empleado:
+def leer_empleado(fila: DictRow) -> Empleado:
     """Convierte una fila de la tabla `empleados` en un empleado.
 
     Args:
@@ -244,13 +239,11 @@ def leer_empleado(fila: sqlite3.Row) -> Empleado:
     Raises:
         ValueError: Si algún dato no es válido.
     """
-    datos: dict[str, Any] = dict(fila)
-    datos["cargo"] = Cargo(datos["cargo"])
-    datos["activo"] = leer_booleano(datos["activo"])
+    datos = fila | {"cargo": Cargo(fila["cargo"])}
     return Empleado.model_validate(datos, strict=True)
 
 
-def leer_contrato(fila: sqlite3.Row) -> Contrato:
+def leer_contrato(fila: DictRow) -> Contrato:
     """Convierte una fila de la tabla `contratos` en un contrato.
 
     No comprueba si existe su empleado.
@@ -264,66 +257,51 @@ def leer_contrato(fila: sqlite3.Row) -> Contrato:
     Raises:
         ValueError: Si algún dato no es válido.
     """
-    datos: dict[str, Any] = dict(fila)
-    datos["tipo"] = TipoContrato(datos["tipo"])
-    datos["anulado"] = leer_booleano(datos["anulado"])
+    # Pydantic admite un entero como `float`, también con `strict`.
+    if type(fila["salario_anual"]) is not float:
+        raise ValueError("El salario debe ser un número con decimales")
+    datos = fila | {"tipo": TipoContrato(fila["tipo"])}
     return Contrato.model_validate(datos, strict=True)
-
-
-def leer_booleano(valor: object) -> bool:
-    """Convierte en booleano el 0 o el 1 con que se guarda en SQLite.
-
-    Args:
-        valor: Valor leído de la base de datos.
-
-    Returns:
-        `True` si es 1 y `False` si es 0.
-
-    Raises:
-        ValueError: Si es cualquier otro valor.
-    """
-    # `type` y no solo la comparación, porque `1.0` y `True` son iguales a 1.
-    if type(valor) is not int or valor not in (0, 1):
-        raise ValueError("El valor debe ser 0 o 1")
-    return valor == 1
 
 
 def consultar(
     sentencia: str, valores: tuple[int | None, ...] = ()
-) -> list[sqlite3.Row]:
-    """Ejecuta una consulta en el fichero de datos.
+) -> list[DictRow]:
+    """Ejecuta una consulta en la base de datos.
 
     Args:
-        sentencia: Sentencia `SELECT`, con un `?` por cada valor.
+        sentencia: Sentencia `SELECT`, con un `%s` por cada valor.
         valores: Valores de la consulta, en el mismo orden.
 
     Returns:
         Las filas encontradas, sin validar.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
     """
-    with conectar(RUTA_DB) as conexion:
+    with conectar() as conexion:
         return conexion.execute(sentencia, valores).fetchall()
 
 
 def guardar(sentencia: str, valores: dict[str, Any]) -> None:
-    """Guarda un cambio en el fichero de datos, entero o nada.
+    """Guarda un cambio en la base de datos, entero o nada.
 
     Args:
-        sentencia: Sentencia `INSERT` o `UPDATE`, con un `:nombre` por cada
-            valor.
+        sentencia: Sentencia `INSERT` o `UPDATE`, con un `%(nombre)s` por
+            cada valor.
         valores: Valores del cambio, por su nombre.
 
     Raises:
-        OverflowError: Si un entero no cabe en SQLite.
-        sqlite3.Error: Si no se puede escribir el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede escribir en la base de datos, también
+            si un entero no cabe en un `BIGINT`.
         ValueError: Si el cambio no afecta a ninguna fila.
     """
     # La conexión es distinta de la que lee antes los datos: así, un 404 o un
-    # 409 no dependen de que se pueda escribir (P-51). El segundo `conexion`
-    # confirma el cambio o, si hay un error, lo deshace.
-    with conectar(RUTA_DB) as conexion, conexion:
+    # 409 no dependen de que se pueda escribir (P-51). Es una sola sentencia,
+    # que PostgreSQL confirma entera o, si hay un error, deshace.
+    with conectar() as conexion:
         if conexion.execute(sentencia, valores).rowcount == 0:
             raise ValueError("Los datos que se modifican ya no existen")
 
@@ -335,14 +313,14 @@ def limitar_id(id_buscado: int) -> int | None:
         id_buscado: Id de la petición, que puede ser cualquier entero.
 
     Returns:
-        El mismo id o, si no cabe en un entero de SQLite, `None`.
+        El mismo id o, si no cabe en un `BIGINT`, `None`.
     """
-    # Un entero mayor daría un `OverflowError`. `None` es `NULL`, que no
-    # coincide con ninguna fila: el id no existe (HU-17-C2).
+    # `None` es `NULL`, que no coincide con ninguna fila: el id no existe
+    # (HU-17-C2).
     return id_buscado if -(2**63) <= id_buscado < 2**63 else None
 
 
-def consultar_ids_y_emails() -> list[sqlite3.Row]:
+def consultar_ids_y_emails() -> list[DictRow]:
     """Lee el id y el email de todos los empleados.
 
     No valida los demás datos: ni el alta ni la actualización los necesitan
@@ -352,7 +330,8 @@ def consultar_ids_y_emails() -> list[sqlite3.Row]:
         Una fila por empleado, con las columnas `id` y `email`.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si algún id no es un entero o algún email no es un
             texto.
     """
@@ -372,7 +351,8 @@ def consultar_ids_de_contratos() -> list[int]:
         Los ids, sin un orden concreto.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si algún id no es un entero.
     """
     ids: list[int] = [
@@ -385,7 +365,7 @@ def consultar_ids_de_contratos() -> list[int]:
 
 
 def crear_empleado(datos: EmpleadoCrear) -> Empleado:
-    """Da de alta a un empleado activo y lo guarda en el fichero.
+    """Da de alta a un empleado activo y lo guarda.
 
     No comprueba si el email está repetido: lo hace antes quien la llama,
     con `existe_email`.
@@ -398,10 +378,10 @@ def crear_empleado(datos: EmpleadoCrear) -> Empleado:
         está vacío.
 
     Raises:
-        OverflowError: Si el id no cabe en un entero de SQLite. El empleado
-            no queda registrado.
-        sqlite3.Error: Si no se puede leer o escribir el fichero. El
-            empleado no queda registrado.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer o escribir en la base de datos,
+            también si el id no cabe en un `BIGINT`. El empleado no queda
+            registrado.
         ValueError: Si el id o el email de algún empleado guardado no es
             válido.
     """
@@ -411,7 +391,7 @@ def crear_empleado(datos: EmpleadoCrear) -> Empleado:
     )
     guardar(
         "INSERT INTO empleados (id, nombre, email, cargo, activo) "
-        "VALUES (:id, :nombre, :email, :cargo, :activo)",
+        "VALUES (%(id)s, %(nombre)s, %(email)s, %(cargo)s, %(activo)s)",
         empleado.model_dump(mode="json"),
     )
     return empleado
@@ -433,9 +413,10 @@ def actualizar_empleado(
         El empleado con los datos nuevos.
 
     Raises:
-        sqlite3.Error: Si no se puede escribir el fichero. El empleado no
-            cambia.
-        ValueError: Si el empleado ya no está en el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede escribir en la base de datos. El
+            empleado no cambia.
+        ValueError: Si el empleado ya no está en la base de datos.
     """
     return sustituir_empleado(Empleado(id=id_empleado, **datos.model_dump()))
 
@@ -452,9 +433,10 @@ def dar_de_baja(empleado: Empleado) -> Empleado:
         El empleado con `activo=False`.
 
     Raises:
-        sqlite3.Error: Si no se puede escribir el fichero. El empleado no
-            cambia.
-        ValueError: Si el empleado ya no está en el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede escribir en la base de datos. El
+            empleado no cambia.
+        ValueError: Si el empleado ya no está en la base de datos.
     """
     # Copia sin validar: los demás campos se conservan tal cual (RN-19).
     return sustituir_empleado(empleado.model_copy(update={"activo": False}))
@@ -470,13 +452,14 @@ def sustituir_empleado(nuevo: Empleado) -> Empleado:
         El mismo empleado que recibe.
 
     Raises:
-        sqlite3.Error: Si no se puede escribir el fichero. El empleado no
-            cambia.
-        ValueError: Si el empleado ya no está en el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede escribir en la base de datos. El
+            empleado no cambia.
+        ValueError: Si el empleado ya no está en la base de datos.
     """
     guardar(
-        "UPDATE empleados SET nombre = :nombre, email = :email, "
-        "cargo = :cargo, activo = :activo WHERE id = :id",
+        "UPDATE empleados SET nombre = %(nombre)s, email = %(email)s, "
+        "cargo = %(cargo)s, activo = %(activo)s WHERE id = %(id)s",
         nuevo.model_dump(mode="json"),
     )
     return nuevo
@@ -494,11 +477,13 @@ def existe_email(email: str, id_excluido: int | None = None) -> bool:
         `True` si ya hay un empleado con ese email, sin contar el excluido.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si el id o el email de algún empleado guardado no es
             válido.
     """
-    # Se compara en Python: `LOWER` de SQL solo cambia las letras ASCII.
+    # Se compara en Python: el resultado de `LOWER` en PostgreSQL depende de
+    # la configuración regional de la base de datos.
     return any(
         fila["email"].lower() == email.lower()
         for fila in consultar_ids_y_emails()
@@ -516,11 +501,12 @@ def obtener_empleado(id_empleado: int) -> Empleado | None:
         El empleado, activo o de baja, o `None` si no existe.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si el empleado guardado no es válido.
     """
     filas = consultar(
-        f"{SELECT_EMPLEADOS} WHERE id = ?", (limitar_id(id_empleado),)
+        f"{SELECT_EMPLEADOS} WHERE id = %s", (limitar_id(id_empleado),)
     )
     return leer_empleado(filas[0]) if filas else None
 
@@ -542,7 +528,8 @@ def listar_empleados(
         lista está vacía si ninguno cumple los filtros.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si algún empleado guardado no es válido.
     """
     # Se leen todos antes de filtrar: uno no válido es un error aunque los
@@ -560,7 +547,7 @@ def listar_empleados(
 
 
 def crear_contrato(id_empleado: int, datos: ContratoCrear) -> Contrato:
-    """Registra un contrato de un empleado y lo guarda en el fichero.
+    """Registra un contrato de un empleado y lo guarda.
 
     No comprueba si el empleado existe ni si está activo: lo hace antes
     quien la llama.
@@ -574,10 +561,10 @@ def crear_contrato(id_empleado: int, datos: ContratoCrear) -> Contrato:
         o 1 si no hay ninguno.
 
     Raises:
-        OverflowError: Si el id no cabe en un entero de SQLite. El contrato
-            no queda registrado.
-        sqlite3.Error: Si no se puede leer o escribir el fichero. El
-            contrato no queda registrado.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer o escribir en la base de datos,
+            también si el id no cabe en un `BIGINT`. El contrato no queda
+            registrado.
         ValueError: Si el id de algún contrato guardado no es válido.
     """
     contrato = Contrato(
@@ -588,8 +575,8 @@ def crear_contrato(id_empleado: int, datos: ContratoCrear) -> Contrato:
     guardar(
         "INSERT INTO contratos (id_contrato, id_empleado, fecha_inicio, "
         "fecha_fin, salario_anual, tipo, anulado) "
-        "VALUES (:id_contrato, :id_empleado, :fecha_inicio, "
-        ":fecha_fin, :salario_anual, :tipo, :anulado)",
+        "VALUES (%(id_contrato)s, %(id_empleado)s, %(fecha_inicio)s, "
+        "%(fecha_fin)s, %(salario_anual)s, %(tipo)s, %(anulado)s)",
         preparar_contrato(contrato),
     )
     return contrato
@@ -618,11 +605,12 @@ def obtener_contrato(id_contrato: int) -> Contrato | None:
         El contrato, anulado o no, o `None` si no existe.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si el contrato guardado no es válido.
     """
     filas = consultar(
-        f"{SELECT_CONTRATOS} WHERE id_contrato = ?",
+        f"{SELECT_CONTRATOS} WHERE id_contrato = %s",
         (limitar_id(id_contrato),),
     )
     return leer_contrato(filas[0]) if filas else None
@@ -642,9 +630,10 @@ def corregir_contrato(contrato: Contrato, datos: ContratoCrear) -> Contrato:
         El contrato con los datos nuevos y el mismo empleado.
 
     Raises:
-        sqlite3.Error: Si no se puede escribir el fichero. El contrato no
-            cambia.
-        ValueError: Si el contrato ya no está en el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede escribir en la base de datos. El
+            contrato no cambia.
+        ValueError: Si el contrato ya no está en la base de datos.
     """
     return sustituir_contrato(
         Contrato(
@@ -667,9 +656,10 @@ def anular_contrato(contrato: Contrato) -> Contrato:
         El contrato con `anulado=True`.
 
     Raises:
-        sqlite3.Error: Si no se puede escribir el fichero. El contrato no
-            cambia.
-        ValueError: Si el contrato ya no está en el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede escribir en la base de datos. El
+            contrato no cambia.
+        ValueError: Si el contrato ya no está en la base de datos.
     """
     # Copia sin validar: solo cambia la marca y los demás datos, que ya se
     # validaron, se conservan tal cual (RN-27).
@@ -686,14 +676,16 @@ def sustituir_contrato(nuevo: Contrato) -> Contrato:
         El mismo contrato que recibe.
 
     Raises:
-        sqlite3.Error: Si no se puede escribir el fichero. El contrato no
-            cambia.
-        ValueError: Si el contrato ya no está en el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede escribir en la base de datos. El
+            contrato no cambia.
+        ValueError: Si el contrato ya no está en la base de datos.
     """
     guardar(
-        "UPDATE contratos SET fecha_inicio = :fecha_inicio, "
-        "fecha_fin = :fecha_fin, salario_anual = :salario_anual, "
-        "tipo = :tipo, anulado = :anulado WHERE id_contrato = :id_contrato",
+        "UPDATE contratos SET fecha_inicio = %(fecha_inicio)s, "
+        "fecha_fin = %(fecha_fin)s, salario_anual = %(salario_anual)s, "
+        "tipo = %(tipo)s, anulado = %(anulado)s "
+        "WHERE id_contrato = %(id_contrato)s",
         preparar_contrato(nuevo),
     )
     return nuevo
@@ -729,7 +721,8 @@ def listar_contratos(
         lista está vacía si no hay ninguno.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si algún contrato guardado del empleado no es válido.
     """
     # Se leen todos los suyos antes de filtrar: uno no válido es un error
@@ -737,7 +730,7 @@ def listar_contratos(
     contratos = [
         leer_contrato(fila)
         for fila in consultar(
-            f"{SELECT_CONTRATOS} WHERE id_empleado = ?",
+            f"{SELECT_CONTRATOS} WHERE id_empleado = %s",
             (limitar_id(id_empleado),),
         )
     ]
@@ -777,7 +770,8 @@ def listar_contratos_por_fin(
         ninguno.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si algún contrato guardado no es válido.
     """
     contratos = [leer_contrato(fila) for fila in consultar(SELECT_CONTRATOS)]
@@ -804,7 +798,8 @@ def listar_solapes() -> list[Solape]:
         del mayor. La lista está vacía si no hay ninguno.
 
     Raises:
-        sqlite3.Error: Si no se puede leer el fichero.
+        OSError: Si no se puede conectar con la base de datos.
+        psycopg.Error: Si no se puede leer la base de datos.
         ValueError: Si algún contrato guardado no es válido.
     """
     contratos = [leer_contrato(fila) for fila in consultar(SELECT_CONTRATOS)]

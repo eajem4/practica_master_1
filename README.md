@@ -1,11 +1,11 @@
 # Directorio de empleados
 
-Versión ampliada. Añade a lo que pide la práctica las funciones del sprint 5 (HU-11 a HU-16): consultar, corregir y anular contratos, ver los que terminan entre dos fechas y los solapados, y buscar empleados por nombre. En el sprint 6 (HU-17), los datos pasan de un fichero JSON a una base de datos SQLite. Los agentes están en inglés desde el inicio del sprint 5. La versión que pide el enunciado está en la rama entrega.
+Versión ampliada. Añade a lo que pide la práctica las funciones del sprint 5 (HU-11 a HU-16): consultar, corregir y anular contratos, ver los que terminan entre dos fechas y los solapados, y buscar empleados por nombre. En el sprint 6 (HU-17), los datos pasan de un fichero JSON a una base de datos SQLite, y en el 7 (HU-18), a un servidor PostgreSQL. Los agentes están en inglés desde el inicio del sprint 5. La versión que pide el enunciado está en la rama entrega.
 
 API REST, hecha con FastAPI, para administrar los empleados de una empresa y sus contratos laborales.
-Los datos se guardan en una base de datos SQLite.
+Los datos se guardan en una base de datos PostgreSQL.
 
-Se desarrolla por sprints. Con los seis que tiene se puede:
+Se desarrolla por sprints. Con los siete que tiene se puede:
 
 - dar de alta a un empleado;
 - consultar un empleado por su id;
@@ -22,12 +22,17 @@ Se desarrolla por sprints. Con los seis que tiene se puede:
 Los sprints 1 a 4 cubren todo lo que pide el enunciado: ver
 [Correspondencia con la rúbrica](#correspondencia-con-la-rúbrica). El 5 añade ideas propias, que el enunciado no
 pide: buscar por nombre, consultar, corregir y anular un contrato, ver los que terminan entre dos fechas y ver los
-solapados. El 6 cambia el fichero JSON por SQLite, sin cambiar las respuestas de la API. Se ha desarrollado con agile,
-SDD y TDD, como se explica en [Metodología](#metodología). El plan completo está en [docs/backlog.md](docs/backlog.md).
+solapados. El 6 cambia el fichero JSON por SQLite, y el 7, SQLite por PostgreSQL. Las respuestas de la API son las
+mismas, salvo que el nombre de un empleado ya no puede llevar el carácter nulo. Se ha desarrollado con agile, SDD y TDD,
+como se explica en [Metodología](#metodología). El plan completo está en [docs/backlog.md](docs/backlog.md).
 
 ## Instalación
 
-Hace falta Python 3.13 o 3.14. Desde la carpeta del proyecto:
+Hacen falta Python 3.13 o 3.14 y un servidor PostgreSQL en marcha. Se ha probado con PostgreSQL 18.
+
+### 1. Dependencias
+
+Desde la carpeta del proyecto:
 
 ```bash
 python3 -m venv .venv
@@ -36,9 +41,42 @@ python3 -m venv .venv
 
 En Windows, usa `.venv\Scripts\python` en lugar de `.venv/bin/python` en todas las órdenes.
 
+### 2. Bases de datos
+
+Se necesitan dos, que la API no crea: una para la API y otra para las pruebas. En Linux, estas órdenes crean el usuario
+`empleados`, piden una contraseña para él y crean las dos bases de datos:
+
+```bash
+sudo -u postgres createuser --pwprompt empleados
+sudo -u postgres createdb --owner=empleados --encoding=UTF8 --template=template0 empleados
+sudo -u postgres createdb --owner=empleados --encoding=UTF8 --template=template0 empleados_test
+```
+
+En Windows, usa las mismas órdenes con `-U postgres` en lugar de `sudo -u postgres`; por ejemplo,
+`createuser -U postgres --pwprompt empleados`.
+
+Usa solo letras y números en la contraseña: otros símbolos, como `@` o `/`, romperían la dirección.
+
+### 3. Configuración
+
+Copia el fichero de ejemplo y cambia `cambiame` por tu contraseña:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Contenido |
+|---|---|
+| `DATABASE_URL` | Dirección de la base de datos de la API: `postgresql://usuario:contraseña@servidor:puerto/base` |
+| `TEST_DATABASE_URL` | Dirección de la base de datos de las pruebas. Su nombre debe acabar en `_test`, porque **las pruebas borran sus datos** |
+
+- Solo se lee el `.env` de la carpeta desde la que se arranca la API.
+- Si la variable también existe en el sistema, manda la del sistema, aunque esté vacía.
+- `.env` lleva la contraseña y no se sube a git.
+
 ## Uso
 
-Arranca la API desde la carpeta del proyecto:
+Con PostgreSQL en marcha, arranca la API desde la carpeta del proyecto. La primera vez crea las tablas:
 
 ```bash
 .venv/bin/python -m uvicorn app.main:app --reload
@@ -74,7 +112,7 @@ Los tres campos son obligatorios:
 
 | Campo | Condiciones |
 |---|---|
-| `nombre` | No puede estar vacío. Se guarda sin espacios al principio ni al final |
+| `nombre` | No puede estar vacío ni llevar el carácter nulo. Se guarda sin espacios al principio ni al final |
 | `email` | Debe ser válido y no estar repetido, sin distinguir mayúsculas. Se guarda en minúsculas |
 | `cargo` | `desarrollador`, `analista`, `manager` o `soporte` |
 
@@ -300,7 +338,7 @@ admite ningún parámetro.
 | `404` | No hay ningún empleado o ningún contrato con ese id |
 | `409` | Ya existe otro empleado con ese email, se registra un contrato de un empleado de baja o se corrige un contrato anulado |
 | `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la ruta no es un número entero, o si un listado recibe un filtro no válido o vacío o un parámetro desconocido, o le falta una fecha obligatoria |
-| `500` | No se ha podido guardar un cambio, y los datos anteriores se conservan. También si no se pueden leer los datos que necesita la petición: ver [Datos](#datos) |
+| `500` | No se ha podido guardar un cambio, y los datos anteriores se conservan. También si no se pueden leer los datos que necesita la petición, por ejemplo porque PostgreSQL está parado: ver [Datos](#datos) |
 
 Una petición rechazada no guarda nada. Si tiene varios errores, primero se avisa de los datos no válidos,
 después de que el empleado o el contrato no existe y por último del `409`: el email repetido al actualizar, el
@@ -308,43 +346,43 @@ empleado de baja al registrar un contrato o el contrato anulado al corregirlo.
 
 ## Datos
 
-Los empleados y sus contratos se guardan en `db/empleados.db`, una base de datos SQLite con dos tablas,
-`empleados` y `contratos`. No hace falta instalar nada: SQLite viene con Python. Cada petición lee los datos
-del fichero y cada cambio se guarda en el momento. Dar de baja a un empleado conserva sus contratos, y anular
-un contrato no lo borra: se guarda con `anulado` a 1.
+Los empleados y sus contratos se guardan en la base de datos PostgreSQL de `DATABASE_URL`, en dos tablas, `empleados` y
+`contratos`. Cada petición lee los datos de la base de datos y cada cambio se guarda en el momento. Dar de baja a un
+empleado conserva sus contratos, y anular un contrato no lo borra: se guarda con `anulado` a `true`.
+
+Los datos de versiones anteriores, en `db/empleados.db` o `db/empleados.json`, no se importan ni se modifican.
 
 Al arrancar:
 
-- **Si el fichero no existe**, la API lo crea vacío, y también la carpeta `db/` si falta. Los datos de un
-  `db/empleados.json` de versiones anteriores no se importan.
-- **Si el fichero está dañado**, la API no arranca, muestra `Fichero de datos dañado` con su ruta y no lo
-  modifica. Hay que corregirlo o restaurar una copia. También está dañado si le falta una tabla o si tiene
-  datos no válidos, como un salario 0, un id repetido o un contrato de un empleado que no existe.
-- **Si no se puede crear o leer**, por ejemplo por falta de permiso o porque otro programa lo tiene bloqueado,
-  la API tampoco arranca, y el aviso lo distingue de un fichero dañado: `No se puede crear el fichero de datos`
-  o `No se puede leer el fichero de datos`.
+- **Si no existe ninguna de las dos tablas**, la API las crea vacías.
+- **Si existen las dos**, comprueba todos los datos sin cambiarlos.
+- **Si solo existe una o hay datos no válidos**, como un salario 0, un id repetido o un contrato de un empleado que no
+  existe, la API no arranca y no modifica nada. Hay que corregir los datos o restaurar una copia.
 
-Para crear el fichero, el disco debe admitir enlaces duros. Algunos no los admiten, como las memorias USB en exFAT:
-ahí la API no puede crearlo y no arranca.
+Si la API no arranca, el aviso dice por qué:
+
+| Aviso | Qué revisar |
+|---|---|
+| `Falta la variable DATABASE_URL o está vacía` | El `.env`, y que se arranque desde la carpeta del proyecto |
+| `No se puede conectar con la base de datos` | Que PostgreSQL esté en marcha, y la dirección, el usuario y la contraseña. El aviso no muestra la dirección, para no enseñar la contraseña |
+| `No se pueden crear las tablas en la base de datos` | Que el usuario tenga permiso para crear tablas |
+| `No se puede leer la base de datos` | Que el usuario tenga permiso de lectura y que otro programa no tenga las tablas bloqueadas |
+| `Base de datos dañada` | Que estén las dos tablas, con todas sus columnas y con datos válidos |
 
 Con la API en marcha:
 
-- **Si un guardado falla o la API se cierra a medias**, no se pierde ni se mezcla ningún dato: quedan completos
-  los de antes o los de después del cambio. La protección no cubre un corte de luz.
-- **Si el fichero se borra o no se puede leer**, las peticiones que necesitan los datos responden `500` y no se
-  crea otro. Al terminar un bloqueo o recuperar el permiso se puede seguir sin reiniciar.
+- **Si PostgreSQL se para**, las peticiones que necesitan los datos responden `500`. Cuando vuelve, la API sigue
+  funcionando sin reiniciarla.
+- **Si un guardado falla o se corta a medias**, no se pierde ni se mezcla ningún dato: quedan completos los de antes o
+  los de después del cambio. Si la conexión se corta justo al confirmar, la respuesta puede ser `500` con el cambio ya
+  guardado: consulta el dato antes de repetirlo.
 - **Si se puede leer, pero no escribir**, las consultas funcionan y solo fallan los cambios.
-- **Si otro programa lo tiene bloqueado**, la API espera unos 5 segundos antes de fallar.
-- **Si aparece un daño**, solo fallan las peticiones que necesitan los datos dañados. El fichero entero se
+- **Si el servidor no contesta u otro programa tiene bloqueadas las tablas**, la API espera unos 5 segundos antes de
+  fallar.
+- **Si aparece un daño**, solo fallan las peticiones que necesitan los datos dañados. La base de datos entera se
   comprueba al arrancar.
 
-Para copiar, restaurar o editar el fichero con otro programa, para antes la API. Si al lado hay un
-`empleados.db-journal`, es de una escritura interrumpida, y SQLite lo necesita para recuperar los datos:
-
-- **Al hacer una copia**, arranca y para antes la API, para que los recupere, o copia los dos ficheros juntos.
-- **Al restaurar una copia**, aparta el fichero actual junto con su `empleados.db-journal`. Si ese diario se queda
-  al lado de la copia, la daña.
-- **Si solo queda el diario**, sin `empleados.db`, la API lo borra al crear el fichero nuevo.
+Las copias de seguridad se hacen con las herramientas de PostgreSQL, como `pg_dump`; la API no las hace.
 
 ## Pruebas
 
@@ -353,9 +391,12 @@ Para copiar, restaurar o editar el fichero con otro programa, para antes la API.
 .venv/bin/python -m mypy app
 ```
 
-Las pruebas usan un fichero temporal y no tocan `db/empleados.db`. Tardan unos 40 segundos, porque algunas
-esperan a que venza un bloqueo. En Windows se omiten las que simulan un disco lleno o una interrupción. Las que
-quitan permisos se omiten si el sistema no los aplica, como ocurre con `root`: ejecútalas con un usuario normal.
+Las pruebas necesitan PostgreSQL en marcha y usan solo la base de datos de `TEST_DATABASE_URL`, **cuyos datos borran**.
+Para no tocar la de la API, no se ejecuta ninguna si falta esa variable, si el nombre de la base de datos no acaba en
+`_test` o si es la misma que la de `DATABASE_URL`.
+
+Tardan unos 3 minutos, sobre todo porque algunas esperan a que venza un bloqueo. No ejecutes dos veces las pruebas a la
+vez: comparten la base de datos. Si tu servidor acepta cualquier contraseña, se omiten las que prueban una incorrecta.
 
 ## Estructura
 
@@ -365,8 +406,8 @@ quitan permisos se omiten si el sistema no los aplica, como ocurre con `root`: e
 | `app/models.py` | Modelos de datos y validaciones |
 | `app/routers/empleados.py` | Endpoints de empleados |
 | `app/routers/contratos.py` | Endpoints de contratos |
-| `app/storage.py` | Lectura y guardado de los datos en SQLite |
-| `db/empleados.db` | Datos guardados. Se crea al arrancar la API |
+| `app/storage.py` | Lectura y guardado de los datos en PostgreSQL |
+| `.env.example` | Ejemplo de configuración, para copiarlo como `.env` |
 | `tests/` | Pruebas |
 | `mypy.ini` | Configuración de la comprobación de tipos |
 | `docs/` | Enunciado, backlog, especificación y sprints |
@@ -382,10 +423,10 @@ proyecto, en [AGENTS.md](AGENTS.md).
 | 2. Modelo Contrato y relación con un empleado existente | `app/models.py`, `app/routers/contratos.py` | `test_ca105_registro_devuelve_201_y_el_contrato`, `test_ca111_registro_para_un_id_inexistente_da_404_y_no_guarda` |
 | 3. Endpoints de empleados: `POST`, `GET` lista, `GET` por id, `PUT` y `DELETE` | `app/routers/empleados.py` | `test_ca62_listado_devuelve_a_todos_los_dados_de_alta`, `test_ca22_39_id_inexistente_da_404`, `test_ca78_actualizacion_devuelve_y_conserva_los_datos_nuevos`, `test_ca96_baja_deja_al_empleado_inactivo_y_consultable` |
 | 4. Endpoints de contratos, con filtro `vencidos=true` | `app/routers/contratos.py` | `test_ca140_listado_solo_contiene_los_contratos_del_empleado`, `test_ca147_148_153_154_155_156_160_161_filtro_vencidos` |
-| 5. Pruebas con pytest y `TestClient` | `tests/` | 500 pruebas, todas en verde. Las cuatro que pide el enunciado: alta correcta (`test_ca01_…`), validación rechazada (`test_ca03_04_…`), listado con filtros (`test_ca71_filtros_combinados`) y registro de contrato (`test_ca105_…`) |
+| 5. Pruebas con pytest y `TestClient` | `tests/` | 506 pruebas, todas en verde. Necesitan PostgreSQL en marcha: ver [Instalación](#instalación). Las cuatro que pide el enunciado: alta correcta (`test_ca01_…`), validación rechazada (`test_ca03_04_…`), listado con filtros (`test_ca71_filtros_combinados`) y registro de contrato (`test_ca105_…`) |
 
-El enunciado también pide guardar los datos en `empleados.json`. Esta versión los guarda en SQLite por decisión
-propia; la que usa JSON está en la rama `entrega`. La persistencia está en `app/storage.py`, y la comprueban, por ejemplo,
+El enunciado también pide guardar los datos en `empleados.json`. Esta versión los guarda en PostgreSQL por decisión
+propia; la que usa JSON, y no necesita ningún servidor, está en la rama `entrega`. La persistencia está en `app/storage.py`, y la comprueban, por ejemplo,
 `test_ca10_alta_se_conserva_al_volver_a_arrancar` y `test_ca108_contratos_se_conservan_al_volver_a_arrancar`.
 
 ## Decisiones donde el enunciado no era claro
@@ -399,7 +440,7 @@ propia; la que usa JSON está en la rama `entrega`. La persistencia está en `ap
 | ¿Se puede registrar un contrato a un empleado de baja? | No: se responde `409`. Sus contratos anteriores se conservan | Primero hay que reactivarlo |
 | ¿Cuándo está vencido un contrato? | Cuando su `fecha_fin` es anterior a hoy | El último día todavía está en vigor |
 | ¿`prácticas` lleva tilde? | Sí | Es como lo escribe el enunciado |
-| ¿Dónde van los ficheros? | El código, en el paquete `app/`, y los datos, en `db/empleados.db` | El enunciado recomienda una estructura; se respeta la división y se separan código, datos y pruebas |
+| ¿Dónde van los ficheros? | El código, en el paquete `app/`, y los datos, en PostgreSQL, fuera del proyecto | El enunciado recomienda una estructura; se respeta la división y se separan código, datos y pruebas |
 
 El resto de las decisiones está en la sección 9 de [docs/spec.md](docs/spec.md).
 
@@ -411,8 +452,9 @@ hace en cada momento, **SDD** define con exactitud qué debe hacer y **TDD** com
 ### Agile: trabajo por sprints
 
 El enunciado se convirtió en diez historias de usuario, repartidas en cuatro sprints. Después se añadieron seis más,
-con ideas propias, en un quinto sprint, y una en el sexto, para guardar los datos en SQLite. Todas están en [docs/backlog.md](docs/backlog.md), y cada sprint termina con
-una versión que funciona:
+con ideas propias, en un quinto sprint, y otras dos para cambiar dónde se guardan los datos: SQLite en el sexto y
+PostgreSQL en el séptimo. Todas están en [docs/backlog.md](docs/backlog.md), y cada sprint termina con una versión que
+funciona:
 
 | Sprint | Objetivo | Historias | Pruebas acumuladas |
 |---|---|---|---|
@@ -422,6 +464,7 @@ una versión que funciona:
 | [4](docs/sprints/sprint-04.md) | Registrar y consultar contratos | HU-08 a HU-10 | 228 |
 | [5](docs/sprints/sprint-05.md) | Consultar, corregir y anular contratos, ver los que terminan entre dos fechas y los solapados, y buscar empleados por nombre | HU-11 a HU-16 | 413 |
 | [6](docs/sprints/sprint-06.md) | Guardar los datos en SQLite, sin cambiar las respuestas de la API | HU-17 | 500 |
+| [7](docs/sprints/sprint-07.md) | Guardar los datos en un servidor PostgreSQL, configurado fuera del código | HU-18 | 506 |
 
 Antes hubo un sprint 0, con el esqueleto vacío del proyecto. Cada sprint se cerró con una revisión de lo que había
 funcionado y de lo que convenía cambiar. Por ejemplo, en el sprint 1 la especificación se reabrió varias veces por

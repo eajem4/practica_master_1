@@ -7,3 +7,5 @@ db/*.tmp-journal
 
 db/*.db
 db/*.db-journal
+
+.env

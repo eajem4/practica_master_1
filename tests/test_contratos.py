@@ -22,7 +22,6 @@ from tests.utilidades import (
     TEMPORAL_ANA,
     TEMPORAL_LUIS,
     TEMPORAL_MARTA,
-    abrir_fichero,
     alta_con_literal,
     anulado,
     anular_contrato,
@@ -33,13 +32,14 @@ from tests.utilidades import (
     comprobar_422_de_un_parametro,
     comprobar_422_de_varios,
     comprobar_422_reducido,
+    comprobar_base_danada,
     comprobar_contrato,
     comprobar_contrato_como_estaba,
     comprobar_contrato_no_encontrado,
     comprobar_empleado,
-    comprobar_fichero_danado,
     comprobar_listado,
     comprobar_registrado,
+    conectar,
     corregir_contrato,
     dar_de_alta,
     datos_actualizacion,
@@ -51,7 +51,8 @@ from tests.utilidades import (
     escribir_empleados,
     fijar_hoy,
     guardado_que_falla,
-    leer_fichero,
+    leer_contenido,
+    leer_datos,
     registrar_contrato,
     sin_campo,
 )
@@ -82,7 +83,7 @@ def test_ca106_registro_acepta_cada_tipo(cliente_con_guardados, tipo):
 def test_ca107_registro_se_guarda_en_el_fichero_sin_parar_la_api(cliente_con_guardados):
     registrar_contrato(cliente_con_guardados, TEMPORAL_ANA)
 
-    assert leer_fichero() == {
+    assert leer_datos() == {
         "empleados": [ANA, LUIS, MARTA],
         "contratos": [TEMPORAL_ANA],
     }
@@ -97,7 +98,7 @@ def test_ca108_contratos_se_conservan_al_volver_a_arrancar():
         nuevo = registrar_contrato(cliente, INDEFINIDO_LUIS)
 
     assert nuevo["id_contrato"] == 2
-    assert leer_fichero()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_LUIS]
+    assert leer_datos()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_LUIS]
 
 
 def test_ca109_ids_consecutivos_entre_todos_los_empleados(cliente_con_guardados):
@@ -149,46 +150,46 @@ def test_ca128_129_registro_ignora_los_campos_que_sobran(cliente_con_guardados, 
     )
 
     comprobar_registrado(respuesta, TEMPORAL_ANA)
-    assert leer_fichero()["contratos"] == [TEMPORAL_ANA]
+    assert leer_datos()["contratos"] == [TEMPORAL_ANA]
 
 
 def test_ca131_registro_con_guardado_fallido_da_500_y_deja_libre_el_id(
     cliente_con_guardados,
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     with guardado_que_falla():
         respuesta = enviar_contrato(cliente_con_guardados, 1, datos_contrato(TEMPORAL_ANA))
 
     assert respuesta.status_code == 500, respuesta.text
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
     assert registrar_contrato(cliente_con_guardados, TEMPORAL_ANA)["id_contrato"] == 1
-    assert leer_fichero()["contratos"] == [TEMPORAL_ANA]
+    assert leer_datos()["contratos"] == [TEMPORAL_ANA]
 
 
 # --- registro: empleado que no lo admite ---
 
 
 def test_ca111_registro_para_un_id_inexistente_da_404_y_no_guarda(cliente_con_guardados):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_contrato(cliente_con_guardados, 4, datos_contrato(TEMPORAL_ANA))
 
     assert respuesta.status_code == 404
     assert respuesta.json() == NO_ENCONTRADO
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 def test_ca112_registro_para_un_empleado_de_baja_da_409_y_no_guarda(
     cliente_con_guardados,
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_contrato(cliente_con_guardados, 3, datos_contrato(TEMPORAL_MARTA))
 
     assert respuesta.status_code == 409, respuesta.text
     assert respuesta.json() == EMPLEADO_DE_BAJA
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 @pytest.mark.parametrize(
@@ -293,12 +294,12 @@ def test_ca132_registro_con_id_no_entero_da_422(cliente_con_guardados):
 def test_ca114_115_116_117_118_121_123_125_163_dato_no_valido_da_422_y_no_guarda(
     cliente_con_guardados, campo, datos
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_contrato(cliente_con_guardados, 1, datos)
 
     comprobar_422_de_un_campo(respuesta, campo)
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 @pytest.mark.parametrize(
@@ -327,16 +328,16 @@ def test_ca114_115_116_117_118_121_123_125_163_dato_no_valido_da_422_y_no_guarda
 def test_ca124_130_dato_que_no_se_puede_devolver_da_422_reducido_y_no_guarda(
     cliente_con_guardados, campo, datos
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_contrato(cliente_con_guardados, 1, datos)
 
     comprobar_422_reducido(respuesta, campo)
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 def test_ca162_422_avisa_de_todos_los_datos_no_validos(cliente_con_guardados):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
     datos = datos_contrato(TEMPORAL_ANA, tipo="becario", salario_anual=0)
 
     respuesta = enviar_contrato(cliente_con_guardados, 1, datos)
@@ -344,7 +345,7 @@ def test_ca162_422_avisa_de_todos_los_datos_no_validos(cliente_con_guardados):
     comprobar_422(respuesta)
     campos = sorted(error["loc"] for error in respuesta.json()["detail"])
     assert campos == [["body", "salario_anual"], ["body", "tipo"]]
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 # --- registro: fecha de fin ---
@@ -387,7 +388,7 @@ def test_ca133_alta_conserva_los_contratos():
     with api_con_contratos(TEMPORAL_ANA, INDEFINIDO_LUIS) as cliente:
         dar_de_alta(cliente, ALTA_EVA)
 
-    assert leer_fichero()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_LUIS]
+    assert leer_datos()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_LUIS]
 
 
 def test_ca134_actualizacion_conserva_los_contratos():
@@ -397,7 +398,7 @@ def test_ca134_actualizacion_conserva_los_contratos():
         )
 
     assert respuesta.status_code == 200, respuesta.text
-    assert leer_fichero()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_LUIS]
+    assert leer_datos()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_LUIS]
 
 
 def test_ca135_baja_conserva_los_contratos():
@@ -405,7 +406,7 @@ def test_ca135_baja_conserva_los_contratos():
         respuesta = cliente.delete("/empleados/1")
 
     assert respuesta.status_code == 200, respuesta.text
-    assert leer_fichero()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_LUIS]
+    assert leer_datos()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_LUIS]
 
 
 # --- listado ---
@@ -811,7 +812,7 @@ def test_ca174_correccion_sustituye_los_cuatro_datos(cliente_con_contratos):
 def test_ca175_correccion_se_guarda_en_el_fichero_sin_parar_la_api(cliente_con_contratos):
     corregir_contrato(cliente_con_contratos, TEMPORAL_ANA, salario_anual=26000)
 
-    assert leer_fichero() == {
+    assert leer_datos() == {
         "empleados": [ANA, LUIS, MARTA],
         "contratos": [
             TEMPORAL_ANA_CORREGIDO,
@@ -873,7 +874,7 @@ def test_ca176_correccion_se_conserva_al_volver_a_arrancar():
 def test_ca177_178_179_180_correccion_no_valida_da_422_y_no_cambia_nada(
     cliente_con_contratos, campo, datos
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_correccion(cliente_con_contratos, 1, datos)
 
@@ -899,7 +900,7 @@ def test_ca177_178_179_180_correccion_no_valida_da_422_y_no_cambia_nada(
 def test_ca181_correccion_que_no_se_puede_devolver_da_422_reducido(
     cliente_con_contratos, campo, datos
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_correccion(cliente_con_contratos, 1, datos)
 
@@ -936,13 +937,13 @@ def test_ca183_corregir_a_indefinido_quita_la_fecha_de_fin(
 def test_ca184_corregir_un_contrato_inexistente_da_404_y_no_crea_nada(
     cliente_con_contratos,
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_correccion(cliente_con_contratos, 5, datos_contrato(TEMPORAL_ANA))
 
     comprobar_contrato_no_encontrado(respuesta)
     comprobar_contrato_no_encontrado(cliente_con_contratos.get("/contratos/5"))
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 def test_ca185_datos_no_validos_prevalecen_sobre_contrato_inexistente(
@@ -972,7 +973,7 @@ def test_ca187_correccion_ignora_campos_desconocidos(cliente_con_contratos):
     respuesta = enviar_correccion(cliente_con_contratos, 1, datos)
 
     comprobar_contrato(respuesta, TEMPORAL_ANA_CORREGIDO)
-    assert b"departamento" not in storage.RUTA_DB.read_bytes()
+    assert "departamento" not in str(leer_contenido())
 
 
 def test_ca188_correccion_admite_que_el_contrato_quede_solapado():
@@ -993,7 +994,7 @@ def test_ca189_correccion_con_el_empleado_de_baja_no_lo_cambia(cliente_con_contr
 def test_ca190_correccion_con_guardado_fallido_da_500_y_no_cambia_nada(
     cliente_con_contratos,
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
     datos = datos_contrato(TEMPORAL_ANA, salario_anual=26000)
 
     with guardado_que_falla():
@@ -1025,7 +1026,7 @@ def test_ca192_anulacion_devuelve_y_conserva_el_contrato_anulado(cliente_con_con
 def test_ca193_anulacion_se_guarda_en_el_fichero_sin_parar_la_api(cliente_con_contratos):
     anular_contrato(cliente_con_contratos, TEMPORAL_ANA)
 
-    assert leer_fichero() == {
+    assert leer_datos() == {
         "empleados": [ANA, LUIS, MARTA],
         "contratos": [
             anulado(TEMPORAL_ANA),
@@ -1049,12 +1050,12 @@ def test_ca194_anulacion_se_conserva_al_volver_a_arrancar():
 def test_ca195_anular_un_contrato_inexistente_da_404_y_no_cambia_nada(
     cliente_con_contratos,
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = cliente_con_contratos.delete("/contratos/5")
 
     comprobar_contrato_no_encontrado(respuesta)
-    assert storage.RUTA_DB.read_bytes() == contenido_antes
+    assert leer_contenido() == contenido_antes
 
 
 def test_ca196_anular_un_contrato_ya_anulado_se_acepta(cliente_con_contratos):
@@ -1083,7 +1084,7 @@ def test_ca198_anulacion_con_el_empleado_de_baja_no_lo_cambia(cliente_con_contra
 def test_ca199_anulacion_con_guardado_fallido_da_500_y_no_cambia_nada(
     cliente_con_contratos,
 ):
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     with guardado_que_falla():
         respuesta = cliente_con_contratos.delete("/contratos/1")
@@ -1107,7 +1108,7 @@ def test_ca201_203_corregir_un_contrato_anulado_da_409_y_no_cambia_nada(
     cliente_con_contratos, cambios
 ):
     anular_contrato(cliente_con_contratos, TEMPORAL_ANA)
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_correccion(
         cliente_con_contratos, 1, datos_contrato(TEMPORAL_ANA, **cambios)
@@ -1122,7 +1123,7 @@ def test_ca201_203_corregir_un_contrato_anulado_da_409_y_no_cambia_nada(
 
 def test_ca202_datos_no_validos_prevalecen_sobre_contrato_anulado(cliente_con_contratos):
     anular_contrato(cliente_con_contratos, TEMPORAL_ANA)
-    contenido_antes = storage.RUTA_DB.read_bytes()
+    contenido_antes = leer_contenido()
 
     respuesta = enviar_correccion(
         cliente_con_contratos, 1, datos_contrato(TEMPORAL_ANA, salario_anual=0)
@@ -1148,9 +1149,9 @@ def test_ca204_correccion_ignora_anulado(cliente_con_contratos, marca):
 
     comprobar_contrato(respuesta, esperado)
     comprobar_contrato(cliente_con_contratos.get("/contratos/3"), esperado)
-    with abrir_fichero("ro") as conexion:
+    with conectar() as conexion:
         marcas = conexion.execute("SELECT anulado FROM contratos").fetchall()
-    assert marcas == [(0,)] * 4
+    assert marcas == [(False,)] * 4
 
 
 @pytest.mark.parametrize(
@@ -1162,7 +1163,7 @@ def test_ca205_registro_ignora_anulado(cliente_con_guardados, marca):
     )
 
     comprobar_registrado(respuesta, TEMPORAL_ANA)
-    assert leer_fichero()["contratos"] == [TEMPORAL_ANA]
+    assert leer_datos()["contratos"] == [TEMPORAL_ANA]
 
 
 def test_ca206_marca_del_fichero_se_ve_al_consultar():
@@ -1195,7 +1196,7 @@ def test_ca207_cambiar_empleados_conserva_los_anulados(peticion, codigo):
         respuesta = peticion(cliente)
 
     assert respuesta.status_code == codigo, respuesta.text
-    assert leer_fichero()["contratos"] == contratos
+    assert leer_datos()["contratos"] == contratos
 
 
 @pytest.mark.parametrize(
@@ -1221,7 +1222,7 @@ def test_ca208_cambiar_otros_contratos_conserva_los_anulados(peticion, codigo):
         respuesta = peticion(cliente)
 
     assert respuesta.status_code == codigo, respuesta.text
-    assert leer_fichero()["contratos"][0] == anulado(TEMPORAL_ANA)
+    assert leer_datos()["contratos"][0] == anulado(TEMPORAL_ANA)
 
 
 # --- contratos que terminan entre dos fechas ---
@@ -1564,10 +1565,10 @@ def test_ca223_marca_false_del_fichero_no_se_vuelve_a_guardar():
     with TestClient(app) as cliente:
         registrar_contrato(cliente, INDEFINIDO_ANA)
 
-    assert leer_fichero()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_ANA]
+    assert leer_datos()["contratos"] == [TEMPORAL_ANA, INDEFINIDO_ANA]
 
 
-# --- fichero dañado ---
+# --- base de datos dañada ---
 
 
 @pytest.mark.parametrize(
@@ -1584,8 +1585,8 @@ def test_ca223_marca_false_del_fichero_no_se_vuelve_a_guardar():
         pytest.param([ANA], [sin_campo(TEMPORAL_ANA, "tipo")], id="ca139-sin-tipo"),
         pytest.param(
             [ANA],
-            [TEMPORAL_ANA | {"fecha_inicio": "2026-01-01T00:00:00"}],
-            id="ca139-fecha-inicio-con-hora",
+            [TEMPORAL_ANA | {"fecha_inicio": "infinity"}],
+            id="ca139-fecha-inicio-infinita",
         ),
         pytest.param(
             [ANA], [TEMPORAL_ANA | {"fecha_fin": None}], id="ca139-temporal-sin-fin"
@@ -1598,8 +1599,11 @@ def test_ca223_marca_false_del_fichero_no_se_vuelve_a_guardar():
         pytest.param([ANA], [TEMPORAL_ANA | {"salario_anual": 0}], id="ca139-salario-0"),
         pytest.param(
             [ANA],
-            [TEMPORAL_ANA | {"salario_anual": float("inf")}],
+            [TEMPORAL_ANA | {"salario_anual": "Infinity"}],
             id="ca139-salario-infinito",
+        ),
+        pytest.param(
+            [ANA], [TEMPORAL_ANA | {"salario_anual": "NaN"}], id="ca139-salario-nan"
         ),
     ],
 )
@@ -1608,22 +1612,13 @@ def test_ca137_138_139_arranque_con_contratos_que_incumplen_el_formato(
 ):
     escribir_datos(empleados, contratos, sin_restricciones=True)
 
-    comprobar_fichero_danado()
+    comprobar_base_danada()
 
 
-@pytest.mark.parametrize(
-    "marca",
-    [
-        pytest.param("quizás", id="texto"),
-        pytest.param("true", id="true-como-texto"),
-        pytest.param(2, id="2"),
-        pytest.param(None, id="null"),
-    ],
-)
-def test_ca220_arranque_con_una_marca_no_valida(marca):
-    escribir_datos([ANA], [TEMPORAL_ANA | {"anulado": marca}], sin_restricciones=True)
+def test_ca220_arranque_con_la_marca_a_null():
+    escribir_datos([ANA], [TEMPORAL_ANA | {"anulado": None}], sin_restricciones=True)
 
-    comprobar_fichero_danado()
+    comprobar_base_danada()
 
 
 @pytest.mark.parametrize(
@@ -1636,4 +1631,4 @@ def test_ca220_arranque_con_una_marca_no_valida(marca):
 def test_ca224_arranque_con_un_anulado_que_incumple_el_formato(cambio):
     escribir_datos([ANA], [anulado(TEMPORAL_ANA) | cambio], sin_restricciones=True)
 
-    comprobar_fichero_danado()
+    comprobar_base_danada()

@@ -30,10 +30,10 @@ as they are, never translated:
 2. Read `AGENTS.md`, `docs/spec.md`, `docs/sprints/sprint-NN.md` (tasks `S<n>-Txx`), all of `app/`
    and the tests for the sprint's CAs.
 3. Check that the spec is `Aprobada`. If it is not, stop and say so.
-4. Count what `db/empleados.db` holds, with the command in `AGENTS.md`. If there are employees or contracts, stop and warn the human
-   before running anything: the tests could delete them.
+4. Check the test database with the command in `AGENTS.md`. If it does not connect or its name does not end in `_test`, stop and warn the human
+   before running anything: the tests delete its data.
 5. Run `.venv/bin/python -m pytest -q` (on Windows, `.venv\Scripts\python -m pytest -q`). Only
-   tests from the sprint should fail. If any earlier one fails, stop and say so. In sprint 06
+   tests from the sprint should fail. If any earlier one fails, stop and say so. In sprint 07
    the earlier ones may fail too ("Storage" section of `AGENTS.md`); you finish with all of them green.
 
 ## How you work
