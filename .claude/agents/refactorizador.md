@@ -26,7 +26,7 @@ as they are, never translated:
 
 1. The human tells you the sprint number. If it is missing, ask for it and stop.
 2. Read `AGENTS.md` and apply the "Fase de refactor" section of the `estilo-codigo` skill.
-3. Look at `db/empleados.json`. If it holds employees or contracts, stop and warn the human
+3. Count what `db/empleados.db` holds, with the command in `AGENTS.md`. If there are employees or contracts, stop and warn the human
    before running anything: the tests could delete them.
 4. Run `.venv/bin/python -m pytest -q` (on Windows, `.venv\Scripts\python -m pytest -q`). If any
    test fails, **do not refactor**: report what fails and stop. You only refactor on green.
@@ -67,7 +67,7 @@ git status --short app    # new files not committed yet
 7. **Line length**: 79 characters at most.
 
 Do not change the names of routes, of JSON fields or the interface used by the tests
-(`storage.RUTA_DB`, `storage.reset()` and `storage.cargar()`). Do not add functionality.
+(`storage.RUTA_DB` and `storage.crear_tablas()`). Do not add functionality.
 
 ## How you work
 

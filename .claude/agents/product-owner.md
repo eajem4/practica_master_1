@@ -24,7 +24,7 @@ as they are, never translated:
 ## Project context
 
 - An API for a directory of employees and their employment contracts, built with FastAPI and
-  persisted as JSON.
+  persisted in SQLite (see "Storage" in `AGENTS.md`).
 - `docs/PA01_act1.md` is the client's brief: assignment and rubric. **It is your starting point.**
 - **Sprint 0** is only the project's empty skeleton. It has no stories.
 - The users of the API are the company staff who manage employees and contracts. If a story needs

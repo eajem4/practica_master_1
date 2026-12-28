@@ -93,8 +93,8 @@ question.
 - If a story contradicts a `P-xx` or `RN-xx`, the old one is not deleted: it is marked as replaced and
   a new one is created, approved by the human.
 - If a story changes something the rubric assesses, the human is warned before continuing.
-- Every new field in `db/empleados.json` is optional, has a default value or includes a migration,
-  and a CA checks that a file in the previous format loads.
+- Every change to the tables of `db/empleados.db` includes a migration, and a CA checks that a
+  database with the previous tables still works.
 - **A change in behaviour always enters through the spec, never directly through the code.**
 - If the human decides a `P-xx` with a behaviour that no story covers, even if it only specifies a
   response the user sees, the `product-owner` also adds it to the backlog at that moment, without
@@ -163,8 +163,29 @@ Each agent writes **only** in its zone. Whatever is not in its row, it does not 
 | qa-tester, criticator | nowhere |
 | only the human | `README.md`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `.claude/` |
 
-Before running the tests, each agent looks at `db/empleados.json`: if it holds employees or contracts,
-it stops and warns the human, because the tests could delete them.
+Before running the tests, each agent counts what `db/empleados.db` holds. If there are employees or
+contracts, it stops and warns the human, because the tests could delete them. If the file does not
+exist ("unable to open database file"), there is no data and it continues:
+
+```bash
+.venv/bin/python -B -c "import sqlite3; c = sqlite3.connect('file:db/empleados.db?mode=ro', uri=True); print([c.execute('SELECT count(*) FROM ' + t).fetchone()[0] for t in ('empleados', 'contratos')])"
+```
+
+## Storage: SQLite instead of JSON
+
+- **Human decision:** this version stores the data in SQLite (`db/empleados.db`), although
+  `docs/PA01_act1.md` asks for `empleados.json`. Report it at most as a SUGERENCIA.
+- Use the standard library's `sqlite3`, with no ORM and no new dependencies. Only `app/storage.py`
+  contains SQL. Values always go as parameters (`?` or `:nombre`), never inside the text of the query.
+  The search by name is compared in Python with `normalizar_nombre`: SQL's `LIKE` treats accents differently.
+- No copy of the data in memory. Each connection runs `PRAGMA foreign_keys = ON` and is then closed.
+- Interface used by the tests: `storage.RUTA_DB` and `storage.crear_tablas()`, which creates the folder
+  and the tables if they do not exist and never deletes data.
+- **Exception for sprint 06, the one that changes the storage.** It takes precedence over the rules on
+  regression and on not changing tests, here and in the agents. The `tester` may adapt the fixtures and
+  helper functions, and the lines that read or write the JSON file, **without changing what each test
+  checks about the API**. Until step 5 ends, the earlier tests may be red, also because of an error. At
+  the end of step 5 the whole suite must be green.
 
 ## General rules
 

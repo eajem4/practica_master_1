@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 db/*.tmp
+
+db/*.db
+db/*.db-journal

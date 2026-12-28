@@ -30,10 +30,11 @@ as they are, never translated:
 2. Read `AGENTS.md`, `docs/spec.md`, `docs/sprints/sprint-NN.md` (tasks `S<n>-Txx`), all of `app/`
    and the tests for the sprint's CAs.
 3. Check that the spec is `Aprobada`. If it is not, stop and say so.
-4. Look at `db/empleados.json`. If it holds employees or contracts, stop and warn the human
+4. Count what `db/empleados.db` holds, with the command in `AGENTS.md`. If there are employees or contracts, stop and warn the human
    before running anything: the tests could delete them.
 5. Run `.venv/bin/python -m pytest -q` (on Windows, `.venv\Scripts\python -m pytest -q`). Only
-   tests from the sprint should fail. If any earlier one fails, stop and say so.
+   tests from the sprint should fail. If any earlier one fails, stop and say so. In sprint 06
+   the earlier ones may fail too ("Storage" section of `AGENTS.md`); you finish with all of them green.
 
 ## How you work
 
@@ -66,11 +67,9 @@ false, correct it.
 
 - Implement what the spec and the tests ask for, nothing more: no extra endpoints or fields.
 - Reuse the functions that already exist before creating something similar.
-- Always access the state as `storage.<nombre>` and do not reassign its containers: the tests and
-  the routers share the same ones.
-- Validate before modifying: a rejected operation does not change the memory, the file or the
-  counters.
-- A data file in the previous format must still load as the spec says.
+- Only `app/storage.py` contains SQL, always with parameters. Do not keep copies of the data in memory.
+- Validate before modifying: a rejected operation does not change the database.
+- A database with the previous tables must still work as the spec says.
 - If a test seems incorrect to you or contradicts the spec, **do not touch it**: stop and explain
   the conflict (test, line, what the spec says).
 - If you need a new dependency, install it in `.venv` and add it to `requirements.txt`. If the spec
