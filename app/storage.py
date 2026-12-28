@@ -127,11 +127,26 @@ def conectar() -> psycopg.Connection[DictRow]:
 def cerrar_conexion_tardia(
     futuro: Future[psycopg.Connection[DictRow]],
 ) -> None:
+    """Cierra una conexión que se abre cuando ya nadie la espera.
+
+    Args:
+        futuro: Resultado, ya terminado, del intento de conexión. Si es un
+            error, no hay nada que cerrar.
+    """
     if futuro.exception() is None:
         futuro.result().close()
 
 
 def hay_tablas() -> bool:
+    """Indica si la base de datos ya tiene alguna de las tablas de la API.
+
+    Returns:
+        `True` si existe `empleados`, `contratos` o las dos.
+
+    Raises:
+        OSError: Si no se puede conectar con la base de datos o leerla.
+        ValueError: Si `URL_DB` está vacía.
+    """
     with conectar() as conexion:
         nombre = conexion.info.dbname
         try:
@@ -467,7 +482,8 @@ def existe_email(email: str, id_excluido: int | None = None) -> bool:
         ValueError: Si el id o el email de algún empleado guardado no es
             válido.
     """
-    # Se compara en Python: `LOWER` de SQL solo cambia las letras ASCII.
+    # Se compara en Python: el resultado de `LOWER` en PostgreSQL depende de
+    # la configuración regional de la base de datos.
     return any(
         fila["email"].lower() == email.lower()
         for fila in consultar_ids_y_emails()
