@@ -1,11 +1,12 @@
-"""Empleados y contratos en memoria, guardados en un fichero JSON.
+"""Empleados y contratos, guardados en una base de datos SQLite.
 
-`RUTA_DB` se consulta en cada carga y en cada guardado, así que puede
-sustituirse por otra ruta, como hacen los tests.
+No hay ninguna copia de los datos en memoria. `RUTA_DB` se consulta en cada
+acceso, así que puede sustituirse por otra ruta, como hacen los tests.
 """
 
-import json
 import os
+import sqlite3
+from contextlib import closing, contextmanager
 from datetime import date
 from itertools import combinations, groupby
 from pathlib import Path
@@ -17,104 +18,182 @@ from app.models import (
     Empleado,
     EmpleadoActualizar,
     EmpleadoCrear,
-    FicheroDatos,
     Solape,
+    TipoContrato,
     normalizar_nombre,
 )
 
-RUTA_DB: Path = Path("db/empleados.json")
+RUTA_DB: Path = Path("db/empleados.db")
 
-empleados: dict[int, Empleado] = {}
-contratos: dict[int, Contrato] = {}
-
-
-def reset() -> None:
-    """Vacía el directorio en memoria, sin tocar el fichero de datos.
-
-    Quita los empleados y los contratos.
+TABLAS = (
     """
-    empleados.clear()
-    contratos.clear()
-
-
-def cargar() -> None:
-    """Sustituye el directorio en memoria por el contenido del fichero.
-
-    Si el fichero no existe, el directorio queda vacío. Los valores se
-    conservan tal como están guardados, sin normalizarlos.
-
-    Raises:
-        ValueError: Si el fichero no es un JSON válido, no cumple el
-            formato de `FicheroDatos`, repite algún id o tiene un contrato
-            de un empleado que no existe. El directorio en memoria no
-            cambia.
+    CREATE TABLE IF NOT EXISTS empleados (
+        id INTEGER PRIMARY KEY,
+        nombre TEXT NOT NULL,
+        email TEXT NOT NULL,
+        cargo TEXT NOT NULL,
+        activo INTEGER NOT NULL
+    )
+    """,
     """
-    if not RUTA_DB.exists():
-        reset()
-        return
+    CREATE TABLE IF NOT EXISTS contratos (
+        id_contrato INTEGER PRIMARY KEY,
+        id_empleado INTEGER NOT NULL REFERENCES empleados (id),
+        fecha_inicio TEXT NOT NULL,
+        fecha_fin TEXT,
+        salario_anual REAL NOT NULL,
+        tipo TEXT NOT NULL,
+        anulado INTEGER NOT NULL
+    )
+    """,
+)
+SELECT_EMPLEADOS = "SELECT id, nombre, email, cargo, activo FROM empleados"
+SELECT_CONTRATOS = (
+    "SELECT id_contrato, id_empleado, fecha_inicio, fecha_fin, "
+    "salario_anual, tipo, anulado FROM contratos"
+)
+ERRORES_DE_CONTENIDO = (
+    sqlite3.SQLITE_ERROR,
+    sqlite3.SQLITE_CORRUPT,
+    sqlite3.SQLITE_NOTADB,
+)
+
+
+@contextmanager
+def conectar(ruta, modo="rw"):
+    uri = f"{ruta.absolute().as_uri()}?mode={modo}"
+    with closing(sqlite3.connect(uri, uri=True)) as conexion:
+        conexion.row_factory = sqlite3.Row
+        conexion.execute("PRAGMA foreign_keys = ON")
+        yield conexion
+
+
+def crear_tablas():
     try:
-        # Estricta: no convierte tipos, como "1" en 1 o "true" en True.
-        datos = FicheroDatos.model_validate_json(
-            RUTA_DB.read_bytes(), strict=True
-        )
-    except ValueError as error:
-        raise ValueError(f"Fichero de datos dañado: {RUTA_DB}") from error
-    cargados = {empleado.id: empleado for empleado in datos.empleados}
-    contratos_cargados = {
-        contrato.id_contrato: contrato for contrato in datos.contratos
-    }
-    if (
-        len(cargados) != len(datos.empleados)
-        or len(contratos_cargados) != len(datos.contratos)
-        or any(
-            contrato.id_empleado not in cargados
-            for contrato in datos.contratos
-        )
-    ):
-        raise ValueError(f"Fichero de datos dañado: {RUTA_DB}")
-    reset()
-    empleados.update(cargados)
-    contratos.update(contratos_cargados)
+        if RUTA_DB.exists():
+            ejecutar_tablas(RUTA_DB, "rw")
+        else:
+            crear_fichero()
+    except (OSError, sqlite3.Error) as error:
+        raise OSError(
+            f"No se puede crear el fichero de datos: {RUTA_DB}"
+        ) from error
 
 
-def guardar(
-    lista_empleados: list[Empleado], lista_contratos: list[Contrato]
-) -> None:
-    """Escribe en el fichero de datos las dos listas completas.
+def ejecutar_tablas(ruta, modo):
+    with conectar(ruta, modo) as conexion, conexion:
+        for tabla in TABLAS:
+            conexion.execute(tabla)
 
-    Escribe primero un fichero temporal y después sustituye con él el de
-    datos. Así, si el guardado falla o el proceso se interrumpe, el fichero
-    de datos nunca queda a medias (RN-13).
 
-    Args:
-        lista_empleados: Todos los empleados que debe contener el fichero.
-        lista_contratos: Todos los contratos que debe contener el fichero.
-
-    Raises:
-        OSError: Si no se puede escribir el fichero. El de datos no cambia
-            y el temporal se borra.
-        ValueError: Si el id de un empleado o de un contrato tiene
-            demasiadas cifras para escribirlo. El fichero de datos no
-            cambia.
-    """
-    contenido = {
-        "empleados": [
-            empleado.model_dump(mode="json") for empleado in lista_empleados
-        ],
-        "contratos": [
-            contrato.model_dump(mode="json") for contrato in lista_contratos
-        ],
-    }
-    texto = json.dumps(contenido, ensure_ascii=False, indent=2)
-    # En la misma carpeta: `os.replace` solo sustituye el fichero de una vez
-    # si los dos están en el mismo sistema de ficheros.
+def crear_fichero():
+    RUTA_DB.parent.mkdir(parents=True, exist_ok=True)
     temporal = RUTA_DB.with_name(f"{RUTA_DB.name}.tmp")
+    borrar_temporales(temporal)
     try:
-        temporal.write_text(texto, encoding="utf-8")
-        os.replace(temporal, RUTA_DB)
-    except Exception:
-        temporal.unlink(missing_ok=True)
-        raise
+        ejecutar_tablas(temporal, "rwc")
+        borrar_diario(RUTA_DB)
+        os.link(temporal, RUTA_DB)
+    finally:
+        borrar_temporales(temporal)
+
+
+def borrar_temporales(temporal):
+    temporal.unlink(missing_ok=True)
+    borrar_diario(temporal)
+
+
+def borrar_diario(ruta):
+    ruta.with_name(f"{ruta.name}-journal").unlink(missing_ok=True)
+
+
+def comprobar_fichero():
+    danado = f"Fichero de datos dañado: {RUTA_DB}"
+    try:
+        with conectar(RUTA_DB) as conexion:
+            conexion.execute("BEGIN")
+            integridad = conexion.execute("PRAGMA integrity_check").fetchall()
+            empleados = [
+                leer_empleado(fila)
+                for fila in conexion.execute(SELECT_EMPLEADOS)
+            ]
+            contratos = [
+                leer_contrato(fila)
+                for fila in conexion.execute(SELECT_CONTRATOS)
+            ]
+    except sqlite3.Error as error:
+        codigo = getattr(error, "sqlite_errorcode", sqlite3.SQLITE_ERROR)
+        if codigo & 0xFF in ERRORES_DE_CONTENIDO:
+            raise ValueError(danado) from error
+        raise OSError(
+            f"No se puede leer el fichero de datos: {RUTA_DB}"
+        ) from error
+    except ValueError as error:
+        raise ValueError(danado) from error
+    ids = {empleado.id for empleado in empleados}
+    ids_contrato = {contrato.id_contrato for contrato in contratos}
+    if (
+        [fila[0] for fila in integridad] != ["ok"]
+        or len(ids) != len(empleados)
+        or len(ids_contrato) != len(contratos)
+        or any(contrato.id_empleado not in ids for contrato in contratos)
+    ):
+        raise ValueError(danado)
+
+
+def leer_empleado(fila):
+    datos = dict(fila)
+    datos["cargo"] = Cargo(datos["cargo"])
+    datos["activo"] = leer_booleano(datos["activo"])
+    return Empleado.model_validate(datos, strict=True)
+
+
+def leer_contrato(fila):
+    datos = dict(fila)
+    datos["tipo"] = TipoContrato(datos["tipo"])
+    datos["anulado"] = leer_booleano(datos["anulado"])
+    return Contrato.model_validate(datos, strict=True)
+
+
+def leer_booleano(valor):
+    if type(valor) is not int or valor not in (0, 1):
+        raise ValueError("El valor debe ser 0 o 1")
+    return valor == 1
+
+
+def consultar(sentencia, valores=()):
+    with conectar(RUTA_DB) as conexion:
+        return conexion.execute(sentencia, valores).fetchall()
+
+
+def guardar(sentencia, valores):
+    with conectar(RUTA_DB) as conexion, conexion:
+        if conexion.execute(sentencia, valores).rowcount == 0:
+            raise ValueError("Los datos que se modifican ya no existen")
+
+
+def limitar_id(id_buscado):
+    return id_buscado if -(2**63) <= id_buscado < 2**63 else None
+
+
+def consultar_ids_y_emails():
+    filas = consultar("SELECT id, email FROM empleados")
+    if any(
+        type(fila["id"]) is not int or type(fila["email"]) is not str
+        for fila in filas
+    ):
+        raise ValueError("Hay un empleado con un id o un email no válido")
+    return filas
+
+
+def consultar_ids_de_contratos():
+    ids = [
+        fila["id_contrato"]
+        for fila in consultar("SELECT id_contrato FROM contratos")
+    ]
+    if any(type(id_contrato) is not int for id_contrato in ids):
+        raise ValueError("Hay un contrato con un id no válido")
+    return ids
 
 
 def crear_empleado(datos: EmpleadoCrear) -> Empleado:
@@ -131,15 +210,22 @@ def crear_empleado(datos: EmpleadoCrear) -> Empleado:
         está vacío.
 
     Raises:
-        OSError: Si no se puede escribir el fichero.
-        ValueError: Si el id del empleado tiene demasiadas cifras para
-            escribirlo. El empleado no queda registrado.
+        OverflowError: Si el id no cabe en un entero de SQLite. El empleado
+            no queda registrado.
+        sqlite3.Error: Si no se puede leer o escribir el fichero. El
+            empleado no queda registrado.
+        ValueError: Si el id o el email de algún empleado guardado no es
+            válido.
     """
-    nuevo_id = max(empleados, default=0) + 1
-    empleado = Empleado(id=nuevo_id, activo=True, **datos.model_dump())
-    # Primero el fichero: si falla, el alta no queda solo en memoria.
-    guardar([*empleados.values(), empleado], list(contratos.values()))
-    empleados[nuevo_id] = empleado
+    ids = [fila["id"] for fila in consultar_ids_y_emails()]
+    empleado = Empleado(
+        id=max(ids, default=0) + 1, activo=True, **datos.model_dump()
+    )
+    guardar(
+        "INSERT INTO empleados (id, nombre, email, cargo, activo) "
+        "VALUES (:id, :nombre, :email, :cargo, :activo)",
+        empleado.model_dump(mode="json"),
+    )
     return empleado
 
 
@@ -159,36 +245,35 @@ def actualizar_empleado(
         El empleado con los datos nuevos.
 
     Raises:
-        OSError: Si no se puede escribir el fichero. El empleado no cambia.
+        sqlite3.Error: Si no se puede escribir el fichero. El empleado no
+            cambia.
+        ValueError: Si el empleado ya no está en el fichero.
     """
     return sustituir_empleado(Empleado(id=id_empleado, **datos.model_dump()))
 
 
-def dar_de_baja(id_empleado: int) -> Empleado:
+def dar_de_baja(empleado: Empleado) -> Empleado:
     """Deja de baja a un empleado, sin borrarlo, y lo guarda.
 
     Si ya estaba de baja, sigue igual.
 
     Args:
-        id_empleado: Id del empleado.
+        empleado: Empleado del directorio, tal como está guardado.
 
     Returns:
         El empleado con `activo=False`.
 
     Raises:
-        KeyError: Si no hay ningún empleado con ese id.
-        OSError: Si no se puede escribir el fichero. El empleado no cambia.
+        sqlite3.Error: Si no se puede escribir el fichero. El empleado no
+            cambia.
+        ValueError: Si el empleado ya no está en el fichero.
     """
     # Copia sin validar: los demás campos se conservan tal cual (RN-19).
-    return sustituir_empleado(
-        empleados[id_empleado].model_copy(update={"activo": False})
-    )
+    return sustituir_empleado(empleado.model_copy(update={"activo": False}))
 
 
 def sustituir_empleado(nuevo: Empleado) -> Empleado:
     """Pone un empleado en el lugar del que tiene su mismo id y lo guarda.
-
-    El orden de los empleados en el fichero no cambia.
 
     Args:
         nuevo: Empleado ya modificado, con el id de uno del directorio.
@@ -197,18 +282,15 @@ def sustituir_empleado(nuevo: Empleado) -> Empleado:
         El mismo empleado que recibe.
 
     Raises:
-        OSError: Si no se puede escribir el fichero. El directorio en
-            memoria no cambia.
+        sqlite3.Error: Si no se puede escribir el fichero. El empleado no
+            cambia.
+        ValueError: Si el empleado ya no está en el fichero.
     """
-    # Primero el fichero: si falla, el cambio no queda solo en memoria.
     guardar(
-        [
-            nuevo if empleado.id == nuevo.id else empleado
-            for empleado in empleados.values()
-        ],
-        list(contratos.values()),
+        "UPDATE empleados SET nombre = :nombre, email = :email, "
+        "cargo = :cargo, activo = :activo WHERE id = :id",
+        nuevo.model_dump(mode="json"),
     )
-    empleados[nuevo.id] = nuevo
     return nuevo
 
 
@@ -222,11 +304,17 @@ def existe_email(email: str, id_excluido: int | None = None) -> bool:
 
     Returns:
         `True` si ya hay un empleado con ese email, sin contar el excluido.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si el id o el email de algún empleado guardado no es
+            válido.
     """
+    # Se compara en Python: `LOWER` de SQL solo cambia las letras ASCII.
     return any(
-        empleado.email.lower() == email.lower()
-        for empleado in empleados.values()
-        if empleado.id != id_excluido
+        fila["email"].lower() == email.lower()
+        for fila in consultar_ids_y_emails()
+        if fila["id"] != id_excluido
     )
 
 
@@ -238,8 +326,15 @@ def obtener_empleado(id_empleado: int) -> Empleado | None:
 
     Returns:
         El empleado, activo o de baja, o `None` si no existe.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si el empleado guardado no es válido.
     """
-    return empleados.get(id_empleado)
+    filas = consultar(
+        f"{SELECT_EMPLEADOS} WHERE id = ?", (limitar_id(id_empleado),)
+    )
+    return leer_empleado(filas[0]) if filas else None
 
 
 def listar_empleados(
@@ -257,11 +352,18 @@ def listar_empleados(
     Returns:
         Los empleados encontrados, ordenados por id de menor a mayor. La
         lista está vacía si ninguno cumple los filtros.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si algún empleado guardado no es válido.
     """
+    # Se leen todos antes de filtrar: uno no válido es un error aunque los
+    # filtros lo dejen fuera (P-54).
+    empleados = [leer_empleado(fila) for fila in consultar(SELECT_EMPLEADOS)]
     # Se compara con `None` porque `activo=False` también es un filtro.
     encontrados = [
         empleado
-        for empleado in empleados.values()
+        for empleado in empleados
         if (cargo is None or empleado.cargo == cargo)
         and (activo is None or empleado.activo == activo)
         and (nombre is None or nombre in normalizar_nombre(empleado.nombre))
@@ -284,19 +386,29 @@ def crear_contrato(id_empleado: int, datos: ContratoCrear) -> Contrato:
         o 1 si no hay ninguno.
 
     Raises:
-        OSError: Si no se puede escribir el fichero. El contrato no queda
-            registrado.
-        ValueError: Si el id del contrato tiene demasiadas cifras para
-            escribirlo. El contrato no queda registrado.
+        OverflowError: Si el id no cabe en un entero de SQLite. El contrato
+            no queda registrado.
+        sqlite3.Error: Si no se puede leer o escribir el fichero. El
+            contrato no queda registrado.
+        ValueError: Si el id de algún contrato guardado no es válido.
     """
-    nuevo_id = max(contratos, default=0) + 1
     contrato = Contrato(
-        id_contrato=nuevo_id, id_empleado=id_empleado, **datos.model_dump()
+        id_contrato=max(consultar_ids_de_contratos(), default=0) + 1,
+        id_empleado=id_empleado,
+        **datos.model_dump(),
     )
-    # Primero el fichero: si falla, el contrato no queda solo en memoria.
-    guardar(list(empleados.values()), [*contratos.values(), contrato])
-    contratos[nuevo_id] = contrato
+    guardar(
+        "INSERT INTO contratos (id_contrato, id_empleado, fecha_inicio, "
+        "fecha_fin, salario_anual, tipo, anulado) "
+        "VALUES (:id_contrato, :id_empleado, :fecha_inicio, "
+        ":fecha_fin, :salario_anual, :tipo, :anulado)",
+        preparar_contrato(contrato),
+    )
     return contrato
+
+
+def preparar_contrato(contrato):
+    return contrato.model_dump(mode="json") | {"anulado": contrato.anulado}
 
 
 def obtener_contrato(id_contrato: int) -> Contrato | None:
@@ -307,62 +419,68 @@ def obtener_contrato(id_contrato: int) -> Contrato | None:
 
     Returns:
         El contrato, anulado o no, o `None` si no existe.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si el contrato guardado no es válido.
     """
-    return contratos.get(id_contrato)
+    filas = consultar(
+        f"{SELECT_CONTRATOS} WHERE id_contrato = ?",
+        (limitar_id(id_contrato),),
+    )
+    return leer_contrato(filas[0]) if filas else None
 
 
-def corregir_contrato(id_contrato: int, datos: ContratoCrear) -> Contrato:
+def corregir_contrato(contrato: Contrato, datos: ContratoCrear) -> Contrato:
     """Sustituye los datos de un contrato, salvo sus ids, y los guarda.
 
     No comprueba si el contrato está anulado: lo hace antes quien la llama.
     Si lo estuviera, dejaría de estarlo.
 
     Args:
-        id_contrato: Id del contrato.
+        contrato: Contrato registrado, tal como está guardado.
         datos: Datos nuevos, ya validados.
 
     Returns:
         El contrato con los datos nuevos y el mismo empleado.
 
     Raises:
-        KeyError: Si no hay ningún contrato con ese id.
-        OSError: Si no se puede escribir el fichero. El contrato no cambia.
+        sqlite3.Error: Si no se puede escribir el fichero. El contrato no
+            cambia.
+        ValueError: Si el contrato ya no está en el fichero.
     """
     return sustituir_contrato(
         Contrato(
-            id_contrato=id_contrato,
-            id_empleado=contratos[id_contrato].id_empleado,
+            id_contrato=contrato.id_contrato,
+            id_empleado=contrato.id_empleado,
             **datos.model_dump(),
         )
     )
 
 
-def anular_contrato(id_contrato: int) -> Contrato:
+def anular_contrato(contrato: Contrato) -> Contrato:
     """Marca un contrato como anulado, sin borrarlo, y lo guarda.
 
     Si ya estaba anulado, sigue igual.
 
     Args:
-        id_contrato: Id del contrato.
+        contrato: Contrato registrado, tal como está guardado.
 
     Returns:
         El contrato con `anulado=True`.
 
     Raises:
-        KeyError: Si no hay ningún contrato con ese id.
-        OSError: Si no se puede escribir el fichero. El contrato no cambia.
+        sqlite3.Error: Si no se puede escribir el fichero. El contrato no
+            cambia.
+        ValueError: Si el contrato ya no está en el fichero.
     """
     # Copia sin validar: solo cambia la marca y los demás datos, que ya se
     # validaron, se conservan tal cual (RN-27).
-    return sustituir_contrato(
-        contratos[id_contrato].model_copy(update={"anulado": True})
-    )
+    return sustituir_contrato(contrato.model_copy(update={"anulado": True}))
 
 
 def sustituir_contrato(nuevo: Contrato) -> Contrato:
     """Pone un contrato en el lugar del que tiene su mismo id y lo guarda.
-
-    El orden de los contratos en el fichero no cambia.
 
     Args:
         nuevo: Contrato ya modificado, con el id de uno registrado.
@@ -371,18 +489,16 @@ def sustituir_contrato(nuevo: Contrato) -> Contrato:
         El mismo contrato que recibe.
 
     Raises:
-        OSError: Si no se puede escribir el fichero. Los contratos en
-            memoria no cambian.
+        sqlite3.Error: Si no se puede escribir el fichero. El contrato no
+            cambia.
+        ValueError: Si el contrato ya no está en el fichero.
     """
-    # Primero el fichero: si falla, el cambio no queda solo en memoria.
     guardar(
-        list(empleados.values()),
-        [
-            nuevo if contrato.id_contrato == nuevo.id_contrato else contrato
-            for contrato in contratos.values()
-        ],
+        "UPDATE contratos SET fecha_inicio = :fecha_inicio, "
+        "fecha_fin = :fecha_fin, salario_anual = :salario_anual, "
+        "tipo = :tipo, anulado = :anulado WHERE id_contrato = :id_contrato",
+        preparar_contrato(nuevo),
     )
-    contratos[nuevo.id_contrato] = nuevo
     return nuevo
 
 
@@ -414,12 +530,22 @@ def listar_contratos(
     Returns:
         Los contratos encontrados, ordenados por id de menor a mayor. La
         lista está vacía si no hay ninguno.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si algún contrato guardado del empleado no es válido.
     """
+    # Se leen todos los suyos antes de filtrar: uno no válido es un error
+    # aunque los filtros lo dejen fuera (P-54).
+    contratos = [
+        leer_contrato(fila)
+        for fila in consultar(
+            f"{SELECT_CONTRATOS} WHERE id_empleado = ?",
+            (limitar_id(id_empleado),),
+        )
+    ]
     encontrados = [
-        contrato
-        for contrato in contratos.values()
-        if contrato.id_empleado == id_empleado
-        and contrato.anulado == anulados
+        contrato for contrato in contratos if contrato.anulado == anulados
     ]
     # Se compara con `None` porque `vencidos=False` también es un filtro.
     if vencidos is not None:
@@ -452,10 +578,15 @@ def listar_contratos_por_fin(
         Los contratos encontrados, de empleados activos y de baja,
         ordenados por id de menor a mayor. La lista está vacía si no hay
         ninguno.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si algún contrato guardado no es válido.
     """
+    contratos = [leer_contrato(fila) for fila in consultar(SELECT_CONTRATOS)]
     encontrados = [
         contrato
-        for contrato in contratos.values()
+        for contrato in contratos
         if contrato.fecha_fin is not None
         and fin_desde <= contrato.fecha_fin <= fin_hasta
         and contrato.anulado == anulados
@@ -474,11 +605,16 @@ def listar_solapes() -> list[Solape]:
         Un solape por cada pareja de contratos, de empleados activos y de
         baja, ordenados por el id del empleado, el del contrato menor y el
         del mayor. La lista está vacía si no hay ninguno.
+
+    Raises:
+        sqlite3.Error: Si no se puede leer el fichero.
+        ValueError: Si algún contrato guardado no es válido.
     """
+    contratos = [leer_contrato(fila) for fila in consultar(SELECT_CONTRATOS)]
     # Este orden sirve para `groupby`, que solo agrupa elementos seguidos, y
     # hace que las parejas salgan ya ordenadas, con el id menor primero.
     sin_anular = sorted(
-        (contrato for contrato in contratos.values() if not contrato.anulado),
+        (contrato for contrato in contratos if not contrato.anulado),
         key=lambda contrato: (contrato.id_empleado, contrato.id_contrato),
     )
     solapes: list[Solape] = []

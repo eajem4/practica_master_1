@@ -14,15 +14,20 @@ from app.routers import contratos, empleados
 
 @asynccontextmanager
 async def arrancar(app: FastAPI) -> AsyncIterator[None]:
-    """Carga los datos guardados antes de atender peticiones.
+    """Crea o comprueba el fichero de datos antes de atender peticiones.
 
     Args:
         app: Aplicación que arranca; la pasa FastAPI y no se usa.
 
     Raises:
+        OSError: Si el fichero de datos no se puede crear o leer; la API no
+            arranca.
         ValueError: Si el fichero de datos está dañado; la API no arranca.
     """
-    storage.cargar()
+    if storage.RUTA_DB.exists():
+        storage.comprobar_fichero()
+    else:
+        storage.crear_tablas()
     yield
 
 

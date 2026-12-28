@@ -1,4 +1,4 @@
-"""Modelos de datos de empleados y contratos y del fichero JSON."""
+"""Modelos de datos de empleados y contratos."""
 
 import re
 import unicodedata
@@ -207,7 +207,7 @@ class Empleado(BaseModel):
     ) -> Any:
         """Valida el email, pero conserva el texto original.
 
-        `EmailStr` puede devolver un texto distinto del recibido. Al cargar
+        `EmailStr` puede devolver un texto distinto del recibido. Al leer
         el fichero solo debe decidir si el email es válido (P-08), así que
         se descarta lo que devuelve.
 
@@ -410,7 +410,7 @@ class Contrato(ContratoCrear):
     )
     id_empleado: int = Field(description="Id del empleado contratado")
     # `exclude_if`: un contrato sin anular conserva sus seis campos, sin
-    # `anulado`, en las respuestas y en el fichero de datos (RN-27).
+    # `anulado`, en las respuestas (RN-27).
     anulado: bool = Field(
         default=False,
         exclude_if=lambda valor: not valor,
@@ -544,14 +544,3 @@ class SinFiltros(BaseModel):
     # Un modelo vacío con `forbid` rechaza con 422 cualquier parámetro
     # (RN-34). Sin él, FastAPI ignoraría los que no conoce.
     model_config = ConfigDict(extra="forbid")
-
-
-class FicheroDatos(BaseModel):
-    """Contenido del fichero de datos."""
-
-    empleados: list[Empleado] = Field(
-        description="Empleados del directorio, activos y de baja"
-    )
-    contratos: list[Contrato] = Field(
-        description="Contratos laborales de esos empleados"
-    )

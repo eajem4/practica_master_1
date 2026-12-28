@@ -203,12 +203,13 @@ async def corregir_contrato(
         HTTPException: 404 si no hay ningún contrato con ese id o, si lo
             hay, 409 si está anulado.
     """
-    if buscar_contrato(id_contrato).anulado:
+    contrato = buscar_contrato(id_contrato)
+    if contrato.anulado:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="El contrato está anulado",
         )
-    return storage.corregir_contrato(id_contrato, datos)
+    return storage.corregir_contrato(contrato, datos)
 
 
 @router_contratos.delete(
@@ -228,5 +229,4 @@ async def anular_contrato(id_contrato: IdContrato) -> Contrato:
     Raises:
         HTTPException: 404 si no hay ningún contrato con ese id.
     """
-    buscar_contrato(id_contrato)
-    return storage.anular_contrato(id_contrato)
+    return storage.anular_contrato(buscar_contrato(id_contrato))
