@@ -40,8 +40,30 @@ Ninguno. Los dos que había (W-2 y `disallow_untyped_defs`) se hicieron durante 
 Cambios de la spec o de los tests que no alteran el comportamiento de la API. No son historias, porque el
 usuario no gana nada nuevo, ni ajustes, porque tocan la spec o los tests. Los lleva a la spec el `arquitecto`.
 
-Ninguno. La spec v4.2 recoge las referencias pendientes del sprint 03 y cita en sus CA todos los criterios
-añadidos durante el sprint 04.
+**Sprint 05, sobre la spec v5.0 (en borrador):** los CA todavía no citan los criterios añadidos el 2026-12-28. En los
+cubiertos solo falta la referencia. En los demás, la definición de hecho exige un CA nuevo o ampliar el que hay.
+
+| Criterio | CA que lo cubre | Qué falta |
+|----------|-----------------|-----------|
+| HU-11-C5 | CA-169 | Solo la referencia |
+| HU-11-C6 | Ninguno | **Un CA** |
+| HU-11-C7 | CA-169 (0 y negativos), CA-172 | Solo la referencia |
+| HU-12-C12 | CA-184 | Solo la referencia |
+| HU-12-C13 | CA-191 | Solo la referencia |
+| HU-12-C14 | CA-190 | Solo la referencia |
+| HU-13-C24 | CA-195, CA-201, CA-203 | Solo la referencia |
+| HU-13-C25 | CA-220, CA-221 | **En parte:** que la API no arranca y no modifica el fichero solo se comprueba con "quizás" |
+| HU-13-C26 | CA-207, CA-208 | Solo la referencia |
+| HU-13-C27 | CA-199 | Solo la referencia |
+| HU-13-C28 | CA-200 | Solo la referencia |
+| HU-13-C29 | CA-205 | **En parte:** falta el valor no válido al corregir |
+| HU-15-C13 | CA-247 | Solo la referencia |
+| HU-15-C14 | CA-261 | **En parte:** falta la "ł" |
+| HU-15-C15 | Ninguno | **Un CA** |
+| HU-15-C16 | Ninguno | **Un CA** |
+| HU-15-C17 | CA-252 | Solo la referencia |
+
+De los sprints anteriores no queda nada pendiente: la spec v4.2 lo recogió todo.
 
 ## Cobertura del enunciado
 
@@ -442,6 +464,11 @@ todos los del empleado.
 - **HU-11-C2:** si consulto un id_contrato que no existe, se me indica que el contrato no existe.
 - **HU-11-C3:** si el contrato es de Marta, que está de baja, también lo recibo.
 - **HU-11-C4:** si el contrato no tiene fecha de fin, la recibo sin valor (`null`), como en HU-08-C24.
+- **HU-11-C5:** si el contrato no existe, el aviso dice "Contrato no encontrado".
+- **HU-11-C6:** si al consultar el contrato 1 añado a la consulta cualquier dato (por ejemplo, "tipo"), no se rechaza: se
+  ignora y recibo el contrato igual.
+- **HU-11-C7:** si el id_contrato no es un número entero (por ejemplo, "abc"), la consulta se rechaza por dato no válido, no
+  porque el contrato no exista. Con el 0 o un número negativo, se me indica que el contrato no existe.
 
 **Choca con:** nada en las `RN-xx` ni las `P-xx`. La spec (§2) deja fuera consultar un contrato por su id: el humano
 aprobó cambiarlo el 2026-12-28.
@@ -449,6 +476,10 @@ aprobó cambiarlo el 2026-12-28.
 **Dudas:** ninguna. Necesita HU-08, ya terminada.
 **Nota:** basta el id_contrato, sin indicar el empleado, porque es único en toda la empresa (HU-08-C9). Qué se recibe
 si está anulado está en HU-13-C9.
+**Nota (sprint 05):** C5 a C7 se añadieron con el sprint ya aprobado: recogen lo que el humano decidió en P-41 (C5), P-40
+(C6) y P-05 (C7), que la spec extiende a los contratos. Las rutas están en P-40 y los códigos de respuesta, en P-41. Las
+otras formas de escribir el id (P-12) y los límites de lectura (RN-15 y P-21) valen igual que al consultar un empleado,
+también al corregir (HU-12) y al anular (HU-13).
 
 ### HU-12 — Corregir un contrato
 
@@ -478,6 +509,11 @@ otro.
 - **HU-12-C10:** si con el cambio el contrato se solapa con otro del mismo empleado, se acepta, como en HU-08-C16.
 - **HU-12-C11:** también se puede corregir un contrato de un empleado de baja: si cambio a 22000 el salario del contrato
   de Marta, que está de baja, el cambio se guarda y Marta sigue de baja.
+- **HU-12-C12:** si el contrato que quiero corregir no existe, el aviso dice "Contrato no encontrado".
+- **HU-12-C13:** si el id_contrato no es un número entero (por ejemplo, "abc"), el cambio se rechaza por dato no válido, no
+  porque el contrato no exista.
+- **HU-12-C14:** si el cambio no se puede guardar (por ejemplo, con el disco lleno), recibo un error y el contrato queda como
+  estaba, tanto al consultarlo como en el fichero de datos.
 
 **Choca con:** nada en las `RN-xx` ni las `P-xx`. La spec (§2) deja fuera modificar contratos: el humano aprobó
 cambiarlo el 2026-12-28.
@@ -486,6 +522,9 @@ cambiarlo el 2026-12-28.
 **Nota:** C2, C7, C8 y C9 siguen lo que ya se hace al actualizar un empleado (HU-06) y al registrar un contrato (HU-08).
 C11 recoge la decisión del humano sobre D-26. Qué pasa si el contrato está anulado o si se envía "anulado" está en
 HU-13 (C16 a C19); hasta que se haga HU-13, "anulado" es un dato desconocido para C8.
+**Nota (sprint 05):** C12 a C14 se añadieron con el sprint ya aprobado: recogen lo que el humano decidió en P-41 (C12), P-05
+(C13) y P-11 (C14, con RN-13), que la spec extiende a la corrección. El orden de los errores de P-41 ya estaba en C9 y en
+HU-13-C17. Las rutas están en P-40 y los códigos de respuesta, en P-41.
 
 ### HU-13 — Anular un contrato
 
@@ -540,6 +579,19 @@ listados y quede constancia de él.
   filtro.
 - **HU-13-C23:** si el fichero de datos trae un contrato con la marca de anulado en falso, la API arranca, el contrato no
   está anulado y lo recibo con sus seis datos, sin la marca.
+- **HU-13-C24:** el aviso dice por qué se rechaza: si el contrato que quiero anular no existe, "Contrato no encontrado"; si
+  el que quiero corregir está anulado, "El contrato está anulado".
+- **HU-13-C25:** en el fichero de datos, la marca de anulado solo admite verdadero o falso: con `null`, el número 1 o el
+  texto "true" se considera dañado, como en C11. Una marca sin valor (`null`) no equivale a que falte.
+- **HU-13-C26:** los demás cambios conservan los contratos anulados, con sus datos y su marca: si el contrato 1 está anulado,
+  sigue igual en el fichero después de dar de alta, actualizar o dar de baja a un empleado y de registrar, corregir o
+  anular otro contrato.
+- **HU-13-C27:** si la anulación no se puede guardar (por ejemplo, con el disco lleno), recibo un error y el contrato sigue
+  sin anular, tanto al consultarlo como en el fichero de datos.
+- **HU-13-C28:** si el id_contrato no es un número entero (por ejemplo, "abc"), la anulación se rechaza por dato no válido, no
+  porque el contrato no exista.
+- **HU-13-C29:** si al registrar un contrato, o al corregir uno sin anular, envío una marca de anulado con un valor no válido
+  (por ejemplo, "quizás"), tampoco se rechaza: se ignora, como en C13 y C19.
 
 **Choca con:** el humano aprobó estos cambios el 2026-12-28:
 - **RN-24**, HU-09-C1 y HU-10-C6: el listado sin filtro ya no muestra todos los contratos, sino todos menos los
@@ -560,6 +612,10 @@ demás salen por coherencia: C17, de HU-08-C22 y HU-12-C9; C19, de C13 y HU-12-C
 C22, de HU-10-C10, y C23, de C14.
 **Consecuencia de C18:** si se anula por error un contrato de un empleado de baja, para registrar otro hay que volver a
 activarlo antes (HU-06-C9), porque de baja no admite contratos nuevos (HU-08-C15). El humano lo aceptó el 2026-12-28.
+**Nota (sprint 05):** C24 a C29 se añadieron con el sprint ya aprobado. Recogen lo que el humano decidió en P-41 (C24), P-42
+(C25), P-11 (C27, con RN-13) y P-05 (C28), y lo que concretan RN-08 y RN-28 (C26) y RN-23 y RN-26 (C29). Las rutas y el
+nombre del filtro están en P-40 y los códigos de respuesta, en P-41. HU-08-C30 vale también para los contratos anulados del
+fichero.
 
 ### HU-14 — Ver los contratos que terminan entre dos fechas
 
@@ -598,6 +654,8 @@ tiempo las renovaciones y las salidas.
 **Nota:** C3 y C7 siguen a HU-08-C12 y HU-08-C13; C5, a HU-10-C5; C8, a HU-08-C26 y P-23; C9 y C10, a los demás
 listados, y C14, a HU-08-C23. C12 recoge la decisión del humano sobre D-29, y C13, sobre D-25. "vencidos" no es un filtro
 de esta consulta: es un dato desconocido para C10.
+**Nota (sprint 05):** P-40 y P-43 no añaden criterios: la ruta y los nombres de las fechas y del filtro están en P-40, y a qué
+fecha se atribuye el error de C7, en P-43.
 
 ### HU-15 — Buscar empleados por nombre
 
@@ -624,6 +682,15 @@ empleados.
 - **HU-15-C11:** la ñ equivale a la n: "munoz" encuentra a "Eva Muñoz", y "muñoz", a "Luis Munoz".
 - **HU-15-C12:** tampoco cuentan los demás signos que se añaden a una letra, como la diéresis o la cedilla: "aguero"
   encuentra a "Juan Agüero", y "agüero", a "Rosa Aguero".
+- **HU-15-C13:** da igual cómo esté escrita por dentro una letra con signo, en un solo carácter o como letra y signo
+  separados: "lópez" encuentra a "Ana López" en cualquiera de las dos formas, y el nombre se muestra como está guardado.
+- **HU-15-C14:** las letras con un trazo, como "ø" o "ł", son letras distintas, no una "o" o una "l" con signo: "sorensen" no
+  encuentra a "Eva Sørensen", pero "SØRENSEN" sí; "lukasz" no encuentra a "Łukasz Gil".
+- **HU-15-C15:** la "ß" equivale a "ss": "weiss" encuentra a "Eva Weiß", y "weiß", a "Luis Weiss".
+- **HU-15-C16:** los espacios interiores cuentan tal cual: "ana lopez", con un espacio, no encuentra un nombre guardado con
+  dos espacios entre "Ana" y "López".
+- **HU-15-C17:** si busco solo un signo suelto, sin ninguna letra (por ejemplo, una tilde), la consulta se rechaza como si el
+  nombre estuviera vacío.
 
 **Choca con:** **RN-17** y **P-26** (y HU-05-C8), que rechazan cualquier dato distinto de cargo y activo. El humano aprobó
 el 2026-12-28 admitir también el nombre. La spec (§2) deja fuera buscar por nombre: también aprobó cambiarlo. Buscar por
@@ -632,6 +699,9 @@ email sigue fuera.
 **Dudas:** ninguna. Necesita HU-05, ya terminada.
 **Nota:** C6 sigue a P-23 y a HU-01-C10; C7, al recorte de espacios del alta (P-03), y C8 y C9, a HU-05. C11 recoge la
 decisión del humano sobre D-30, y C12 la extiende a los demás signos: el humano lo aceptó el 2026-12-28.
+**Nota (sprint 05):** C13 a C17 se añadieron con el sprint ya aprobado: recogen lo que el humano decidió en P-44. C14 precisa
+C12: el trazo de "ø" o "ł" no cuenta como signo añadido. P-44 pide además que ningún texto buscado haga fallar la API; no es
+un criterio, porque la propia P-44 lo deja para la revisión del paso 7. El nombre del filtro está en P-40.
 
 ### HU-16 — Ver los contratos solapados
 
@@ -676,3 +746,4 @@ un error.
 **Dudas:** ninguna. Necesita HU-12 y HU-13 terminadas o en el mismo sprint, por C16 y C5.
 **Nota:** C2 sigue a la spec, que define la fecha de fin como el último día del contrato, y C6, a lo decidido para HU-14.
 Recogen las decisiones del humano C10 (D-31), C11 a C14 (D-32) y C15 (D-33). C12 usa `null` como HU-08-C24.
+**Nota (sprint 05):** P-40 y P-45 no añaden criterios: la ruta está en P-40 y los nombres de los datos del aviso, en P-45.
