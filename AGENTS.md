@@ -60,7 +60,8 @@ question.
 - **`Ajuste`:** a one-off change requested by the human that does not alter the API's behaviour. It has
   no sprint number, CAs or new tests: the `desarrollador` makes it, the `qa-tester` reviews it and the
   human commits it. If it changes routes, fields, codes or messages, it is not an `Ajuste` and goes in
-  through the spec.
+  through the spec. If a sprint is open, the `product-owner` records the `Ajuste` in
+  `docs/sprints/sprint-NN.md` when the human requests it, without waiting for the closing.
 - Work only on the sprint's stories; anything that comes up along the way goes to the backlog.
 - Step 2 only starts with the sprint in state `Aprobado`, and step 4 with the spec in state
   `Aprobada`. The human always approves; the `product-owner` and the `arquitecto` only record it.

@@ -1,8 +1,8 @@
 # Sprint 05
 
-**Estado:** Aprobado
+**Estado:** Cerrado
 **Inicio:** 2026-12-28
-**Cierre:** —
+**Cierre:** 2026-12-28
 
 ## Objetivo
 
@@ -13,12 +13,12 @@ dos fechas y los que se solapan, y buscar empleados por su nombre.
 
 | ID | Historia | Tamaño | Resultado |
 |----|----------|--------|-----------|
-| HU-11 | Consultar un contrato | S | — |
-| HU-12 | Corregir un contrato | M | — |
-| HU-13 | Anular un contrato | M | — |
-| HU-14 | Ver los contratos que terminan entre dos fechas | S | — |
-| HU-15 | Buscar empleados por nombre | S | — |
-| HU-16 | Ver los contratos solapados | M | — |
+| HU-11 | Consultar un contrato | S | Terminada |
+| HU-12 | Corregir un contrato | M | Terminada |
+| HU-13 | Anular un contrato | M | Terminada |
+| HU-14 | Ver los contratos que terminan entre dos fechas | S | Terminada |
+| HU-15 | Buscar empleados por nombre | S | Terminada |
+| HU-16 | Ver los contratos solapados | M | Terminada |
 
 El detalle y los criterios están en `docs/backlog.md`. El humano aprobó el sprint el 2026-12-28, con las seis historias.
 
@@ -376,9 +376,37 @@ Pasan antes de llegar a su tarea CA-204 y CA-271, en cuanto se puede corregir (S
 ## Cierre
 
 <!-- La rellena el product-owner en modo cerrar -->
-- **Historias terminadas:**
-- **Vuelven al backlog, y por qué:**
+- **Historias terminadas:** HU-11, HU-12, HU-13, HU-14, HU-15 y HU-16. Objetivo cumplido. No queda ninguna historia
+  pendiente en el backlog.
+- **Vuelven al backlog, y por qué:** ninguna.
+- **Ajuste hecho:** declarar en la documentación de la API (`/docs`) el 422 que `GET /contratos/solapados` devuelve si
+  recibe un parámetro. Lo pidió el humano a raíz del aviso del `qa-tester`, lo hizo el `desarrollador` en
+  `app/routers/contratos.py` y está en el commit `0303034`. La API responde igual. No se anotó aquí al pedirlo, sino al
+  cerrar (parte del hallazgo I1 del `criticator`).
 - **Resultados de los informes (tests, mypy, qa-tester, criticator):**
-- **Deuda técnica:**
-- **Qué ha funcionado:**
+  - **Tests y mypy:** 413 tests en verde (185 nuevos y 228 anteriores, sin cambios) y `mypy app` sin errores, según el
+    `qa-tester`.
+  - **`qa-tester` (spec v5.2, commit `e6e0716`):** OK con avisos, 0 KO y sin regresiones: en OK los 113 CA nuevos (CA-168
+    a CA-280); en los 47 modificados solo cambia la referencia. Sin hallazgos de estilo en `app/`, y los tests detectaron
+    los 19 fallos provocados. Un WARNING, el 422 sin declarar, resuelto con el ajuste.
+  - **`qa-tester`, segunda revisión (ajuste y `README.md`, commit `0369f4d`):** OK, 0 KO y 0 WARNING.
+  - **`criticator` (`final`, commit `0369f4d`):** APTO, sin BLOQUEANTES ni riesgos de rúbrica. Los 97 criterios tienen CA,
+    tarea y test, y las seis historias cumplen la definición de terminado. Dio tres detalles:
+    - **I1:** textos desfasados en el backlog y el ajuste sin anotar. Corregido en este cierre.
+    - **S1:** el ejemplo de contratos solapados de `README.md` usaba contratos que no tiene quien sigue los pasos. El
+      humano aceptó aclararlo, y está cambiado.
+    - **S2:** el 422 del nombre `test_ca238_243_422_avisa_de_las_dos_fechas` es el código de respuesta, no un CA. No se
+      cambia: `test_ca162_422_…` sigue el mismo estilo.
+  - **Rúbrica:** sigue cubierta por completo.
+- **Deuda técnica:** ninguna en el backlog. No se ha probado con Python 3.13 (solo con 3.14.4) ni en Windows: los ocho
+  tests que allí se omiten se han medido con una simulación.
+- **Qué ha funcionado:** (propuestas; las revisa el humano)
+  - Revisar el plan antes de escribir los tests: el `criticator` dio NO APTO a la spec v5.1 porque un CA no comprobaba de
+    verdad HU-13-C6, y se corrigió en la v5.2.
+  - Ordenar las historias por dependencias y no mezclarlas en las tareas: las seis cupieron en un sprint.
+  - Ningún KO ni vuelta atrás en los pasos 7 y 8.
 - **Qué cambiar en el próximo sprint:**
+  - Anotar cada `Ajuste` pedido con un sprint abierto en el fichero del sprint, en ese momento. Ya se propuso en el
+    sprint 04 y volvió a ocurrir. El humano lo ha aceptado y ya está en `AGENTS.md`.
+  - El `criticator` propuso también vaciar "Pendientes de la spec" en cuanto se resuelve. No pasa a `AGENTS.md`: se limpia
+    al cerrar.

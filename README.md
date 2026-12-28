@@ -273,7 +273,7 @@ curl http://127.0.0.1:8000/contratos/solapados
 ```
 
 Dos contratos sin anular del mismo empleado se solapan si tienen al menos un día en común. Devuelve, con código
-`200`, una lista con cada pareja y los días que comparten. Por ejemplo:
+`200`, una lista con cada pareja y los días que comparten. Por ejemplo, si Ana tuviera los contratos 1 y 3 sin anular:
 
 ```json
 [
@@ -399,7 +399,8 @@ una versión que funciona:
 Antes hubo un sprint 0, con el esqueleto vacío del proyecto. Cada sprint se cerró con una revisión de lo que había
 funcionado y de lo que convenía cambiar. Por ejemplo, en el sprint 1 la especificación se reabrió varias veces por
 casos límite; de ahí salió una norma para distinguir los fallos reales de los casos artificiosos, y en los
-sprints siguientes la revisión de calidad no encontró ningún fallo grave.
+sprints siguientes la revisión de calidad no encontró ningún fallo grave. En el sprint 5, la revisión del plan
+descubrió que un criterio no se comprobaba de verdad, y se corrigió en la especificación antes de escribir las pruebas.
 
 Es un proceso inspirado en Scrum, no Scrum completo: no hay plazos fijos ni reuniones, porque es un trabajo
 individual.
