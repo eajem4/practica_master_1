@@ -120,8 +120,11 @@ class EmpleadoCrear(BaseModel):
             El nombre recortado; el espaciado interior no cambia.
 
         Raises:
-            ValueError: Si el nombre queda vacío al recortarlo.
+            ValueError: Si contiene el carácter nulo, que PostgreSQL no
+                puede guardar (RN-47), o si queda vacío al recortarlo.
         """
+        if "\x00" in valor:
+            raise ValueError("El nombre no puede contener el carácter nulo")
         recortado = valor.strip()
         if not recortado:
             raise ValueError("El nombre no puede estar vacío")
@@ -208,8 +211,8 @@ class Empleado(BaseModel):
         """Valida el email, pero conserva el texto original.
 
         `EmailStr` puede devolver un texto distinto del recibido. Al leer
-        el fichero solo debe decidir si el email es válido (P-08), así que
-        se descarta lo que devuelve.
+        los datos guardados solo debe decidir si el email es válido (P-08),
+        así que se descarta lo que devuelve.
 
         Args:
             valor: Email tal como se ha recibido.
