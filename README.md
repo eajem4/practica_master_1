@@ -3,20 +3,25 @@
 API REST, hecha con FastAPI, para administrar los empleados de una empresa y sus contratos laborales.
 Los datos se guardan en un fichero JSON.
 
-Se desarrolla por sprints. Con los sprints 1 a 4 se puede:
+Se desarrolla por sprints. Con los cinco que tiene se puede:
 
 - dar de alta a un empleado;
 - consultar un empleado por su id;
-- listar los empleados y filtrarlos por cargo, por activo o por los dos a la vez;
+- listar los empleados y filtrarlos por cargo, por activo y por nombre;
 - actualizar los datos de un empleado;
 - dar de baja a un empleado sin borrarlo;
 - registrar los contratos de un empleado;
 - listar los contratos de un empleado, todos o solo los vencidos;
+- consultar, corregir y anular un contrato;
+- ver los contratos de toda la empresa que terminan entre dos fechas;
+- ver los contratos que se solapan;
 - recuperar los datos guardados al volver a arrancar la API.
 
-Con ellos se cubre todo lo que pide el enunciado: ver
-[Correspondencia con la rúbrica](#correspondencia-con-la-rúbrica). Se ha desarrollado con agile, SDD y TDD, como se
-explica en [Metodología](#metodología). El plan completo está en [docs/backlog.md](docs/backlog.md).
+Los sprints 1 a 4 cubren todo lo que pide el enunciado: ver
+[Correspondencia con la rúbrica](#correspondencia-con-la-rúbrica). El 5 añade ideas propias, que el enunciado no
+pide: buscar por nombre, consultar, corregir y anular un contrato, ver los que terminan entre dos fechas y ver los
+solapados. Se ha desarrollado con agile, SDD y TDD, como se explica en
+[Metodología](#metodología). El plan completo está en [docs/backlog.md](docs/backlog.md).
 
 ## Instalación
 
@@ -91,12 +96,13 @@ curl http://127.0.0.1:8000/empleados
 Devuelve, con código `200`, una lista con todos los empleados, activos y de baja, ordenada por `id` de
 menor a mayor. Si no hay ninguno, la lista está vacía: `[]`.
 
-Hay dos filtros opcionales, que se pueden combinar:
+Hay tres filtros opcionales, que se pueden combinar:
 
 | Filtro | Valores |
 |---|---|
 | `cargo` | `desarrollador`, `analista`, `manager` o `soporte` |
 | `activo` | `true` para los activos y `false` para los de baja. También admite formas equivalentes, como `1` y `0` |
+| `nombre` | Una parte del nombre. No se distinguen mayúsculas, tildes, diéresis ni cedillas, y la `ñ` equivale a la `n` |
 
 Por ejemplo, los desarrolladores activos:
 
@@ -104,8 +110,17 @@ Por ejemplo, los desarrolladores activos:
 curl "http://127.0.0.1:8000/empleados?cargo=desarrollador&activo=true"
 ```
 
+Y los empleados que se llaman López, que se encuentran también sin la tilde:
+
+```bash
+curl "http://127.0.0.1:8000/empleados?nombre=lopez"
+```
+
+El texto se busca seguido y en el mismo orden: `ana lopez` encuentra a Ana López, y `lopez ana`, no. No cuentan los
+espacios del principio y del final. Las letras con trazo, como `ø` y `ł`, son distintas de `o` y `l`.
+
 Si ningún empleado cumple los filtros, la lista está vacía. Se rechazan con `422` los valores no válidos,
-los filtros vacíos (`?cargo=`) y cualquier otro parámetro (`?puesto=analista`). Si un filtro se repite,
+los filtros vacíos (`?cargo=` o `?nombre=`) y cualquier otro parámetro (`?puesto=analista`). Si un filtro se repite,
 solo cuenta el último valor.
 
 ### Actualizar un empleado: `PUT /empleados/{id}`
@@ -132,7 +147,7 @@ curl -X DELETE http://127.0.0.1:8000/empleados/1
 ```
 
 Devuelve, con código `200`, el empleado con `activo` a `false`. No se borra: conserva sus datos y se puede
-seguir consultando. Repetir la baja no da error.
+seguir consultando. Sus contratos también se pueden consultar, corregir y anular. Repetir la baja no da error.
 
 ### Registrar un contrato: `POST /empleados/{id}/contratos`
 
@@ -168,8 +183,9 @@ El empleado debe estar activo. Si lo has dado de baja con el ejemplo anterior, r
 Un contrato sin fecha de fin se devuelve con `fecha_fin` a `null`; enviarla así equivale a no enviarla.
 
 El sistema asigna el `id_contrato`, que no se repite entre empleados, y toma el `id_empleado` de la ruta. Si se
-envían esos u otros campos en el cuerpo, se ignoran. Un empleado puede tener varios contratos, también con
-fechas solapadas.
+envían esos u otros campos en el cuerpo, como `anulado`, se ignoran. Un empleado puede tener varios contratos,
+también con fechas solapadas: se registran sin avisar y se pueden ver en
+[los contratos solapados](#ver-los-contratos-solapados-get-contratossolapados).
 
 ### Listar los contratos de un empleado: `GET /empleados/{id}/contratos`
 
@@ -177,15 +193,15 @@ fechas solapadas.
 curl http://127.0.0.1:8000/empleados/1/contratos
 ```
 
-Devuelve, con código `200`, una lista con los contratos del empleado, esté activo o de baja, ordenada por
-`id_contrato` de menor a mayor. Si no tiene ninguno, la lista está vacía: `[]`.
+Devuelve, con código `200`, una lista con los contratos sin anular del empleado, esté activo o de baja, ordenada
+por `id_contrato` de menor a mayor. Si no hay ninguno, la lista está vacía: `[]`.
 
-Con el filtro opcional `vencidos` se eligen solo algunos:
+Hay dos filtros opcionales, que se pueden combinar:
 
-| Valor | Contratos que devuelve |
-|---|---|
-| `true` | Los vencidos: su `fecha_fin` es anterior a hoy |
-| `false` | Los demás: los que terminan hoy o más adelante y los que no tienen `fecha_fin` |
+| Filtro | Con `true` | Con `false` |
+|---|---|---|
+| `vencidos` | Los vencidos: su `fecha_fin` es anterior a hoy | Los demás: los que terminan hoy o más adelante y los que no tienen `fecha_fin` |
+| `anulados` | Solo los anulados | Solo los que no están anulados, igual que si no se envía |
 
 Por ejemplo, los vencidos:
 
@@ -194,33 +210,112 @@ curl "http://127.0.0.1:8000/empleados/1/contratos?vencidos=true"
 ```
 
 «Hoy» es la fecha del equipo donde se ejecuta la API en el momento de la consulta. Como en el listado de
-empleados, también se admiten `1` y `0`; se rechazan con `422` los valores no válidos, el filtro vacío y
-cualquier otro parámetro, y si el filtro se repite, solo cuenta el último valor.
+empleados, también se admiten `1` y `0`; se rechazan con `422` los valores no válidos, los filtros vacíos y
+cualquier otro parámetro, y si un filtro se repite, solo cuenta el último valor.
+
+### Consultar un contrato: `GET /contratos/{id_contrato}`
+
+```bash
+curl http://127.0.0.1:8000/contratos/1
+```
+
+Devuelve el contrato con código `200`, aunque esté anulado o su empleado esté de baja.
+
+### Corregir un contrato: `PUT /contratos/{id_contrato}`
+
+```bash
+curl -X PUT http://127.0.0.1:8000/contratos/1 \
+  -H "Content-Type: application/json" \
+  -d '{"fecha_inicio": "2026-01-01", "fecha_fin": "2026-06-30", "salario_anual": 26000, "tipo": "temporal"}'
+```
+
+Devuelve, con código `200`, el contrato con los datos nuevos. Hay que enviarlos todos, aunque no cambien, con las
+mismas condiciones que al registrarlo. Si el tipo es `indefinido` y no se envía `fecha_fin`, el contrato queda sin
+fecha de fin.
+
+El `id_contrato` y el empleado no cambian nunca. Si se envían esos u otros campos en el cuerpo, se ignoran. Un
+contrato anulado no se puede corregir.
+
+### Anular un contrato: `DELETE /contratos/{id_contrato}`
+
+```bash
+curl -X DELETE http://127.0.0.1:8000/contratos/1
+```
+
+Devuelve, con código `200`, el contrato con un campo más, `anulado`, a `true`. Los contratos sin anular no llevan ese
+campo.
+
+El contrato no se borra: se puede consultar por su id, pero solo aparece en los listados con `anulados=true` y no
+cuenta como solapado. La anulación no se puede deshacer. Repetirla no da error.
+
+### Ver los contratos que terminan entre dos fechas: `GET /contratos`
+
+```bash
+curl "http://127.0.0.1:8000/contratos?fin_desde=2026-06-01&fin_hasta=2026-07-31"
+```
+
+Devuelve, con código `200`, una lista con los contratos de toda la empresa cuya `fecha_fin` está entre las dos fechas,
+ambas incluidas, ordenada por `id_contrato` de menor a mayor. Los contratos sin `fecha_fin` no aparecen nunca.
+Si has anulado el contrato 1 con el ejemplo anterior, añade `&anulados=true` para verlo.
+
+| Parámetro | Condiciones |
+|---|---|
+| `fin_desde` | Obligatorio, con la forma `AAAA-MM-DD` |
+| `fin_hasta` | Obligatorio, con la misma forma, y nunca anterior a `fin_desde` |
+| `anulados` | Opcional. Con `true` devuelve solo los anulados; si no se envía, solo los que no lo están |
+
+Cualquier otro parámetro se rechaza con `422`.
+
+### Ver los contratos solapados: `GET /contratos/solapados`
+
+```bash
+curl http://127.0.0.1:8000/contratos/solapados
+```
+
+Dos contratos sin anular del mismo empleado se solapan si tienen al menos un día en común. Devuelve, con código
+`200`, una lista con cada pareja y los días que comparten. Por ejemplo:
+
+```json
+[
+  {
+    "id_empleado": 1,
+    "id_contrato_menor": 1,
+    "id_contrato_mayor": 3,
+    "primer_dia": "2026-03-01",
+    "ultimo_dia": "2026-06-30"
+  }
+]
+```
+
+`ultimo_dia` es `null` si ninguno de los dos contratos tiene fecha de fin. Si no hay solapes, la lista está vacía. No
+admite ningún parámetro.
 
 ### Errores
 
 | Código | Cuándo |
 |---|---|
 | `400` | No se puede leer el cuerpo de la petición, por ejemplo porque no está en UTF-8 |
-| `404` | No hay ningún empleado con ese id |
-| `409` | Ya existe otro empleado con ese email, o se registra un contrato de un empleado de baja |
-| `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la ruta no es un número entero, o si un listado recibe un filtro no válido o vacío o un parámetro desconocido |
-| `500` | No se ha podido guardar el alta, la actualización, la baja o el contrato. Los datos anteriores se conservan |
+| `404` | No hay ningún empleado o ningún contrato con ese id |
+| `409` | Ya existe otro empleado con ese email, se registra un contrato de un empleado de baja o se corrige un contrato anulado |
+| `422` | Falta un campo o algún dato no es válido, el JSON está mal escrito o se envía sin `Content-Type: application/json`. También si el id de la ruta no es un número entero, o si un listado recibe un filtro no válido o vacío o un parámetro desconocido, o le falta una fecha obligatoria |
+| `500` | No se ha podido guardar el alta, la actualización o la baja de un empleado, o el registro, la corrección o la anulación de un contrato. Los datos anteriores se conservan |
 
 Una petición rechazada no guarda nada. Si tiene varios errores, primero se avisa de los datos no válidos,
-después de que el empleado no existe y por último del `409`: el email repetido al actualizar o el empleado de
-baja al registrar un contrato.
+después de que el empleado o el contrato no existe y por último del `409`: el email repetido al actualizar, el
+empleado de baja al registrar un contrato o el contrato anulado al corregirlo.
 
 ## Datos
 
-Los empleados y sus contratos se guardan en `db/empleados.json` después de cada alta, actualización, baja o
-registro de un contrato, y se cargan al arrancar. Dar de baja a un empleado conserva sus contratos.
+Los empleados y sus contratos se guardan en `db/empleados.json` después de cada cambio, y se cargan al
+arrancar. Dar de baja a un empleado conserva sus contratos, y anular un contrato no lo borra: se guarda con
+`"anulado": true`. Los ficheros anteriores al sprint 5, que no tienen ese campo, se cargan sin cambios.
 
 - **Si el fichero no existe**, la API empieza con el directorio vacío y lo crea en la primera alta. La
   carpeta `db/` debe existir.
 - **Si el fichero está dañado**, la API no arranca, muestra `Fichero de datos dañado` con su ruta y no lo
-  modifica. Hay que corregirlo o restaurar una copia. También lo está si un contrato no cumple las
-  condiciones del registro, repite el `id_contrato` o es de un empleado que no existe.
+  modifica. Hay que corregirlo o restaurar una copia. También lo está si un contrato, anulado o no, no
+  cumple las condiciones del registro, repite el `id_contrato`, es de un empleado que no existe o tiene en
+  `anulado` algo distinto de `true` o `false`.
 - **Si un guardado falla o la API se cierra a medias**, el fichero nunca queda incompleto. La protección
   no cubre un corte de luz.
 
@@ -234,7 +329,7 @@ sobrescribe.
 .venv/bin/python -m mypy app
 ```
 
-Las pruebas usan un fichero temporal y no tocan `db/empleados.json`. En Windows se omiten las seis que
+Las pruebas usan un fichero temporal y no tocan `db/empleados.json`. En Windows se omiten las ocho que
 simulan un fallo de escritura.
 
 ## Estructura
@@ -262,7 +357,7 @@ proyecto, en [AGENTS.md](AGENTS.md).
 | 2. Modelo Contrato y relación con un empleado existente | `app/models.py`, `app/routers/contratos.py` | `test_ca105_registro_devuelve_201_y_el_contrato`, `test_ca111_registro_para_un_id_inexistente_da_404_y_no_guarda` |
 | 3. Endpoints de empleados: `POST`, `GET` lista, `GET` por id, `PUT` y `DELETE` | `app/routers/empleados.py` | `test_ca62_listado_devuelve_a_todos_los_dados_de_alta`, `test_ca22_39_id_inexistente_da_404`, `test_ca78_actualizacion_devuelve_y_conserva_los_datos_nuevos`, `test_ca96_baja_deja_al_empleado_inactivo_y_consultable` |
 | 4. Endpoints de contratos, con filtro `vencidos=true` | `app/routers/contratos.py` | `test_ca140_listado_solo_contiene_los_contratos_del_empleado`, `test_ca147_148_153_154_155_156_160_161_filtro_vencidos` |
-| 5. Pruebas con pytest y `TestClient` | `tests/` | 228 pruebas, todas en verde. Las cuatro que pide el enunciado: alta correcta (`test_ca01_…`), validación rechazada (`test_ca03_04_…`), listado con filtros (`test_ca71_filtros_combinados`) y registro de contrato (`test_ca105_…`) |
+| 5. Pruebas con pytest y `TestClient` | `tests/` | 413 pruebas, todas en verde. Las cuatro que pide el enunciado: alta correcta (`test_ca01_…`), validación rechazada (`test_ca03_04_…`), listado con filtros (`test_ca71_filtros_combinados`) y registro de contrato (`test_ca105_…`) |
 
 La persistencia en JSON, que también pide el enunciado, está en `app/storage.py`. La comprueban, por ejemplo,
 `test_ca10_alta_se_conserva_al_volver_a_arrancar` y `test_ca108_contratos_se_conservan_al_volver_a_arrancar`.
@@ -289,8 +384,9 @@ hace en cada momento, **SDD** define con exactitud qué debe hacer y **TDD** com
 
 ### Agile: trabajo por sprints
 
-El enunciado se convirtió en diez historias de usuario, recogidas en [docs/backlog.md](docs/backlog.md), y se
-repartió en cuatro sprints. Cada uno terminó con una versión que funciona:
+El enunciado se convirtió en diez historias de usuario, repartidas en cuatro sprints. Después se añadieron seis más,
+con ideas propias, en un quinto sprint. Todas están en [docs/backlog.md](docs/backlog.md), y cada sprint termina con
+una versión que funciona:
 
 | Sprint | Objetivo | Historias | Pruebas acumuladas |
 |---|---|---|---|
@@ -298,11 +394,12 @@ repartió en cuatro sprints. Cada uno terminó con una versión que funciona:
 | [2](docs/sprints/sprint-02.md) | Listar y filtrar empleados | HU-04 y HU-05 | 91 |
 | [3](docs/sprints/sprint-03.md) | Actualizar y dar de baja empleados | HU-06 y HU-07 | 132 |
 | [4](docs/sprints/sprint-04.md) | Registrar y consultar contratos | HU-08 a HU-10 | 228 |
+| [5](docs/sprints/sprint-05.md) | Consultar, corregir y anular contratos, ver los que terminan entre dos fechas y los solapados, y buscar empleados por nombre | HU-11 a HU-16 | 413 |
 
 Antes hubo un sprint 0, con el esqueleto vacío del proyecto. Cada sprint se cerró con una revisión de lo que había
 funcionado y de lo que convenía cambiar. Por ejemplo, en el sprint 1 la especificación se reabrió varias veces por
-casos límite; de ahí salió una norma para distinguir los fallos reales de los casos artificiosos, y los tres
-sprints siguientes se cerraron sin ningún fallo grave en la revisión de calidad.
+casos límite; de ahí salió una norma para distinguir los fallos reales de los casos artificiosos, y en los
+sprints siguientes la revisión de calidad no encontró ningún fallo grave.
 
 Es un proceso inspirado en Scrum, no Scrum completo: no hay plazos fijos ni reuniones, porque es un trabajo
 individual.
